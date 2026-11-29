@@ -294,7 +294,9 @@ sites:
     exclude: []
     max_depth: 0
     max_pages: 170
-    requests_per_second: 0.25
+    # AniList's API, which fills the page, allows about 30 requests a minute at the
+    # moment, and a season page makes several: one page every 10 s stays under it.
+    requests_per_second: 0.1
     title_selector: title
     remove:
       - .external-links-wrap    # streaming-service and hashtag links

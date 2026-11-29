@@ -99,14 +99,28 @@ def _is_ad(tag: Tag) -> bool:
     return any(t in AD_TOKENS or t.startswith(AD_PREFIXES) for t in tokens)
 
 
+def _drop_matching(soup: BeautifulSoup, selectors: list[str] | tuple[str, ...]) -> None:
+    """Remove everything any selector matches, in one walk of the tree.
+
+    One ``select`` per selector walks the whole page each time: 25 walks of a
+    35,000-element page took 40 s. Joined into one selector list it is one walk.
+    """
+    if not selectors:
+        return
+    for tag in soup.select(", ".join(selectors)):
+        if not tag.decomposed:  # an ancestor matched too and is already gone
+            tag.decompose()
+
+
 def _remove_clutter(soup: BeautifulSoup, extra: list[str]) -> None:
+    # The site's own rules first: they can drop most of a page (ANN's per-episode
+    # credits are 70% of One Piece's), and every later pass walks the whole tree.
+    _drop_matching(soup, extra)
     for comment in soup.find_all(string=lambda s: isinstance(s, Comment)):
         comment.extract()
     for tag in soup.find_all(DROP_TAGS):
         tag.decompose()
-    for selector in (*DROP_SELECTORS, *extra):
-        for tag in soup.select(selector):
-            tag.decompose()
+    _drop_matching(soup, DROP_SELECTORS)
     # Page-level header and footer only: an <article>'s own header holds its title.
     for tag in soup.find_all(["header", "footer"]):
         if tag.find_parent(["main", "article"]) is None:
