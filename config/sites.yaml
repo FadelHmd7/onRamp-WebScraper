@@ -323,12 +323,17 @@ sites:
       - https://www.anisearch.com/anime/2227,one-piece
       - https://www.anisearch.com/anime/2788,naruto
       - https://www.anisearch.com/anime/1721,meitantei-conan
+    # The whole index, through its pagination, and the four franchises' pages.
+    # Not every show the index links to: each show page links to a dozen related
+    # shows, and the first crawl spent its whole 700-page budget on those after
+    # only 3 index pages. Each index entry already has the show's type, episodes,
+    # year and studio.
     include:
       - ^/anime/index/page-\d+$          # 537 index pages, about 40 shows each
-      - ^/anime/\d+,[a-z0-9-]+$          # a show's page (not its sub-pages)
+      - ^/anime/(468|2227|2788|1721),[a-z0-9-]+$   # the four franchises (not sub-pages)
     exclude: []
     max_depth: 540         # index pages chain through rel="next"
-    max_pages: 700
+    max_pages: 560
     requests_per_second: 1
     remove:
       - "#rating-stats"         # rating histogram bars
@@ -339,6 +344,11 @@ sites:
       - "#images"
       - "#contributors"         # member names in the sidebar
     fields:
+      # Index pages: which page, and the shows and studios it lists.
+      index_page: {selector: "main", pattern: 'Page (\d+) of \d+', type: int}
+      listed_shows: {selector: "#content-inner > ul.covers a.anime-item .title", many: true}
+      listed_studios: {selector: "#content-inner > ul.covers a.anime-item .company", many: true}
+      # Show pages.
       type: {selector: "#information .type", pattern: 'Type:\s*([^,]+)'}
       episodes: {selector: "#information .type", pattern: ',\s*(\d+)', type: int}
       status: {selector: "#information .status", pattern: 'Status:\s*(\w+(?: \w+)?)'}

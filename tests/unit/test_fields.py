@@ -119,10 +119,19 @@ def test_anisearch_second_show() -> None:
 # ---------------------------------------------------------------- all sites
 
 
-@pytest.mark.parametrize("name", ["index-page-1.html", "index-page-537.html"])
-def test_index_pages_have_no_show_fields(name: str) -> None:
-    """Missing fields are left out, not stored as empty values."""
-    assert fields_of("anisearch", name) == {}
+def test_anisearch_index_page_fields() -> None:
+    first = fields_of("anisearch", "index-page-1.html")
+    assert first["index_page"] == 1
+    assert first["listed_shows"][:2] == ["_Summer", "_Summer Specials"]
+    assert len(first["listed_shows"]) == 40
+    last = fields_of("anisearch", "index-page-537.html")
+    assert (last["index_page"], len(last["listed_shows"])) == (537, 16)
+    assert not {"type", "episodes", "rating"} & set(first)  # show-page fields stay out
+
+
+def test_anisearch_show_page_has_no_index_fields() -> None:
+    """A show page's recommendations use the same markup as the index; they are not listed."""
+    assert not {"index_page", "listed_shows"} & set(fields_of("anisearch", "anime-one-piece.html"))
 
 
 def test_testsite_fields() -> None:

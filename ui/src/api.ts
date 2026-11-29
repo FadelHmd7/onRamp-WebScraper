@@ -104,6 +104,7 @@ export interface Site {
   requests_per_second: number;
   max_pages: number;
   max_depth: number;
+  seeds?: string[];
 }
 
 export interface SearchHit {

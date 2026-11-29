@@ -149,6 +149,8 @@ def test_sites_lists_the_configuration(api: TestClient) -> None:
     assert set(by_key) == {"ann", "anichart", "anisearch", "testsite"}
     assert by_key["anichart"]["fetch_mode"] == "browser"
     assert by_key["ann"]["requests_per_second"] == 0.5  # robots.txt Crawl-delay: 2
+    assert by_key["anisearch"]["seeds"][0] == "https://www.anisearch.com/anime/index/page-1"
+    assert len(by_key["anichart"]["seeds"]) == 164
 
 
 def test_a_second_whole_site_crawl_is_refused_until_the_first_ends(

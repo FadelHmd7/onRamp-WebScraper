@@ -61,6 +61,7 @@ def test_every_site_starts_from_the_four_franchises(sites: dict[str, Any]) -> No
         ("anichart", "https://anichart.net/archive", False),
         ("anisearch", "https://www.anisearch.com/anime/index/page-12", True),
         ("anisearch", "https://www.anisearch.com/anime/2227,one-piece", True),
+        ("anisearch", "https://www.anisearch.com/anime/3733,summer", False),  # only the four
         ("anisearch", "https://www.anisearch.com/anime/2227,one-piece/screenshots", False),
         ("anisearch", "https://www.anisearch.com/anime/index/page-1/?page=2", False),
         ("anisearch", "https://www.anisearch.com/manga/1,one-piece", False),

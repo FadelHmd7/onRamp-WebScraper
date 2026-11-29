@@ -244,16 +244,17 @@ def test_state_expires(redis: fakeredis.FakeRedis) -> None:
     assert 0 < redis.ttl("crawl:c1:seen") <= 7 * 24 * 3600
 
 
-def test_crawl_of_saved_index_follows_pagination_and_shows(redis: fakeredis.FakeRedis) -> None:
-    """One step of a real crawl: aniSearch index page 1 -> page 2 and the show pages."""
+def test_crawl_of_saved_index_follows_pagination_only(redis: fakeredis.FakeRedis) -> None:
+    """One step of a real crawl: aniSearch index page 1 -> the next index pages, not its shows.
+
+    The first real crawl followed every show and their related shows, and used its
+    whole budget after 3 index pages; the index is now walked to the end.
+    """
     site = SITES["anisearch"]
     frontier = Frontier(redis)
     frontier.seed("as", site)
     links = extract_links(fixture("anisearch/index-page-1.html"), ANISEARCH_INDEX)
     next_urls = frontier.discover("as", site, links, depth=0)
-    assert "https://www.anisearch.com/anime/index/page-2" in next_urls
-    shows = [u for u in next_urls if "/index/" not in u]
-    assert len(shows) >= 30
-    assert all(u.startswith("https://www.anisearch.com/anime/") for u in next_urls)
-    assert not [u for u in next_urls if "?" in u]  # no filtered or sorted views
-    assert not [u for u in shows if u.count("/") > 4]  # a show's page, never its sub-pages
+    # Only rel="next": aniSearch marks its links to other page numbers nofollow,
+    # so the index is walked page by page to the end, and no show page is queued.
+    assert next_urls == ["https://www.anisearch.com/anime/index/page-2"]

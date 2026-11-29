@@ -35,3 +35,20 @@ def test_multi_version_documents_come_first_then_detail_pages() -> None:
 def test_every_multi_version_document_is_kept_even_past_the_limit() -> None:
     docs = [doc(f"https://x/{n}", versions=2) for n in range(3)] + [doc("https://x/one")]
     assert len(export.choose(docs, 2)) == 3
+
+
+def test_seed_pages_come_right_after_multi_version_documents_in_seed_order() -> None:
+    docs = [
+        doc("https://x/a-detail", fields={"rating": 4.0}),
+        doc("https://x/one-piece", fields={"rating": 4.2}),
+        doc("https://x/edited", versions=2),
+        doc("https://x/naruto"),
+        doc("https://x/z-other"),
+    ]
+    seeds = ["https://x/naruto", "https://x/one-piece", "https://x/not-crawled"]
+    assert [d["url"] for d in export.choose(docs, 4, seeds)] == [
+        "https://x/edited",
+        "https://x/naruto",  # seeds keep their order from the config
+        "https://x/one-piece",
+        "https://x/a-detail",
+    ]
