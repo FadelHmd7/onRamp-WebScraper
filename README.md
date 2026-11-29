@@ -123,7 +123,7 @@ They need only Python 3.12 and Docker (`python scripts/demo/run_all.py` works to
 uv run python scripts/export.py            # writes exports/<site>.jsonl and exports/manifest.json
 ```
 
-It logs in as the viewer and writes 120 cleaned documents per site (detail pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/). It still comes from the earlier book sites; it is replaced after the first full crawl of the anime sites.
+It logs in as the viewer and writes 120 cleaned documents per site (multi-version documents and the seed pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/). It holds 120 cleaned documents per site from the crawls of 2026-11-29, starting with the four franchises' pages.
 
 ## Configuration
 
