@@ -43,11 +43,11 @@ docker compose ps
 
 ## 3. The three real sites (2:30–3:45)
 
-**Show:** Dashboard → start a crawl of **Books to Scrape** for a few seconds of progress; then the crawl list with the finished earlier crawls.
+**Show:** Dashboard → the yard and the crawl list with the finished crawls of the three sites; start a short crawl of **Anime News Network** for a few seconds of progress (robots walk to the ANN building).
 
-**Say:** "The three real sites: books.toscrape.com — static HTML; Standard Ebooks — 129 paginated catalog pages; Inventaire — a JavaScript application, rendered in headless Chromium. Each has its own rate limit shared by all workers — two requests a second, one, and one every ten seconds as its robots.txt asks — so the full crawls take minutes; here are the ones I ran earlier: 300 and 700 pages, no failures." For Inventaire: "59 pages: the site went down twice during the crawl, and each time the crawl was stopped rather than left retrying." Optionally open *Jane Austen* on Inventaire → Versions: the second rendering added her works list.
+**Say:** "The theme is anime, and every crawl starts from Dragon Ball, One Piece, Naruto and Detective Conan. Anime News Network's encyclopedia is static HTML. AniChart is a JavaScript application: the raw page is an empty shell, so it is rendered in headless Chromium, scrolled to load every card, and allowed to talk only to its own data API. aniSearch has an index of 537 pages, walked page by page. Each site has its own rate limit shared by all workers: one request every two seconds as ANN's robots.txt asks, one AniChart page every ten seconds to stay under AniList's API limit, and one aniSearch page a second. Here are the crawls I ran earlier: 150, 164 and 1,234 pages, no failures."
 
-**Show:** Search → `sherlock holmes` → open *The Memoirs of Sherlock Holmes* (Standard Ebooks: author, collections, the description); then a books.toscrape book with its **product table** (Search, site Books to Scrape, no words → any book).
+**Show:** Search → `one piece` → open ANN's *One Piece (TV 1999)*: genres, themes, rating and staff fields, and the **releases table**; then aniSearch's *One Piece* (studio, season *Fall 1999*, rating) and AniChart's *Fall 1999* season (the same show, studio and season). Optionally open AniChart's *Fall 2026* → Versions: version 2 differs only in the "next episode in" countdowns.
 
 ## 4. Scaling workers (3:45–4:45)
 
