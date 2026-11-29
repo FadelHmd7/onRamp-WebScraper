@@ -1,42 +1,46 @@
 {
-  "exported_at": "2026-11-26T12:37:14+00:00",
+  "exported_at": "2026-11-29T15:21:08+00:00",
   "api": "http://localhost:9060",
   "per_site": 120,
   "sites": {
-    "books-toscrape": {
-      "file": "books-toscrape.jsonl",
+    "ann": {
+      "file": "ann.jsonl",
       "documents": 120,
-      "available": 300,
+      "available": 150,
       "with_fields": 120,
+      "seeds_included": 4,
       "with_several_versions": []
     },
-    "inventaire": {
-      "file": "inventaire.jsonl",
-      "documents": 59,
-      "available": 59,
-      "with_fields": 59,
+    "anichart": {
+      "file": "anichart.jsonl",
+      "documents": 120,
+      "available": 164,
+      "with_fields": 120,
+      "seeds_included": 120,
       "with_several_versions": [
-        "https://inventaire.io/entity/wd:Q183266",
-        "https://inventaire.io/entity/wd:Q34190",
-        "https://inventaire.io/entity/wd:Q36322",
-        "https://inventaire.io/entity/wd:Q47152",
-        "https://inventaire.io/entity/wd:Q5686",
-        "https://inventaire.io/entity/wd:Q7243",
-        "https://inventaire.io/entity/wd:Q7245"
+        "https://anichart.net/Fall-2026",
+        "https://anichart.net/Spring-2026",
+        "https://anichart.net/Summer-2026"
       ]
     },
-    "standard-ebooks": {
-      "file": "standard-ebooks.jsonl",
+    "anisearch": {
+      "file": "anisearch.jsonl",
       "documents": 120,
-      "available": 700,
+      "available": 1234,
       "with_fields": 120,
-      "with_several_versions": []
+      "seeds_included": 5,
+      "with_several_versions": [
+        "https://www.anisearch.com/anime/index/page-1",
+        "https://www.anisearch.com/anime/index/page-2",
+        "https://www.anisearch.com/anime/index/page-3"
+      ]
     },
     "testsite": {
       "file": "testsite.jsonl",
       "documents": 120,
-      "available": 634,
-      "with_fields": 119,
+      "available": 631,
+      "with_fields": 118,
+      "seeds_included": 1,
       "with_several_versions": [
         "http://testsite:8000/editable/pricing"
       ]
