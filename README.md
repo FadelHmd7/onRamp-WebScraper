@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml/badge.svg)](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml)
 
-A distributed, fault-tolerant web crawler. Phase 1 crawls three book sites — [books.toscrape.com](https://books.toscrape.com), [Standard Ebooks](https://standardebooks.org) and [Inventaire](https://inventaire.io) (a JavaScript app) — then cleans, validates, versions and serves the pages through an authenticated API and a web UI.
+A distributed, fault-tolerant web crawler. Phase 1 crawls three anime sites, each starting from Dragon Ball, One Piece, Naruto and Detective Conan: the [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) (static), [AniChart](https://anichart.net) (a JavaScript app) and [aniSearch](https://www.anisearch.com) (a 537-page index). It then cleans, validates, versions and serves the pages through an authenticated API and a web UI. See [docs/phase1/SITES.md](docs/phase1/SITES.md) for why these three.
 
 - **Distributed:** any number of identical worker containers share one RabbitMQ queue; a shared Redis frontier hands each URL to exactly one worker, and a shared rate limiter keeps every site's limit across all of them.
 - **Fault tolerant:** kill a worker mid-page and another finishes it; timeouts, 5xx and 429 are retried with backoff (never sooner than `Retry-After`); pages that fail every attempt go to a dead-letter queue an admin can retry.
@@ -123,7 +123,7 @@ They need only Python 3.12 and Docker (`python scripts/demo/run_all.py` works to
 uv run python scripts/export.py            # writes exports/<site>.jsonl and exports/manifest.json
 ```
 
-It logs in as the viewer and writes 120 cleaned documents per site (detail pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/).
+It logs in as the viewer and writes 120 cleaned documents per site (detail pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/). It still comes from the earlier book sites; it is replaced after the first full crawl of the anime sites.
 
 ## Configuration
 

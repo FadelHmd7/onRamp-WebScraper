@@ -1,0 +1,101 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1; a Phase 2 will build on this code and data). The graded requirements are in `docs/phase1/SPEC.md`; `docs/phase1/TRACKER.md` lists every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
+
+## Commands
+
+Python uses [uv](https://docs.astral.sh/uv/) (Python 3.12, lockfile `uv.lock`). If `uv` is not on PATH, the same tools are in `.venv/Scripts/` (Windows) or `.venv/bin/`.
+
+```
+docker compose up -d --build              # whole stack; no .env needed for local use
+docker compose up -d --scale worker=4     # more workers, even mid-crawl
+docker compose --profile autoscale up -d  # optional queue-based autoscaler
+docker compose down                       # stop (add -v to DELETE all data volumes)
+
+uv sync --all-extras                      # venv, Playwright included
+uv run playwright install chromium        # once, for browser tests
+uv run ruff check . && uv run ruff format --check . && uv run mypy   # mypy is strict, src/ only
+uv run pytest                             # unit tests; integration tests skip without the env vars below
+uv run pytest tests/unit/test_urls.py::test_name   # one test
+```
+
+Integration tests run against a real PostgreSQL and Redis and **empty the tables**, so point them at throwaway containers, never at the compose database:
+
+```
+docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper postgres:16-alpine
+docker run -d --rm --name test-redis -p 127.0.0.1:56379:6379 redis:7-alpine
+DATABASE_URL=postgresql://scraper:scraper@127.0.0.1:55432/scraper REDIS_URL=redis://127.0.0.1:56379/0 uv run pytest
+```
+
+Markers: `integration` (needs Postgres/Redis), `browser` (needs Chromium).
+
+UI (`ui/`, React 19 + Vite, Node 22+):
+
+```
+cd ui && npm ci
+npm run dev            # http://localhost:5173, proxies /api to the API on :9060
+npm run lint && npm run typecheck && npm test && npm run build
+npx vitest run src/pages/Dashboard.test.tsx   # one file
+```
+
+On Windows, run `npm test` from a path with a capital drive letter (`C:\...`); Vitest loads modules twice otherwise. On a slow machine add `-- --pool=threads --maxWorkers=1`.
+
+Other entry points: the crawl CLI `docker compose exec worker python -m onramp_scraper.worker.cli start|wait|workers|dead|retry ...`, migrations `python -m onramp_scraper.storage.migrate [downgrade base]`, failure demos `uv run python scripts/demo/run_all.py` (stack running with 4 workers), sample export `uv run python scripts/export.py`, report PDF `uv run python scripts/build_report.py`.
+
+Ports: UI 9070, API 9060 (Swagger at `/docs`), local test site 9050, RabbitMQ console 15672. Dev logins: `admin`/`admin-dev-password`, `viewer`/`viewer-dev-password`.
+
+## Architecture
+
+Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema, syncs `config/sites.yaml` into the `sites` table, seeds the two users; API and workers wait for it), `api` (FastAPI), `worker` (Celery, scaled), `ui` (nginx serving the React build, proxying `/api`), `testsite` (a local site we control), and the opt-in `autoscaler`.
+
+**A URL's life.** `POST /crawls` or the CLI calls `worker/runs.py:start_crawl`. It creates the crawl row, passes the seeds through the frontier and sends one Celery job per URL to RabbitMQ. A worker runs `worker/pipeline.py:process(job)`:
+
+1. Skip the job if its crawl was cancelled (status `failed`) or the URL already has a final status (a duplicate delivery).
+2. `PoliteFetcher` (`crawler/fetch.py`) checks robots.txt, waits for a slot from the shared rate limiter, then fetches over HTTP or headless Chromium (`crawler/browser.py`). The site config picks the mode per site. Redirects are not followed in the client: the target re-enters the pipeline as a new URL, so robots and scope are checked again.
+3. `processing/` cleans the HTML into ordered typed blocks (`clean.py`), extracts tables and site-specific fields by CSS selectors (`fields.py`), validates the document (`document.py`) and hashes it to detect changes (`changes.py`).
+4. `storage/writes.py` stores the page, fetch, version (only when the hash changed) and links in one transaction.
+5. New links go through the frontier and are enqueued as child jobs.
+6. Retryable failures are re-sent with backoff; after the last attempt the job goes to the dead-letter queue (`_retry_or_bury`).
+
+**Shared state in Redis, all of it atomic Lua or locks:**
+- the per-crawl frontier: "seen" set plus page budget (`crawler/frontier.py`)
+- the per-host rate limiter (GCRA), so N workers together never exceed a site's rate (`crawler/ratelimit.py`)
+- the robots.txt cache (`crawler/robots.py`, parsed with protego)
+- worker heartbeats (`worker/heartbeat.py`), which `/health` and the dashboard read
+
+**Fault tolerance** comes from the Celery settings in `worker/app.py`: `acks_late`, `reject_on_worker_lost`, prefetch 1 and a 5 s broker heartbeat. A killed worker's job is redelivered, so **every write must be idempotent**. `storage/writes.py` keys each row on a natural unique key, and `crawl_urls` (one row per URL per crawl, PK `(crawl_id, url)`) is the crawl's ledger. Progress is a count by status. A crawl finishes when nothing is `queued`; only a full-depth crawl from the configured seeds may mark unreached pages `removed`.
+
+**Sites** are entirely config-driven: `config/sites.yaml` holds seeds, include/exclude patterns, depth and page limits, rate, `http` or `browser` fetch, cleaning rules and field selectors. It is validated at startup (`src/onramp_scraper/sites.py`), so a bad selector stops the stack. The theme is anime, and every site starts from Dragon Ball, One Piece, Naruto and Detective Conan:
+
+| Key | Site | Role | Notes |
+| --- | --- | --- | --- |
+| `ann` | Anime News Network encyclopedia | static | `Crawl-delay: 2`. The huge `#credits` table is removed from content and kept as the `staff` field. |
+| `anichart` | AniChart | javascript | 164 seeded season pages, depth 0 (seasons do not link to each other). `browser_hosts` allows only the app and `graphql.anilist.co`; `browser_scroll` renders lazy cards. |
+| `anisearch` | aniSearch | paginated | 537-page index plus show pages. |
+| `testsite` | local test site | test | Ours; failure modes for demos and the benchmark. |
+
+Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` and `COMPLIANCE.md`. Saved HTML for the unit tests is in `tests/fixtures/<site key>/`. `scripts/fetch_fixtures.py` re-fetches it and renders JavaScript pages through the crawler's own `BrowserFetcher`, so a fixture is exactly what a worker sees. `tests/unit/test_site_selectors.py` fails if any field, remove or title selector in `sites.yaml` matches nothing on a saved page.
+
+**API** (`api/`): JWT auth with two roles, `admin` and `viewer`. Only `/health` and the login are public. `tests/integration/test_api_roles.py` holds a matrix of every route and its role and fails when a route is missing, so add new routes there. Search uses a PostgreSQL GIN full-text index with `ts_headline` snippets.
+
+**UI** (`ui/src/`): every request goes through `api.ts`. Live data uses `usePolling` (3 s; pauses while the tab is hidden; reloads at once when its loader changes). `<AdminOnly>` hides admin actions from viewers, and the API enforces the roles anyway. The dashboard's yard (`components/RobotYard.tsx`) draws each worker from `/health` as a robot at the site it is fetching, and the watched crawl's URLs (`GET /crawls/{id}/urls`) in lanes. UI tests replace `fetch` with `fakeApi` from `test-utils.tsx`.
+
+## Gotchas
+
+- `crawls.seeds` is JSONB: Python `None` is stored as JSON `null`, not SQL `NULL`. Test with `jsonb_typeof(seeds) = 'null'` (see `storage/crawls.py:active_whole_site_crawl`).
+- A crawl with status `failed` means it was cancelled by hand. Workers drop its jobs, and dead-letter retries for it are refused with 409.
+- `POST /crawls` refuses (409) a second whole-site crawl of a site while one is queued or running, using a per-site advisory lock. Crawls with custom seeds (demos, CLI) are exempt.
+- Schema changes need an Alembic migration in `storage/migrations/versions/`. `test_migrations.py` checks that the migrations match the models.
+- Never bypass a site's bot protection or robots.txt: the assignment forbids it. Every request sends `USER_AGENT`, which must identify the project.
+- Probe a candidate site with the real `USER_AGENT`, not a browser one. Some sites serve different HTML to crawler-looking agents: AniList sends pre-rendered pages to any agent that names a contact, which is why it is not the JavaScript site.
+- `http_fetch_robots()` takes the robots.txt URL itself: pass it through `robots_url()` first, or it parses the home page as rules and allows everything.
+- The document schema rejects pages over 2,000,000 characters of text (`processing/document.py`). Long-running series on ANN exceed it unless `#credits` is removed.
+- A rendered page passes through every `browser_hosts` route, the page's own URL included, so a site's own host must be listed.
+
+## Workflow
+
+- Work on branch `phase-1`, with one commit per finished tracker task, after lint, types and tests pass and the task's row is marked done.
+- Do not push; the user pushes.
+- `main` gets only the final merge.
