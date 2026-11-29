@@ -28,70 +28,69 @@ def kinds(page: CleanedPage) -> list[str]:
 # ---------------------------------------------------------------- saved pages
 
 
-def test_books_product_page() -> None:
-    page = clean_fixture("books-toscrape", "book-a-light-in-the-attic.html")
-    assert page.title == "A Light in the Attic"
-    assert page.blocks[0] == {"type": "heading", "level": 1, "text": "A Light in the Attic"}
-    assert {"type": "paragraph", "text": "£51.77"} in page.blocks
-    headings = [b["text"] for b in page.blocks if b["type"] == "heading"]
-    assert headings == ["A Light in the Attic", "Product Description", "Product Information"]
-    assert "table" in kinds(page)
-    for clutter in ("Books to Scrape", "Warning!", "Add to basket", "Home"):
-        assert clutter not in page.text, clutter
+def test_ann_series_page() -> None:
+    page = clean_fixture("ann", "anime-one-piece.html")
+    assert page.title == "One Piece (TV 1999)"
+    assert page.blocks[0] == {"type": "heading", "level": 1, "text": "One Piece (TV 1999)"}
+    assert "Genres: adventure, comedy, drama, fantasy" in page.text
+    assert "Before he was executed, the legendary Pirate King Gold Roger" in page.text
+    assert "table" in kinds(page)  # the releases table
+    for clutter in ("USA & Canada", "Have you seen this?", "Newsletter", "Umineko"):
+        assert clutter not in page.text, clutter  # region picker, widgets, menus, news sidebar
+    assert "Kenji Kodama" not in page.text  # per-episode credits are removed (kept as a field)
 
 
-def test_books_listing_page_drops_sidebar_and_breadcrumb() -> None:
-    page = clean_fixture("books-toscrape", "listing-page-1.html")
-    assert page.title == "All products"
-    assert "A Light in the..." in page.text  # product titles are kept (site truncates them)
-    for clutter in ("Travel", "Historical Fiction", "Add to basket"):  # sidebar, buttons
-        assert clutter not in page.text, clutter
+def test_ann_page_with_huge_credits_fits_the_document_limit() -> None:
+    page = clean_fixture("ann", "anime-detective-conan.html")
+    assert page.title == "Detective Conan (TV)"
+    assert len(page.text) < 100_000  # 2.2M characters with the credits table
 
 
-def test_standard_ebooks_book_page() -> None:
-    page = clean_fixture("standard-ebooks", "book-pride-and-prejudice.html")
-    assert page.title == "Pride and Prejudice"
+def test_anisearch_show_page() -> None:
+    page = clean_fixture("anisearch", "anime-one-piece.html")
+    assert page.title == "One Piece (1999)"
     assert page.blocks[:2] == [
-        {"type": "heading", "level": 1, "text": "Pride and Prejudice"},
-        {"type": "paragraph", "text": "Jane Austen"},
+        {"type": "heading", "level": 1, "text": "One Piece (1999)"},
+        {"type": "paragraph", "text": "ワンピース"},
     ]
-    description = page.blocks.index({"type": "heading", "level": 2, "text": "Description"})
-    assert page.blocks[description + 1]["type"] == "paragraph"
-    history = [b for b in page.blocks if b["type"] == "list" and b["ordered"]]
-    assert history, "the ebook's change history is an ordered list"
-    for clutter in ("Get Involved", "Sponsored by", "Following this link will ban"):
-        assert clutter not in page.text, clutter  # nav, footer, hidden honeypot
+    headings = [b["text"] for b in page.blocks if b["type"] == "heading"]
+    assert {"Information", "Synopsis", "Characters", "Relations"} <= set(headings)
+    for gone in ("Streams", "New Items", "Trailers"):  # shop and media promotions
+        assert gone not in headings, gone
+    assert "Cookie" not in page.text  # a member name in the contributors sidebar
 
 
-def test_standard_ebooks_article_header_is_kept() -> None:
-    """The page <header> goes, but the <header> inside the <article> holds the title."""
-    page = clean_fixture("standard-ebooks", "book-war-and-peace.html")
-    assert page.title == "War and Peace"
-    assert page.blocks[0]["type"] == "heading"
+def test_anisearch_index_page_drops_its_breadcrumb() -> None:
+    page = clean_fixture("anisearch", "index-page-1.html")
+    assert page.title == "Anime Index"
+    assert page.blocks[0]["type"] == "heading"  # not the "Anime > Index" breadcrumb
+    assert "Page 1 of 537" in page.text
 
 
-def test_inventaire_rendered_work() -> None:
-    page = clean_fixture("inventaire", "work-pride-and-prejudice.html")
-    assert page.title == "Pride and Prejudice"  # not the "inventaire" logo in <h1>
-    assert "First publication date: January 28, 1813" in page.text
-    assert "Genre: novel of manners, satirical fiction" in page.text  # punctuation tidied
-    for clutter in ("Edit bibliographical info", "invalid user", "Sign up", "Filter by"):
+def test_anichart_rendered_season() -> None:
+    page = clean_fixture("anichart", "season-fall-1999.html")
+    assert page.title == "AniChart: Fall 1999 Seasonal Chart"
+    headings = [b["text"] for b in page.blocks if b["type"] == "heading"]
+    assert headings[:2] == ["TV", "TV Short"]
+    assert {"Movie", "OVA / ONA / Special"} <= set(headings)
+    assert "ONE PIECE" in page.text and "Toei Animation" in page.text
+    for clutter in ("requires a modern browser", "Filter", "Loading", "Crunchyroll"):
         assert clutter not in page.text, clutter
 
 
-def test_inventaire_raw_shell_has_no_content() -> None:
-    page = clean_fixture("inventaire", "work-pride-and-prejudice.raw.html")
-    assert "Pride and Prejudice" not in page.text
+def test_anichart_raw_shell_has_no_content() -> None:
+    page = clean_fixture("anichart", "season-fall-1999.raw.html")
+    assert "ONE PIECE" not in page.text
+    assert "Fall 1999" not in page.text
 
 
 @pytest.mark.parametrize(
     ("site", "name"),
     [
-        ("books-toscrape", "book-sapiens.html"),
-        ("books-toscrape", "listing-page-50.html"),
-        ("standard-ebooks", "listing-page-1.html"),
-        ("standard-ebooks", "listing-page-129.html"),
-        ("inventaire", "author-jane-austen.html"),
+        ("ann", "anime-detective-conan.html"),
+        ("anichart", "season-winter-1996.html"),
+        ("anisearch", "anime-dragon-ball.html"),
+        ("anisearch", "index-page-537.html"),
     ],
 )
 def test_every_saved_page_cleans_to_titled_structured_blocks(site: str, name: str) -> None:
@@ -225,3 +224,12 @@ def test_text_is_the_plain_text_of_all_blocks() -> None:
         "<table><tr><th>k</th><th>v</th></tr><tr><td>1</td><td>2</td></tr></table></main>"
     )
     assert page.text == "T\na\nb\nk | v\n1 | 2"
+
+
+def test_inline_hidden_elements_are_dropped() -> None:
+    html = """<main><h1>Fall 1999</h1>
+      <div class="noscript" style="display: none">Sorry, this site requires a modern browser.</div>
+      <p style="color: red; visibility:hidden">Invisible</p>
+      <p style="display:block">ONE PIECE</p></main>"""
+    page = clean_html(html)
+    assert page.text.split() == ["Fall", "1999", "ONE", "PIECE"]

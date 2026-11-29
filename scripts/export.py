@@ -1,7 +1,7 @@
 """Export a sample of cleaned documents per site through the API.
 
     uv run python scripts/export.py                       # 120 per site into exports/
-    uv run python scripts/export.py --per-site 200 --sites books-toscrape
+    uv run python scripts/export.py --per-site 200 --sites anisearch
 
 Standard library only: it logs in as the viewer and reads the same endpoints
 the UI uses (GET /documents, /documents/{id}, /documents/{id}/versions/{n}).

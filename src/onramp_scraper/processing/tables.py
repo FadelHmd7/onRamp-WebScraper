@@ -12,7 +12,7 @@
   of ``<th>`` cells. Several header rows are combined per column
   ("Price / Excl. tax"). ``header`` is ``[]`` when the table has none.
 - **Row headers.** ``row_headers`` is true when every body row starts with a
-  ``<th>`` label followed by data, like books.toscrape's product table
+  ``<th>`` label followed by data, like a product's details table
   (``<th>UPC</th><td>a897…</td>``). The first column is then the label.
 - **Layout tables** (``role="presentation"``, a single cell, or a table that
   holds other tables) only position things. They are not data, so the cleaner

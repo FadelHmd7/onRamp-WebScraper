@@ -5,6 +5,7 @@ Normal pages
     /catalog?page=N         30 listing pages, 20 items each, with prev/next links
     /items/{id}             600 item pages (title, price, list, specs table, links)
     /js/items/{id}          same item, but the content is rendered by JavaScript
+    /js/lazy?count=N        N cards that fill in only when scrolled into view
     /editable/{slug}        pages that /_admin can change or delete (versioning demo)
     /private/...            disallowed by robots.txt
     /whoami                 echoes the User-Agent the crawler sent
@@ -192,6 +193,36 @@ async def js_item_page(
         }});
     </script>"""
     return html_page(request, content.layout("Loading", body), SITE_EPOCH)
+
+
+@app.get("/js/lazy")
+async def js_lazy_page(request: Request, count: int = Query(40, ge=1, le=200)) -> Response:
+    """Cards that fill in only once scrolled into view, like AniChart's season pages.
+
+    A browser that loads the page and waits sees the first few; only one that
+    scrolls to the end sees them all.
+    """
+    await simulated_latency()
+    cards = "\n".join(
+        f'      <div class="card" data-n="{n}" style="height: 240px"></div>'
+        for n in range(1, count + 1)
+    )
+    body = f"""    <h1>Lazy cards</h1>
+    <div id="cards">
+{cards}
+    </div>
+    <script>
+      const seen = new IntersectionObserver((entries) => {{
+        for (const entry of entries) {{
+          if (!entry.isIntersecting) continue;
+          const n = entry.target.dataset.n;
+          entry.target.innerHTML = '<h2 class="card-title">Card ' + n + '</h2>';
+          seen.unobserve(entry.target);
+        }}
+      }});
+      document.querySelectorAll(".card").forEach((card) => seen.observe(card));
+    </script>"""
+    return html_page(request, content.layout("Lazy cards", body), SITE_EPOCH)
 
 
 @app.get("/whoami")

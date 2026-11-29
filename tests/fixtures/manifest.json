@@ -1,106 +1,98 @@
 {
-  "books-toscrape/book-a-light-in-the-attic.html": {
-    "etag": "\"63e40de8-243f\"",
-    "fetched_at": "2026-11-24T14:42:23+00:00",
-    "last_modified": "Wed, 08 Feb 2023 21:02:32 GMT",
+  "anichart/robots.txt": {
+    "etag": null,
+    "fetched_at": "2026-11-29T13:03:36+00:00",
+    "last_modified": "Sun, 29 Nov 2026 12:58:46 GMT",
     "rendered": false,
     "status": 200,
-    "url": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
+    "url": "https://anichart.net/robots.txt"
   },
-  "books-toscrape/book-sapiens.html": {
-    "etag": "\"63e40de8-4282\"",
-    "fetched_at": "2026-11-24T14:42:23+00:00",
-    "last_modified": "Wed, 08 Feb 2023 21:02:32 GMT",
-    "rendered": false,
-    "status": 200,
-    "url": "https://books.toscrape.com/catalogue/sapiens-a-brief-history-of-humankind_996/index.html"
-  },
-  "books-toscrape/listing-page-1.html": {
-    "etag": "\"63e40de8-c85e\"",
-    "fetched_at": "2026-11-24T14:42:21+00:00",
-    "last_modified": "Wed, 08 Feb 2023 21:02:32 GMT",
-    "rendered": false,
-    "status": 200,
-    "url": "https://books.toscrape.com/index.html"
-  },
-  "books-toscrape/listing-page-50.html": {
-    "etag": "\"63e40de8-c4fb\"",
-    "fetched_at": "2026-11-24T14:42:22+00:00",
-    "last_modified": "Wed, 08 Feb 2023 21:02:32 GMT",
-    "rendered": false,
-    "status": 200,
-    "url": "https://books.toscrape.com/catalogue/page-50.html"
-  },
-  "inventaire/author-jane-austen.html": {
-    "etag": "\"6b04c41a-132a\"",
-    "fetched_at": "2026-11-24T16:05:38+00:00",
-    "last_modified": "Mon, 23 Nov 2026 22:54:18 GMT",
+  "anichart/season-fall-1999.html": {
+    "etag": null,
+    "fetched_at": "2026-11-29T13:15:21+00:00",
+    "last_modified": "Sun, 29 Nov 2026 13:00:42 GMT",
     "rendered": true,
     "status": 200,
-    "url": "https://inventaire.io/entity/wd:Q36322"
+    "url": "https://anichart.net/Fall-1999"
   },
-  "inventaire/robots.txt": {
-    "etag": "\"6b04c41a-97\"",
-    "fetched_at": "2026-11-24T14:42:29+00:00",
-    "last_modified": "Mon, 23 Nov 2026 22:54:18 GMT",
+  "anichart/season-fall-1999.raw.html": {
+    "etag": null,
+    "fetched_at": "2026-11-29T13:03:44+00:00",
+    "last_modified": "Sun, 29 Nov 2026 13:00:42 GMT",
     "rendered": false,
     "status": 200,
-    "url": "https://inventaire.io/robots.txt"
+    "url": "https://anichart.net/Fall-1999"
   },
-  "inventaire/work-pride-and-prejudice.html": {
-    "etag": "\"6b04c41a-132a\"",
-    "fetched_at": "2026-11-24T16:05:14+00:00",
-    "last_modified": "Mon, 23 Nov 2026 22:54:18 GMT",
+  "anichart/season-winter-1996.html": {
+    "etag": null,
+    "fetched_at": "2026-11-29T13:15:30+00:00",
+    "last_modified": "Sun, 29 Nov 2026 13:00:57 GMT",
     "rendered": true,
     "status": 200,
-    "url": "https://inventaire.io/entity/wd:Q170583"
+    "url": "https://anichart.net/Winter-1996"
   },
-  "inventaire/work-pride-and-prejudice.raw.html": {
-    "etag": "\"6b04c41a-132a\"",
-    "fetched_at": "2026-11-24T14:42:49+00:00",
-    "last_modified": "Mon, 23 Nov 2026 22:54:18 GMT",
-    "rendered": false,
-    "status": 200,
-    "url": "https://inventaire.io/entity/wd:Q170583"
-  },
-  "standard-ebooks/book-pride-and-prejudice.html": {
+  "anisearch/anime-dragon-ball.html": {
     "etag": null,
-    "fetched_at": "2026-11-24T14:42:28+00:00",
+    "fetched_at": "2026-11-29T12:53:42+00:00",
     "last_modified": null,
     "rendered": false,
     "status": 200,
-    "url": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice"
+    "url": "https://www.anisearch.com/anime/468,dragon-ball"
   },
-  "standard-ebooks/book-war-and-peace.html": {
+  "anisearch/anime-one-piece.html": {
     "etag": null,
-    "fetched_at": "2026-11-24T14:42:29+00:00",
+    "fetched_at": "2026-11-29T12:53:45+00:00",
     "last_modified": null,
     "rendered": false,
     "status": 200,
-    "url": "https://standardebooks.org/ebooks/leo-tolstoy/war-and-peace/louise-maude_aylmer-maude"
+    "url": "https://www.anisearch.com/anime/2227,one-piece"
   },
-  "standard-ebooks/listing-page-1.html": {
+  "anisearch/index-page-1.html": {
     "etag": null,
-    "fetched_at": "2026-11-24T14:42:26+00:00",
+    "fetched_at": "2026-11-29T12:53:32+00:00",
     "last_modified": null,
     "rendered": false,
     "status": 200,
-    "url": "https://standardebooks.org/ebooks?page=1"
+    "url": "https://www.anisearch.com/anime/index/page-1"
   },
-  "standard-ebooks/listing-page-129.html": {
+  "anisearch/index-page-537.html": {
     "etag": null,
-    "fetched_at": "2026-11-24T14:42:27+00:00",
+    "fetched_at": "2026-11-29T12:53:36+00:00",
     "last_modified": null,
     "rendered": false,
     "status": 200,
-    "url": "https://standardebooks.org/ebooks?page=129"
+    "url": "https://www.anisearch.com/anime/index/page-537"
   },
-  "standard-ebooks/robots.txt": {
-    "etag": "\"17ffcd-1b2-65e5c14e48dbf-gzip\"",
-    "fetched_at": "2026-11-24T14:42:24+00:00",
-    "last_modified": "Wed, 21 Oct 2026 16:17:20 GMT",
+  "anisearch/robots.txt": {
+    "etag": "\"6aad05bd-ecc\"",
+    "fetched_at": "2026-11-29T12:53:19+00:00",
+    "last_modified": "Fri, 18 Sep 2026 09:34:53 GMT",
     "rendered": false,
     "status": 200,
-    "url": "https://standardebooks.org/robots.txt"
+    "url": "https://www.anisearch.com/robots.txt"
+  },
+  "ann/anime-detective-conan.html": {
+    "etag": null,
+    "fetched_at": "2026-11-29T12:53:18+00:00",
+    "last_modified": null,
+    "rendered": false,
+    "status": 200,
+    "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454"
+  },
+  "ann/anime-one-piece.html": {
+    "etag": null,
+    "fetched_at": "2026-11-29T12:52:37+00:00",
+    "last_modified": null,
+    "rendered": false,
+    "status": 200,
+    "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
+  },
+  "ann/robots.txt": {
+    "etag": "W/\"660df704-7cb\"",
+    "fetched_at": "2026-11-29T12:51:46+00:00",
+    "last_modified": "Thu, 04 Apr 2024 00:40:36 GMT",
+    "rendered": false,
+    "status": 200,
+    "url": "https://www.animenewsnetwork.com/robots.txt"
   }
 }

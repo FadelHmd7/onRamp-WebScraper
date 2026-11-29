@@ -14,9 +14,11 @@ from onramp_scraper.processing.tables import (
     parse_table,
     table_to_html,
 )
+from onramp_scraper.sites import load_sites
 from onramp_testsite import content
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
+SITES = load_sites(Path(__file__).parents[2] / "config" / "sites.yaml")
 
 
 def first_table(markup: str) -> Tag:
@@ -40,15 +42,28 @@ def round_trip(block: dict[str, Any]) -> dict[str, Any] | None:
 # ---------------------------------------------------------------- real pages
 
 
-def test_books_product_table_has_row_headers() -> None:
-    html = (FIXTURES / "books-toscrape" / "book-a-light-in-the-attic.html").read_text("utf-8")
-    [table] = table_blocks(html)
-    assert table["header"] == []
-    assert table["row_headers"] is True
-    assert table["rows"][0] == ["UPC", "a897fe39b1053632"]
-    assert ["Availability", "In stock (22 available)"] in table["rows"]
-    assert ["Number of reviews", "0"] in table["rows"]
-    assert all(len(row) == 2 for row in table["rows"])
+def site_tables(site: str, name: str) -> list[dict[str, Any]]:
+    """Tables left after the site's own cleaning rules (sites.yaml)."""
+    config = SITES[site]
+    html = (FIXTURES / site / name).read_text("utf-8")
+    page = clean_html(html, config.title_selector, config.remove)
+    return [b for b in page.blocks if b["type"] == "table"]
+
+
+def test_ann_releases_table_is_kept_row_by_row() -> None:
+    [releases] = site_tables("ann", "anime-detective-conan.html")  # #credits is removed
+    assert releases["rows"][0] == ["DVD (Region 1)"]  # a format, then its releases
+    assert releases["rows"][1][0].startswith("Case Closed - Season 1 Box Set (DVD) 2008-07-22")
+    assert len(releases["rows"]) == 39
+
+
+def test_anisearch_member_status_table() -> None:
+    _ratings, status = site_tables("anisearch", "anime-one-piece.html")
+    assert status["rows"][:2] == [
+        ["Ongoing 7.161", "Completed 333"],
+        ["On Hold 863", "Dropped 914"],
+    ]
+    assert all(len(row) == 2 for row in status["rows"])
 
 
 def test_testsite_specifications_table() -> None:
@@ -66,14 +81,17 @@ def test_testsite_specifications_table() -> None:
 @pytest.mark.parametrize(
     ("site", "name"),
     [
-        ("books-toscrape", "book-a-light-in-the-attic.html"),
-        ("books-toscrape", "book-sapiens.html"),
+        ("ann", "anime-one-piece.html"),
+        ("ann", "anime-detective-conan.html"),
+        ("anisearch", "anime-one-piece.html"),
+        ("anisearch", "anime-dragon-ball.html"),
     ],
 )
 def test_fixture_table_round_trips_with_the_same_cells(site: str, name: str) -> None:
-    html = (FIXTURES / site / name).read_text("utf-8")
-    [table] = table_blocks(html)
-    assert round_trip(table) == table
+    tables = site_tables(site, name)
+    assert tables
+    for table in tables:
+        assert round_trip(table) == table
 
 
 def test_testsite_table_round_trips() -> None:

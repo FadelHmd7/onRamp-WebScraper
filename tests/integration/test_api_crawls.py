@@ -129,9 +129,7 @@ def test_list_is_paginated_and_filtered(
     second = api.get("/crawls", params={"limit": 2, "offset": 2}, headers=viewer).json()
     assert [c["id"] for c in second["items"]] == [ids[0]]
 
-    assert (
-        api.get("/crawls", params={"site": "books-toscrape"}, headers=viewer).json()["total"] == 0
-    )
+    assert api.get("/crawls", params={"site": "ann"}, headers=viewer).json()["total"] == 0
     assert api.get("/crawls", params={"status": "running"}, headers=viewer).json()["total"] == 3
     assert api.get("/crawls", params={"status": "bogus"}, headers=viewer).status_code == 422
     assert api.get("/crawls", params={"limit": 101}, headers=viewer).status_code == 422
@@ -148,9 +146,9 @@ def test_unknown_crawl_is_404(api: TestClient) -> None:
 def test_sites_lists_the_configuration(api: TestClient) -> None:
     sites = api.get("/sites", headers=login(api, VIEWER)).json()
     by_key = {s["key"]: s for s in sites}
-    assert set(by_key) == {"books-toscrape", "inventaire", "standard-ebooks", "testsite"}
-    assert by_key["inventaire"]["fetch_mode"] == "browser"
-    assert by_key["inventaire"]["requests_per_second"] == 0.1
+    assert set(by_key) == {"ann", "anichart", "anisearch", "testsite"}
+    assert by_key["anichart"]["fetch_mode"] == "browser"
+    assert by_key["ann"]["requests_per_second"] == 0.5  # robots.txt Crawl-delay: 2
 
 
 def test_a_second_whole_site_crawl_is_refused_until_the_first_ends(

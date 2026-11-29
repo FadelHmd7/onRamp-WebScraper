@@ -6,7 +6,7 @@ from pathlib import Path
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 MANIFEST = json.loads((FIXTURES / "manifest.json").read_text(encoding="utf-8"))
-SITE_DIRS = ("books-toscrape", "inventaire", "standard-ebooks")
+SITE_DIRS = ("ann", "anichart", "anisearch")
 
 
 def saved_files() -> set[str]:
@@ -35,8 +35,10 @@ def test_each_site_has_pages() -> None:
 
 
 def test_javascript_site_raw_html_has_no_content() -> None:
-    """The reason site B needs a browser: the book is not in the raw HTML."""
-    raw = (FIXTURES / "inventaire" / "work-pride-and-prejudice.raw.html").read_text("utf-8")
-    assert "Pride and Prejudice" not in raw
-    static = (FIXTURES / "standard-ebooks" / "book-pride-and-prejudice.html").read_text("utf-8")
-    assert "Pride and Prejudice" in static
+    """The reason site B needs a browser: the season's shows are not in the raw HTML."""
+    raw = (FIXTURES / "anichart" / "season-fall-1999.raw.html").read_text("utf-8")
+    assert "ONE PIECE" not in raw
+    rendered = (FIXTURES / "anichart" / "season-fall-1999.html").read_text("utf-8")
+    assert "ONE PIECE" in rendered
+    static = (FIXTURES / "ann" / "anime-one-piece.html").read_text("utf-8")
+    assert "One Piece (TV 1999)" in static  # the static site needs no browser

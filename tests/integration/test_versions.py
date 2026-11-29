@@ -150,7 +150,7 @@ def test_invalid_document_stores_nothing(sessions: sessionmaker[Session]) -> Non
 
 def test_a_page_cannot_move_to_another_site(sessions: sessionmaker[Session]) -> None:
     save(sessions, page("x"))
-    other = load_sites()["books-toscrape"]
+    other = load_sites()["ann"]
     with pytest.raises(ValueError, match="belongs to site 'testsite'"), sessions.begin() as session:
         save_page(session, site=other, url=URL, cleaned=page("x"), fields={}, crawled_at=T0)
 

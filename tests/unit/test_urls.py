@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from onramp_scraper.crawler.frontier import extract_links
 from onramp_scraper.crawler.urls import host_of, normalize_url
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -128,12 +129,13 @@ class _Hrefs(HTMLParser):
 @pytest.mark.parametrize(
     ("fixture", "base"),
     [
-        ("books-toscrape/listing-page-1.html", "https://books.toscrape.com/index.html"),
+        ("anisearch/index-page-1.html", "https://www.anisearch.com/anime/index/page-1"),
+        ("anisearch/anime-one-piece.html", "https://www.anisearch.com/anime/2227,one-piece"),
         (
-            "books-toscrape/listing-page-50.html",
-            "https://books.toscrape.com/catalogue/page-50.html",
+            "ann/anime-one-piece.html",
+            "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
         ),
-        ("standard-ebooks/listing-page-1.html", "https://standardebooks.org/ebooks?page=1"),
+        ("anichart/season-fall-1999.html", "https://anichart.net/Fall-1999"),
     ],
 )
 def test_every_link_in_saved_pages_normalizes(fixture: str, base: str) -> None:
@@ -150,9 +152,17 @@ def test_every_link_in_saved_pages_normalizes(fixture: str, base: str) -> None:
         assert normalize_url(url) == url, href  # stable
 
 
-def test_books_toscrape_listing_links_stay_on_site() -> None:
-    parser = _Hrefs()
-    parser.feed((FIXTURES / "books-toscrape/listing-page-1.html").read_text(encoding="utf-8"))
-    base = "https://books.toscrape.com/index.html"
-    hosts = {host_of(u) for h in parser.hrefs if (u := normalize_url(h, base=base))}
-    assert hosts == {"books.toscrape.com"}
+def test_relative_links_resolve_against_the_base_tag() -> None:
+    """aniSearch writes links like "anime/index/page-2" under <base href="https://www.anisearch.com">."""
+    links = extract_links(
+        (FIXTURES / "anisearch/index-page-1.html").read_text(encoding="utf-8"),
+        "https://www.anisearch.com/anime/index/page-1",
+    )
+    urls = {link.url for link in links}
+    assert "https://www.anisearch.com/anime/index/page-2" in urls
+    assert (
+        "https://www.anisearch.com/anime/index/anime/index/page-2" not in urls
+    )  # not the page URL
+    # Absolute links to its other-language sites keep their own host (and are out of scope).
+    assert "https://www.anisearch.de/anime/index/page-1" in urls
+    assert host_of("https://www.anisearch.de/anime/index/page-1") == "www.anisearch.de"

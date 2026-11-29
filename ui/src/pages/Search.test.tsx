@@ -7,15 +7,15 @@ import { fakeApi, renderAt } from "../test-utils";
 import { Search } from "./Search";
 
 const SITES = [
-  { key: "books-toscrape", name: "Books to Scrape", base_url: "", role: "static",
+  { key: "anisearch", name: "aniSearch", base_url: "", role: "paginated",
     fetch_mode: "http", requests_per_second: 2, max_pages: 300, max_depth: 60 },
-  { key: "standard-ebooks", name: "Standard Ebooks", base_url: "", role: "paginated",
+  { key: "ann", name: "Anime News Network", base_url: "", role: "static",
     fetch_mode: "http", requests_per_second: 1, max_pages: 700, max_depth: 140 },
 ];
 
 function hit(id: number) {
   return {
-    id, url: `https://standardebooks.org/ebooks/${id}`, site: "standard-ebooks",
+    id, url: `https://www.animenewsnetwork.com/encyclopedia/anime.php?id=${id}`, site: "ann",
     title: `Book ${id}`, version: 1, crawled_at: new Date().toISOString(), rank: 0.5,
     snippet: `about a <mark>whale</mark> #${id}`,
   };
@@ -44,7 +44,7 @@ describe("Search", () => {
       "/sites": SITES,
       "/search": { query: "whale", items: [hit(1), hit(2)], total: 2, limit: 20, offset: 0 },
     });
-    renderSearch("/search?q=whale&site=standard-ebooks");
+    renderSearch("/search?q=whale&site=ann");
     expect(await screen.findByText("2 results for “whale”")).toBeInTheDocument();
     const request = api.calls.find((c) => c.path === "/search");
     expect(request).toBeDefined();
@@ -65,15 +65,15 @@ describe("Search", () => {
       },
     });
     renderSearch("/search");
-    await screen.findByRole("option", { name: "Books to Scrape" });
-    await userEvent.selectOptions(screen.getByLabelText("Site"), "books-toscrape");
+    await screen.findByRole("option", { name: "aniSearch" });
+    await userEvent.selectOptions(screen.getByLabelText("Site"), "anisearch");
     await userEvent.type(screen.getByLabelText("Search words"), "pride prejudice{enter}");
     expect(await screen.findByTestId("where")).toHaveTextContent(
-      "/search?site=books-toscrape&q=pride+prejudice",
+      "/search?site=anisearch&q=pride+prejudice",
     );
     await screen.findByText("0 results for “pride prejudice”");
     expect(seen.at(-1)).toContain("q=pride+prejudice");
-    expect(seen.at(-1)).toContain("site=books-toscrape");
+    expect(seen.at(-1)).toContain("site=anisearch");
   });
 
   it("pages through results", async () => {
@@ -97,7 +97,7 @@ describe("Search", () => {
     fakeApi({
       "/sites": SITES,
       "/documents": {
-        items: [{ id: 9, url: "https://x/9", site: "books-toscrape", title: "Sapiens", status: "active",
+        items: [{ id: 9, url: "https://x/9", site: "anisearch", title: "Sapiens", status: "active",
           version: 2, content_hash: "h", crawled_at: new Date().toISOString(),
           last_seen_at: new Date().toISOString(), removed_at: null }],
         total: 1, limit: 20, offset: 0,

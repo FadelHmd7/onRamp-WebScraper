@@ -20,44 +20,63 @@ def saved(site: str) -> RobotsFile:
 # ---------------------------------------------------------------- rules from real files
 
 
-@pytest.mark.parametrize(
-    ("url", "allowed"),
-    [
-        ("https://inventaire.io/entity/wd:Q36322", True),
-        ("https://inventaire.io/entity/wd:Q36322/edit", False),  # Disallow: /entity/*/*$
-        ("https://inventaire.io/entity/new", False),
-        ("https://inventaire.io/search?q=austen", False),
-        ("https://inventaire.io/items/abc", False),
-        ("https://inventaire.io/api/entities?action=by-uris", True),  # data API used by the app
-    ],
-)
-def test_inventaire_rules(url: str, allowed: bool) -> None:
-    assert RobotsPolicy(saved("inventaire")).can_fetch(url, UA) is allowed
-
-
-def test_inventaire_crawl_delay() -> None:
-    assert RobotsPolicy(saved("inventaire")).crawl_delay(UA) == 10.0
+ANN = "https://www.animenewsnetwork.com"
 
 
 @pytest.mark.parametrize(
     ("url", "allowed"),
     [
-        ("https://standardebooks.org/ebooks?page=2", True),
-        ("https://standardebooks.org/ebooks/jane-austen/emma", True),
-        ("https://standardebooks.org/honeypot", False),
-        # Only the named SEO/AI bot group disallows downloads; "*" does not.
-        ("https://standardebooks.org/ebooks/jane-austen/emma/downloads/emma.epub", True),
+        (f"{ANN}/encyclopedia/anime.php?id=836", True),
+        (f"{ANN}/encyclopedia/anime-list.php", False),  # Disallow: /encyclopedia/anime-
+        (f"{ANN}/encyclopedia/search/name?q=naruto", False),
+        (f"{ANN}/encyclopedia/releases.php?id=1&sort=date", False),  # ...releases.php?*sort=
+        (f"{ANN}/encyclopedia/reports.php?id=155", False),
+        (f"{ANN}/search?q=conan", False),
     ],
 )
-def test_standard_ebooks_rules_for_our_agent(url: str, allowed: bool) -> None:
-    assert RobotsPolicy(saved("standard-ebooks")).can_fetch(url, UA) is allowed
+def test_ann_rules(url: str, allowed: bool) -> None:
+    assert RobotsPolicy(saved("ann")).can_fetch(url, UA) is allowed
 
 
-def test_standard_ebooks_named_bots_get_their_own_group() -> None:
-    policy = RobotsPolicy(saved("standard-ebooks"))
-    url = "https://standardebooks.org/ebooks/jane-austen/emma/downloads/emma.epub"
-    assert policy.can_fetch(url, "AhrefsBot") is False
+def test_ann_crawl_delay_after_a_blank_line_still_counts() -> None:
+    """ANN's "Crawl-delay: 2" sits after a blank line, still in the "*" group."""
+    assert RobotsPolicy(saved("ann")).crawl_delay(UA) == 2.0
+
+
+def test_ann_named_bot_gets_its_own_group() -> None:
+    policy = RobotsPolicy(saved("ann"))
+    assert (
+        policy.can_fetch(f"{ANN}/encyclopedia/anime.php?id=836", "Domain Re-Animator Bot") is False
+    )
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        ("https://www.anisearch.com/anime/index/page-537", True),
+        ("https://www.anisearch.com/anime/2227,one-piece", True),
+        ("https://www.anisearch.com/usercp/settings", False),
+        ("https://www.anisearch.com/redirect/123", False),
+    ],
+)
+def test_anisearch_rules_for_our_agent(url: str, allowed: bool) -> None:
+    assert RobotsPolicy(saved("anisearch")).can_fetch(url, UA) is allowed
+
+
+def test_anisearch_blocks_named_ai_crawlers_but_not_us() -> None:
+    policy = RobotsPolicy(saved("anisearch"))
+    url = "https://www.anisearch.com/anime/2227,one-piece"
+    assert policy.can_fetch(url, "CCBot") is False
     assert policy.can_fetch(url, UA) is True
+
+
+def test_anichart_serves_its_app_page_as_robots_txt() -> None:
+    """anichart.net answers /robots.txt with its HTML app shell: no rules at all."""
+    body = (FIXTURES / "anichart" / "robots.txt").read_text(encoding="utf-8")
+    assert body.lstrip().lower().startswith("<!doctype html")
+    policy = RobotsPolicy(saved("anichart"))
+    assert policy.can_fetch("https://anichart.net/Fall-1999", UA) is True
+    assert policy.crawl_delay(UA) is None
 
 
 def test_wildcard_and_longest_match() -> None:
@@ -87,7 +106,7 @@ def test_testsite_private_is_disallowed() -> None:
 @pytest.mark.parametrize(
     ("status", "allowed"),
     [
-        (404, True),  # unavailable: no rules, allow all (books.toscrape.com)
+        (404, True),  # unavailable: no rules, allow all
         (403, True),
         (500, False),  # unreachable: disallow all
         (503, False),
@@ -108,7 +127,7 @@ def test_robots_txt_itself_is_always_fetchable() -> None:
 
 def test_robots_url_keeps_scheme_and_port() -> None:
     assert robots_url("http://testsite:8000/items/1?x=1") == "http://testsite:8000/robots.txt"
-    assert robots_url("https://inventaire.io/entity/wd:Q1") == "https://inventaire.io/robots.txt"
+    assert robots_url(f"{ANN}/encyclopedia/anime.php?id=1") == f"{ANN}/robots.txt"
 
 
 # ---------------------------------------------------------------- shared cache
@@ -140,19 +159,19 @@ def redis() -> fakeredis.FakeRedis:
 
 
 def test_two_workers_share_one_fetch(redis: fakeredis.FakeRedis) -> None:
-    fetch = CountingFetch(saved("inventaire"))
+    fetch = CountingFetch(saved("ann"))
     worker_a = RobotsChecker(redis, UA, fetch=fetch)
     worker_b = RobotsChecker(redis, UA, fetch=fetch)  # separate process, same Redis
-    assert worker_a.allowed("https://inventaire.io/entity/wd:Q1") is True
-    assert worker_b.allowed("https://inventaire.io/entity/wd:Q1/edit") is False
-    assert fetch.calls == ["https://inventaire.io/robots.txt"]
+    assert worker_a.allowed(f"{ANN}/encyclopedia/anime.php?id=1") is True
+    assert worker_b.allowed(f"{ANN}/search?q=x") is False
+    assert fetch.calls == [f"{ANN}/robots.txt"]
 
 
 def test_concurrent_workers_fetch_once(redis: fakeredis.FakeRedis) -> None:
-    fetch = CountingFetch(saved("inventaire"))
+    fetch = CountingFetch(saved("ann"))
     checkers = [RobotsChecker(redis, UA, fetch=fetch) for _ in range(8)]
     threads = [
-        threading.Thread(target=c.allowed, args=("https://inventaire.io/entity/wd:Q1",))
+        threading.Thread(target=c.allowed, args=(f"{ANN}/encyclopedia/anime.php?id=1",))
         for c in checkers
     ]
     for thread in threads:
@@ -164,11 +183,11 @@ def test_concurrent_workers_fetch_once(redis: fakeredis.FakeRedis) -> None:
 
 def test_each_host_has_its_own_rules(redis: fakeredis.FakeRedis) -> None:
     def fetch(url: str, user_agent: str) -> RobotsFile:
-        return saved("inventaire") if "inventaire" in url else RobotsFile(404)
+        return saved("ann") if "animenewsnetwork" in url else RobotsFile(404)
 
     checker = RobotsChecker(redis, UA, fetch=fetch)
-    assert checker.allowed("https://inventaire.io/search") is False
-    assert checker.allowed("https://books.toscrape.com/search") is True
+    assert checker.allowed(f"{ANN}/search") is False
+    assert checker.allowed("https://other.example/search") is True
 
 
 def test_unreachable_result_expires_quickly(redis: fakeredis.FakeRedis) -> None:
@@ -181,9 +200,9 @@ def test_unreachable_result_expires_quickly(redis: fakeredis.FakeRedis) -> None:
 
 
 def test_good_result_is_cached_for_a_day(redis: fakeredis.FakeRedis) -> None:
-    checker = RobotsChecker(redis, UA, fetch=CountingFetch(saved("inventaire")))
-    checker.allowed("https://inventaire.io/entity/wd:Q1")
-    ttl = redis.ttl("robots:https://inventaire.io/robots.txt")
+    checker = RobotsChecker(redis, UA, fetch=CountingFetch(saved("ann")))
+    checker.allowed(f"{ANN}/encyclopedia/anime.php?id=1")
+    ttl = redis.ttl(f"robots:{ANN}/robots.txt")
     assert robots_module.ERROR_TTL < ttl <= robots_module.CACHE_TTL
 
 

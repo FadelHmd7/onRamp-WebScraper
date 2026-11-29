@@ -19,6 +19,7 @@ Block shapes (stored as JSONB in document_versions.blocks):
 Parsed with BeautifulSoup and lxml; never with regular expressions.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,6 +48,8 @@ DROP_SELECTORS = (
     '[role="dialog"]',
     ".breadcrumb",
     ".breadcrumbs",
+    "#breadcrumb",
+    "#breadcrumbs",
     ".skip-link",
     ".visually-hidden",
     ".sr-only",
@@ -80,6 +83,15 @@ class CleanedPage:
     text: str  # plain text of all blocks, for search and snippets
 
 
+_INLINE_HIDDEN = re.compile(r"(^|;)\s*(display\s*:\s*none|visibility\s*:\s*hidden)\b", re.I)
+
+
+def _is_hidden(tag: Tag) -> bool:
+    """Hidden with an inline style, like a "this site needs JavaScript" notice."""
+    style = tag.get("style")
+    return isinstance(style, str) and _INLINE_HIDDEN.search(style) is not None
+
+
 def _is_ad(tag: Tag) -> bool:
     tokens = [str(t).lower() for t in tag.get_attribute_list("class") if t]
     if tag.get("id"):
@@ -100,6 +112,8 @@ def _remove_clutter(soup: BeautifulSoup, extra: list[str]) -> None:
         if tag.find_parent(["main", "article"]) is None:
             tag.decompose()
     for tag in soup.find_all(_is_ad):
+        tag.decompose()
+    for tag in soup.find_all(_is_hidden):
         tag.decompose()
 
 

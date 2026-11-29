@@ -41,12 +41,12 @@ def test_every_site_has_fields() -> None:
     assert all(site.fields for site in SITES.values())
 
 
-def test_inventaire_wait_selector_is_absent_from_raw_html() -> None:
+def test_anichart_wait_selector_is_absent_from_raw_html() -> None:
     """The browser waits for this element, which only JavaScript creates."""
-    wait_for = SITES["inventaire"].browser_wait_for
+    wait_for = SITES["anichart"].browser_wait_for
     assert wait_for is not None
-    raw = (FIXTURES / "inventaire" / "work-pride-and-prejudice.raw.html").read_text("utf-8")
-    rendered = (FIXTURES / "inventaire" / "work-pride-and-prejudice.html").read_text("utf-8")
+    raw = (FIXTURES / "anichart" / "season-fall-1999.raw.html").read_text("utf-8")
+    rendered = (FIXTURES / "anichart" / "season-fall-1999.html").read_text("utf-8")
     assert BeautifulSoup(raw, "lxml").select_one(wait_for) is None
     assert BeautifulSoup(rendered, "lxml").select_one(wait_for) is not None
 

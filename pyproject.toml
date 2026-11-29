@@ -76,7 +76,7 @@ markers = [
     "browser: needs Playwright and Chromium (run in CI)",
 ]
 filterwarnings = [
-    # Standard Ebooks serves XHTML (it starts with <?xml ...?>) as text/html.
+    # Some sites serve XHTML (it starts with <?xml ...?>) as text/html.
     # Parsing it as HTML is correct, so bs4's suggestion to use XML is noise.
     "ignore::bs4.XMLParsedAsHTMLWarning",
 ]

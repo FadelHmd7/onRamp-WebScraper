@@ -17,114 +17,112 @@ from onramp_testsite import content
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures"
 SITES = load_sites(ROOT / "config" / "sites.yaml")
+ANN_ONE_PIECE = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
 
 
 def fields_of(site: str, name: str) -> dict[str, Any]:
     return extract_fields((FIXTURES / site / name).read_text("utf-8"), SITES[site].fields)
 
 
-# ---------------------------------------------------------------- books.toscrape
+# ---------------------------------------------------------------- Anime News Network (static)
 
 
-def test_books_product_fields() -> None:
-    assert fields_of("books-toscrape", "book-a-light-in-the-attic.html") == {
-        "price": 51.77,
-        "currency": "£",
-        "availability": "In stock (22 available)",
-        "in_stock": 22,
-        "rating": "Three",
-        "category": "Poetry",
-        "product_info": {
-            "UPC": "a897fe39b1053632",
-            "Product Type": "Books",
-            "Price (excl. tax)": "£51.77",
-            "Price (incl. tax)": "£51.77",
-            "Tax": "£0.00",
-            "Availability": "In stock (22 available)",
-            "Number of reviews": "0",
-        },
+def test_ann_series_fields() -> None:
+    fields = fields_of("ann", "anime-one-piece.html")
+    assert fields["genres"] == ["adventure", "comedy", "drama", "fantasy"]
+    assert fields["themes"][:3] == ["developing powers", "fanservice", "fighting"]
+    assert "ワンピース (Japanese)" in fields["alternative_titles"]
+    assert fields["plot"].startswith("Before he was executed, the legendary Pirate King Gold Roger")
+    assert {k: fields[k] for k in ("episodes", "first_aired", "running_time_minutes")} == {
+        "episodes": 1179,  # "Episode titles: We have 1179"
+        "first_aired": "1999-10-20",
+        "running_time_minutes": 25,
     }
+    assert fields["rating"] == 7.925  # the Bayesian estimate, out of 10
+    assert fields["objectionable_content"] == "Significant"
 
 
-def test_books_second_product() -> None:
-    fields = fields_of("books-toscrape", "book-sapiens.html")
-    assert (fields["price"], fields["in_stock"], fields["rating"]) == (54.23, 20, "Five")
-    assert fields["category"] == "History"
-    assert fields["product_info"]["UPC"] == "4165285e1663650f"
-
-
-# ---------------------------------------------------------------- Inventaire (rendered)
-
-
-def test_inventaire_author_fields() -> None:
-    assert fields_of("inventaire", "author-jane-austen.html") == {
-        "name": "Jane Austen",
-        "entity_type": "Author",
-        "birth_year": 1775,
-        "death_year": 1817,
-    }
-
-
-def test_inventaire_work_fields() -> None:
-    fields = fields_of("inventaire", "work-pride-and-prejudice.html")
-    assert fields["name"] == "Pride and Prejudice"
-    assert fields["entity_type"] == "Work"
-    assert fields["authors"] == ["Jane Austen"]
-    assert fields["summary"].startswith("Pride and Prejudice is a novel by English author")
-    assert fields["claims"]["First publication date"] == "January 28, 1813"  # trailing ":" gone
-    assert fields["claims"]["Followed by"] == "Mansfield Park"
-    # The work page shows its author's dates too; they are not the work's.
-    assert "birth_year" not in fields and "death_year" not in fields
-
-
-def test_inventaire_raw_shell_has_no_fields() -> None:
-    assert fields_of("inventaire", "work-pride-and-prejudice.raw.html") == {}
-
-
-# ---------------------------------------------------------------- Standard Ebooks
-
-
-def test_standard_ebooks_book_fields() -> None:
-    assert fields_of("standard-ebooks", "book-pride-and-prejudice.html") == {
-        "author": "Jane Austen",
-        "abstract": "A Regency-era novel of manners in which five women try to adjust to "
-        "their new neighbor, an eligible gentleman.",
-        "word_count": 121970,
-        "collections": [
-            "BBC\u2019s 100 Greatest British Novels (2015)",  # a typographic apostrophe
-            "Harvard Classics Shelf of Fiction",
-            "Guardian\u2019s 100 Best Novels of All Time (2026)",
-        ],
-        "language": "en-GB",
-        "published": "2014-05-25",
-        "wikipedia_url": "https://en.wikipedia.org/wiki/Pride_and_Prejudice",
-    }
-
-
-def test_standard_ebooks_second_book() -> None:
-    fields = fields_of("standard-ebooks", "book-war-and-peace.html")
-    assert (fields["author"], fields["word_count"], fields["language"]) == (
-        "Leo Tolstoy",
-        563500,
-        "en-US",
+def test_ann_second_series() -> None:
+    fields = fields_of("ann", "anime-detective-conan.html")
+    assert fields["alternative_titles"][0] == "Case Closed"  # its English title
+    assert fields["genres"] == ["adventure", "comedy", "drama", "mystery", "thriller"]
+    assert (fields["episodes"], fields["first_aired"], fields["rating"]) == (
+        1206,
+        "1996-01-08",
+        7.393,
     )
+
+
+# ---------------------------------------------------------------- AniChart (rendered)
+
+
+def test_anichart_season_fields() -> None:
+    fields = fields_of("anichart", "season-fall-1999.html")
+    assert fields["season"] == "Fall 1999"
+    assert fields["shows"][:3] == ["ONE PIECE", "HUNTER\u00d7HUNTER", "Initial D SECOND STAGE"]
+    assert len(fields["shows"]) == 60  # one per show card, once scrolled into view
+    assert {"Toei Animation", "Nippon Animation", "Sunrise"} <= set(fields["studios"])
+    assert {"Action", "Adventure", "Comedy"} <= set(fields["genres"])
+
+
+def test_anichart_season_with_two_of_our_franchises() -> None:
+    fields = fields_of("anichart", "season-winter-1996.html")
+    assert fields["season"] == "Winter 1996"
+    assert {"Dragon Ball GT", "Meitantei Conan"} <= set(fields["shows"])
+
+
+def test_anichart_raw_shell_has_no_fields() -> None:
+    """Plain HTTP gets the empty app shell: no season, no shows."""
+    raw = (FIXTURES / "anichart" / "season-fall-1999.raw.html").read_text("utf-8")
+    assert extract_fields(raw, SITES["anichart"].fields) == {}
+
+
+# ---------------------------------------------------------------- aniSearch (pagination)
+
+
+def test_anisearch_show_fields() -> None:
+    fields = fields_of("anisearch", "anime-one-piece.html")
+    description = fields.pop("description")
+    assert description.startswith("Wealth, power and fame")
+    assert fields == {
+        "type": "TV-Series",
+        "episodes": 1200,
+        "status": "On Hold",
+        "studio": "Toei Animation Co., Ltd.",
+        "season": "Fall 1999",  # the same label as AniChart's season page
+        "published": "20.10.1999",
+        "main_genres": ["Fighting-Shounen"],
+        "genres": [
+            "Action",
+            "Adventure",
+            "Comedy",
+            "Drama",
+            "Fantasy",
+            "Fighting-Shounen",
+            "Ganbatte",
+        ],
+        "rating": 4.18,  # out of 5
+        "rating_percent": 84,
+    }
+
+
+def test_anisearch_second_show() -> None:
+    fields = fields_of("anisearch", "anime-dragon-ball.html")
+    assert (fields["episodes"], fields["status"], fields["published"]) == (
+        153,
+        "Completed",
+        "26.02.1986",
+    )
+    assert fields["season"] == "Winter 1985/86"  # aniSearch's label for a season across new year
 
 
 # ---------------------------------------------------------------- all sites
 
 
-@pytest.mark.parametrize(
-    ("site", "name"),
-    [
-        ("books-toscrape", "listing-page-1.html"),
-        ("books-toscrape", "listing-page-50.html"),
-        ("standard-ebooks", "listing-page-1.html"),
-        ("standard-ebooks", "listing-page-129.html"),
-    ],
-)
-def test_listing_pages_have_no_product_fields(site: str, name: str) -> None:
+@pytest.mark.parametrize("name", ["index-page-1.html", "index-page-537.html"])
+def test_index_pages_have_no_show_fields(name: str) -> None:
     """Missing fields are left out, not stored as empty values."""
-    assert fields_of(site, name) == {}
+    assert fields_of("anisearch", name) == {}
 
 
 def test_testsite_fields() -> None:
@@ -136,17 +134,9 @@ def test_testsite_fields() -> None:
 @pytest.mark.parametrize(
     ("site", "name", "url"),
     [
-        (
-            "books-toscrape",
-            "book-a-light-in-the-attic.html",
-            "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
-        ),
-        ("inventaire", "work-pride-and-prejudice.html", "https://inventaire.io/entity/wd:Q170583"),
-        (
-            "standard-ebooks",
-            "book-pride-and-prejudice.html",
-            "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
-        ),
+        ("ann", "anime-one-piece.html", ANN_ONE_PIECE),
+        ("anichart", "season-fall-1999.html", "https://anichart.net/Fall-1999"),
+        ("anisearch", "anime-one-piece.html", "https://www.anisearch.com/anime/2227,one-piece"),
     ],
 )
 def test_extracted_fields_pass_the_document_schema(site: str, name: str, url: str) -> None:
