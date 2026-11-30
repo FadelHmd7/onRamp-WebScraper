@@ -3,7 +3,9 @@ import { Navigate, useLocation } from "react-router";
 
 import { ApiError } from "../api";
 import { useAuth } from "../auth";
+import { Icon } from "../components/Icon";
 import { Robot } from "../components/Robot";
+import { Petals, Skyline, Tree } from "../components/Scenery";
 import { Spinner } from "../components/Spinner";
 
 export function Login() {
@@ -36,16 +38,38 @@ export function Login() {
 
   return (
     <main className="login-page">
-      <div className="login-art" aria-hidden="true">
-        <div className="login-crew">
-          <Robot mood="done" size={56} />
-          <Robot mood="working" size={72} />
-          <Robot mood="idle" size={56} />
+      <div className="login-scene" aria-hidden="true">
+        <span className="orb" />
+        <Skyline />
+        <Tree className="tree-left" />
+        <Tree className="tree-right" />
+        <Petals />
+      </div>
+      <div className="login-hero">
+        <p className="brand brand-large">
+          <span className="brand-mark">
+            <Robot mood="idle" size={44} />
+          </span>
+          <span className="brand-name">
+            onRamp <span>Scraper</span>
+          </span>
+        </p>
+        <div className="login-crew" aria-hidden="true">
+          <Robot mood="done" size={150} />
+          <Robot mood="working" size={176} />
+          <Robot mood="idle" size={132} />
         </div>
-        <p className="login-tagline">Robots that read three book sites, politely, and keep every version.</p>
+        <p className="login-tagline">
+          Robots that read three anime sites, politely, and keep every version.
+        </p>
+        <p className="login-sub" lang="ja">
+          アニメを読み、すべてのバージョンを大切に。
+        </p>
       </div>
       <section className="login panel">
-        <h1>Sign in</h1>
+        <h1>
+          Sign in <Icon name="spark" size={22} />
+        </h1>
         <form onSubmit={submit}>
           <label>
             Username

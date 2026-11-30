@@ -124,7 +124,9 @@ describe("Dashboard", () => {
   it("puts workers at their site and the watched crawl's pages in lanes", async () => {
     dashboardAs("viewer");
     const site = await screen.findByRole("list", { name: "Workers at Local test site" });
-    expect(within(site).getByTitle(/testsite:8000\/items\/9/)).toBeInTheDocument();
+    const robot = within(site).getByText("Robo-1").closest("li");
+    expect(robot).toHaveAttribute("data-tip", expect.stringContaining("testsite:8000/items/9"));
+    expect(robot).toHaveTextContent("reading http://testsite:8000/items/9");
     expect(await screen.findByLabelText("Finished: 10")).toBeInTheDocument();
     expect(screen.getByLabelText("Dead-letter queue: 10")).toBeInTheDocument();
     expect(screen.getByLabelText("Failed: 10")).toBeInTheDocument();

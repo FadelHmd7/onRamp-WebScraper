@@ -7,6 +7,7 @@ import { Dashboard } from "./pages/Dashboard";
 import { DocumentPage } from "./pages/Document";
 import { Login } from "./pages/Login";
 import { Search } from "./pages/Search";
+import { ThemeToggle } from "./theme";
 import { ToastProvider } from "./toast";
 
 export function App() {
@@ -35,8 +36,12 @@ function Shell() {
     <div className="shell">
       <header className="topbar">
         <span className="brand">
-          <Robot mood="idle" size={22} />
-          onRamp Scraper
+          <span className="brand-mark">
+            <Robot mood="idle" size={30} />
+          </span>
+          <span className="brand-name">
+            onRamp <span>Scraper</span>
+          </span>
         </span>
         <nav aria-label="Main">
           <NavLink to="/" end>
@@ -45,9 +50,10 @@ function Shell() {
           <NavLink to="/search">Search</NavLink>
         </nav>
         <HealthBadge />
+        <ThemeToggle />
         <span className="user">
-          {user?.username}
-          <span className={`badge ${user?.role === "admin" ? "warn" : ""}`}>{user?.role}</span>
+          <strong>{user?.username}</strong>
+          <span className={`badge ${user?.role === "admin" ? "yellow" : ""}`}>{user?.role}</span>
           <button type="button" className="secondary" onClick={logout}>
             Sign out
           </button>
