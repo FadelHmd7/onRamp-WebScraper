@@ -2,7 +2,7 @@
 // version. ?v=N shows an older version and what changed since the one
 // before it.
 
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 
 import {
@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { Blocks } from "../components/Blocks";
 import { Icon } from "../components/Icon";
+import { hostOf } from "../components/yard/helpers";
 import { BusyButton, Loading } from "../components/Spinner";
 import { diffBlocks } from "../diff";
 import { ago } from "../format";
@@ -69,29 +70,31 @@ export function DocumentPage() {
       <nav className="crumbs muted" aria-label="Breadcrumb">
         <Link to="/search">Search</Link> / {doc.site}
       </nav>
-      <h1 className="doc-title">
-        <Icon name="book" size={30} /> {doc.title}
-      </h1>
-      <p className="doc-source">
-        <Icon name="link" size={16} />
-        <a className="url" href={doc.url} target="_blank" rel="noopener noreferrer nofollow">
-          {doc.url}
-        </a>
-      </p>
-      <p className="doc-meta">
-        <span className="badge site">{doc.site}</span>
-        {doc.status === "removed" ? (
-          <span className="badge bad">
-            removed from the site{doc.removed_at ? ` ${ago(doc.removed_at)}` : ""}
+      <DocHeader cover={doc.cover_url} title={doc.title} url={doc.url}>
+        <h1 className="doc-title">
+          <Icon name="book" size={30} /> {doc.title}
+        </h1>
+        <p className="doc-source">
+          <Icon name="link" size={16} />
+          <a className="url" href={doc.url} target="_blank" rel="noopener noreferrer nofollow">
+            {doc.url}
+          </a>
+        </p>
+        <p className="doc-meta">
+          <span className="badge site">{doc.site}</span>
+          {doc.status === "removed" ? (
+            <span className="badge bad">
+              removed from the site{doc.removed_at ? ` ${ago(doc.removed_at)}` : ""}
+            </span>
+          ) : (
+            <span className="badge good">active</span>
+          )}
+          <span className="muted">
+            version {doc.version} of {history.versions.length} · first seen {ago(doc.first_seen_at)} ·
+            last seen {ago(doc.last_seen_at)}
           </span>
-        ) : (
-          <span className="badge good">active</span>
-        )}
-        <span className="muted">
-          version {doc.version} of {history.versions.length} · first seen {ago(doc.first_seen_at)} ·
-          last seen {ago(doc.last_seen_at)}
-        </span>
-      </p>
+        </p>
+      </DocHeader>
 
       <div className="doc-layout">
         <div>
@@ -132,6 +135,44 @@ export function DocumentPage() {
         </aside>
       </div>
     </section>
+  );
+}
+
+/**
+ * The title block. With a cover, the show's image sits blurred behind it and
+ * as a small poster beside it. The image is loaded from the source site by the
+ * browser (no referrer sent); if it fails to load, the plain header is shown.
+ */
+function DocHeader({
+  cover,
+  title,
+  url,
+  children,
+}: {
+  cover: string | null;
+  title: string;
+  url: string;
+  children: ReactNode;
+}) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (!cover || broken === cover) return <header className="doc-head">{children}</header>;
+  const host = hostOf(url)?.replace(/^www\./, "");
+  return (
+    <header className="doc-head has-cover">
+      <div className="doc-cover-bg" aria-hidden="true">
+        <img src={cover} alt="" referrerPolicy="no-referrer" />
+      </div>
+      <figure className="doc-poster">
+        <img
+          src={cover}
+          alt={`Cover of ${title}`}
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(cover)}
+        />
+        {host && <figcaption>Cover from {host}</figcaption>}
+      </figure>
+      <div className="doc-head-text">{children}</div>
+    </header>
   );
 }
 

@@ -13,6 +13,9 @@ Each rule (``FieldRule`` in ``sites.py``) gives one value:
 - ``pattern``             a regex; its first group (or the whole match) is kept
 - ``type``                ``int`` or ``float``, converted after ``pattern``
 
+The cover image (``extract_cover``) is read the same way but kept outside
+the fields, on the page row, so it never makes a new version.
+
 A field with no match, an empty value, or a value that does not fit its
 pattern or type is left out, never stored as an empty value: a listing page
 simply has no ``price``.
@@ -20,12 +23,13 @@ simply has no ``price``.
 
 import re
 from typing import Any
+from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Tag
 
 from onramp_scraper.parsing import parse_html
 from onramp_scraper.processing.text import collapse
-from onramp_scraper.sites import FieldRule
+from onramp_scraper.sites import CoverRule, FieldRule
 
 
 def _raw(element: Tag, rule: FieldRule) -> str:
@@ -94,3 +98,27 @@ def extract_fields(html: str | BeautifulSoup, rules: dict[str, FieldRule]) -> di
     soup = parse_html(html) if isinstance(html, str) else html
     found = {name: extract_field(soup, rule) for name, rule in rules.items()}
     return {name: value for name, value in found.items() if value is not None}
+
+
+MAX_COVER_URL = 2000
+
+
+def extract_cover(soup: BeautifulSoup | Tag, rule: CoverRule | None, page_url: str) -> str | None:
+    """The absolute http(s) URL of the page's cover image, or None.
+
+    Relative and protocol-relative links (``//cdn.example/a.jpg``) are resolved
+    against the page. Anything else, such as ``data:`` or ``javascript:``, is
+    dropped: the UI puts this URL in an ``<img>``.
+    """
+    if rule is None:
+        return None
+    element = soup.select_one(rule.selector)
+    if element is None:
+        return None
+    value = element.get(rule.attr)
+    if not isinstance(value, str) or not value.strip():
+        return None
+    url = urljoin(page_url, value.strip())
+    if urlsplit(url).scheme not in ("http", "https") or len(url) > MAX_COVER_URL:
+        return None
+    return url

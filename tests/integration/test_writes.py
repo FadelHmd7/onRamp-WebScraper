@@ -14,7 +14,8 @@ from onramp_scraper.crawler.frontier import extract_links
 from onramp_scraper.processing.changes import Change, StoredPage, unchanged_by_headers
 from onramp_scraper.processing.clean import clean_html
 from onramp_scraper.processing.fields import extract_fields
-from onramp_scraper.sites import load_sites
+from onramp_scraper.sites import CoverRule, load_sites
+from onramp_scraper.storage.covers import backfill
 from onramp_scraper.storage.models import Crawl
 from onramp_scraper.storage.versions import Saved
 from onramp_scraper.storage.writes import store_not_modified, store_page
@@ -228,3 +229,52 @@ def test_outbound_links_are_queryable(sessions: sessionmaker[Session]) -> None:
         ).all()
     expected = [(URL, link.url, link.text) for link in extract_links(html, URL)]
     assert [tuple(r) for r in rows] == expected
+
+
+# ---------------------------------------------------------------- cover images
+
+COVER = "https://cdn.example.test/cover.jpg"
+
+
+def store_with_cover(
+    sessions: sessionmaker[Session], crawl_id: uuid.UUID, fetch: FetchResult, cover: str | None
+) -> Saved:
+    html = fetch.body or ""
+    with sessions.begin() as session:
+        return store_page(
+            session,
+            site=SITE,
+            crawl_id=crawl_id,
+            fetch=fetch,
+            cleaned=clean_html(html),
+            fields=extract_fields(html, SITE.fields),
+            links=extract_links(html, fetch.url),
+            cover_url=cover,
+        )
+
+
+def cover_of(sessions: sessionmaker[Session]) -> str | None:
+    with sessions() as session:
+        return session.scalar(text("SELECT cover_url FROM pages WHERE url = :u"), {"u": URL})
+
+
+def test_a_new_cover_is_recorded_without_a_new_version(sessions: sessionmaker[Session]) -> None:
+    store_with_cover(sessions, new_crawl(sessions), fetched(item_html()), None)
+    later = fetched(item_html(), T0 + timedelta(days=1))
+    saved = store_with_cover(sessions, new_crawl(sessions), later, COVER)
+    assert saved.decision.change is Change.UNCHANGED
+    assert cover_of(sessions) == COVER
+
+
+def test_backfill_reads_the_saved_html_once(sessions: sessionmaker[Session]) -> None:
+    html = item_html().replace("</h1>", f'</h1><img class="cv" src="{COVER}">', 1)
+    store(sessions, new_crawl(sessions), fetched(html))
+    versions = snapshot(sessions)["document_versions"]
+    sites = {SITE.key: SITE.model_copy(update={"cover": CoverRule(selector="img.cv")})}
+
+    with sessions.begin() as session:
+        assert backfill(session, sites) == (1, 1)
+    assert cover_of(sessions) == COVER
+    assert snapshot(sessions)["document_versions"] == versions  # no version changed
+    with sessions.begin() as session:
+        assert backfill(session, sites) == (0, 0)  # pages with a cover are skipped

@@ -43,6 +43,9 @@ class Document(DocumentSummary):
     fields: dict[str, Any] = Field(description="Site-specific values (price, author, ...)")
     links: list[OutboundLink] = Field(description="Links on the current version, in order")
     raw: str = Field(description="Where to get the raw HTML and fetch details")
+    cover_url: str | None = Field(
+        description="The cover image on the source site, if it has one (not versioned)"
+    )
 
 
 def summary(row: store.DocumentRow) -> DocumentSummary:
@@ -110,6 +113,7 @@ def get_document(document_id: int, _: CurrentUser, session: SessionDep) -> Docum
         fields=row.version.fields,
         links=links,
         raw=f"/pages/{row.page.id}/raw",
+        cover_url=row.page.cover_url,
     )
 
 

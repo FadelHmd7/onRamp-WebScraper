@@ -38,7 +38,7 @@ from onramp_scraper.processing.changes import (
 )
 from onramp_scraper.processing.clean import clean_html
 from onramp_scraper.processing.document import InvalidDocument
-from onramp_scraper.processing.fields import extract_fields
+from onramp_scraper.processing.fields import extract_cover, extract_fields
 from onramp_scraper.sites import SiteConfig
 from onramp_scraper.storage import crawls, dead_letters
 from onramp_scraper.storage.models import Crawl
@@ -289,6 +289,7 @@ def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) ->
                 cleaned=cleaned,
                 fields=fields,
                 links=links,
+                cover_url=extract_cover(soup, site.cover, job.url),
             )
     except InvalidDocument as exc:
         # Not stored, but its links are still real links.

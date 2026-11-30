@@ -64,6 +64,8 @@ sites:
       rating: {selector: "#infotype-8", pattern: 'Bayesian estimate:\s*([\d.]+)', type: float}
       # Role -> the first person credited, read from #credits before it is removed.
       staff: {selector: '[data-encyc-credits="JP staff"] .ENTAB', key: b, value: a}
+    # The picture in the "Picture" box (a 200 px thumbnail); not every entry has one.
+    cover: {selector: "#infotype-19 img", attr: src}
 
   # ------------------------------------------------------------ Site B: JavaScript
   - key: anichart
@@ -361,6 +363,8 @@ sites:
       rating: {selector: "#ratingstats", pattern: '(\d\.\d\d) = \d+%', type: float}
       rating_percent: {selector: "#ratingstats", pattern: '= (\d+)%', type: int}
       description: {selector: '#description .textblock[lang="en"]'}
+    # Show pages name their cover for link previews; index pages name the site logo.
+    cover: {selector: 'meta[property="og:image"][content*="/images/anime/cover/"]', attr: content}
 
   # ------------------------------------------------------------ Local test site
   - key: testsite
