@@ -61,9 +61,9 @@ docker compose ps
 
 1. Point at the finished crawls of **Anime News Network**, **AniChart** and **aniSearch** in the list: pages, errors, time.
 2. Start a crawl of **Anime News Network** (incremental) and show a robot standing in the ANN doorway for a few seconds.
-3. **Search** → type `one piece`, choose site **Anime News Network** → open **One Piece (TV 1999)**: the Fields (genres, themes, episodes, rating, staff) and, further down, the **releases table**.
-4. Back to Search → site **aniSearch** → **One Piece (1999)**: studio, season *Fall 1999*, rating.
-5. Back to Search → `fall 1999`, site **AniChart** → the **Fall 1999** season page: the same show, studio and season.
+3. **Search** → type `one piece tv`, choose site **Anime News Network** → open the first result, **One Piece (TV 1999)**: the Fields (genres, themes, episodes, rating, staff) and, further down, the **releases table**. (Plain `one piece` lists the movies first.)
+4. Back to Search → `one piece fall 1999`, site **aniSearch** → the first result, **One Piece (1999)**: studio, season *Fall 1999*, rating.
+5. Back to Search → `fall 1999`, site **AniChart** → the first result, the **Fall 1999** season page: the same show, studio and season.
 
 **Say:** "The theme is anime. Every crawl starts from the same four franchises: Dragon Ball, One Piece, Naruto and Detective Conan. Site A, Anime News Network's encyclopedia, is static HTML. Site B, AniChart, is a JavaScript application: its raw page is an empty shell, so it is rendered in headless Chromium, scrolled to the end to load every card, and allowed to contact only its own data API, not the ad networks. Site C, aniSearch, has an index of 537 pages that the crawler walks page by page. Each site has its own rate limit shared by all workers: one request every two seconds, as ANN's robots.txt asks, one AniChart page every ten seconds, and one aniSearch page a second. So the full crawls take up to 45 minutes: these are the ones I ran earlier, with no failed page. The same show appears on all three sites with matching facts, which is what Phase 2 will combine. Pages keep their structure: headings, lists and tables, not one blob of text."
 
