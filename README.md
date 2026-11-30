@@ -117,6 +117,14 @@ uv run python scripts/demo/always_fail.py  # 5 failed attempts -> dead-letter qu
 
 They need only Python 3.12 and Docker (`python scripts/demo/run_all.py` works too).
 
+One more script shows versioning, not a failure: it edits a test-site page between two crawls and checks that the incremental crawl stores a new version of that page only.
+
+```
+uv run python scripts/demo/versions.py     # 4 pages unchanged (304), the edited one gets version 2
+```
+
+Without `uv` on the PATH, run any of them with the project's own Python: `.venv\Scripts\python.exe scripts\demoersions.py` (Windows) or `.venv/bin/python scripts/demo/versions.py`.
+
 ## Sample export
 
 ```
