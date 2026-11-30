@@ -3,6 +3,7 @@
 Skipped when Playwright or its Chromium is not installed. CI installs both.
 """
 
+import re
 import socket
 import threading
 import time
@@ -126,3 +127,29 @@ def test_settle_gives_up_on_a_page_that_never_stops_changing(
     )
     assert result.outcome is Outcome.OK
     assert result.elapsed_ms < 4000  # capped, not 3 s of quiet after a 5 s change
+
+
+def test_requests_to_hosts_not_listed_are_blocked(site_url: str, browser) -> None:
+    """With ``hosts``, the page may contact only those hosts (no ad networks)."""
+    url = f"{site_url}/js/items/7"
+    allowed = browser.fetch(url, wait_for="article.item h1", hosts=["127.0.0.1"])
+    assert allowed.outcome is Outcome.OK
+    assert content.item(7).title in (allowed.body or "")
+
+    # The page's own host is not listed, so even the page itself is refused.
+    refused = browser.fetch(url, hosts=["elsewhere.example"])
+    assert refused.outcome is Outcome.RETRY
+    assert refused.body is None
+
+
+def test_scrolling_renders_cards_that_appear_only_when_in_view(site_url: str, browser) -> None:
+    url = f"{site_url}/js/lazy?count=30"
+
+    def cards(body: str | None) -> int:
+        return len(re.findall(r'<h2 class="card-title">Card \d+</h2>', body or ""))
+
+    still = browser.fetch(url, wait_for=".card-title")
+    assert 0 < cards(still.body) < 30  # only the first screen filled in
+
+    scrolled = browser.fetch(url, wait_for=".card-title", scroll=True)
+    assert cards(scrolled.body) == 30

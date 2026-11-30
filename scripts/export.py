@@ -1,7 +1,7 @@
 """Export a sample of cleaned documents per site through the API.
 
     uv run python scripts/export.py                       # 120 per site into exports/
-    uv run python scripts/export.py --per-site 200 --sites books-toscrape
+    uv run python scripts/export.py --per-site 200 --sites anisearch
 
 Standard library only: it logs in as the viewer and reads the same endpoints
 the UI uses (GET /documents, /documents/{id}, /documents/{id}/versions/{n}).
@@ -13,9 +13,9 @@ Writes, for each site:
   every older version in full under ``"versions"``.
 - ``exports/manifest.json``: what was exported, from where and when.
 
-Which documents: detail pages first (those with site-specific fields, such as
-a book's price), then the rest, by URL; every document with several versions
-is always included.
+Which documents: every document with several versions, then the site's seed
+pages in config order (the franchises every crawl starts from), then detail
+pages (those with site-specific fields), then the rest, by URL.
 """
 
 import argparse
@@ -62,13 +62,17 @@ class Api:
                 return found
 
 
-def choose(details: list[Json], per_site: int) -> list[Json]:
-    """Multi-version documents always; then detail pages (with fields); then the rest."""
+def choose(details: list[Json], per_site: int, seeds: list[str] | None = None) -> list[Json]:
+    """Multi-version documents always; then seed pages, in seed order; then detail pages
+    (with fields); then the rest."""
+    seed_rank = {url: n for n, url in enumerate(seeds or [])}
 
-    def priority(doc: Json) -> tuple[int, str]:
+    def priority(doc: Json) -> tuple[int, int, str]:
         if doc["versions"] > 1:
-            return (0, doc["url"])
-        return (1 if doc["fields"] else 2, doc["url"])
+            return (0, 0, doc["url"])
+        if doc["url"] in seed_rank:
+            return (1, seed_rank[doc["url"]], doc["url"])
+        return (2 if doc["fields"] else 3, 0, doc["url"])
 
     ordered = sorted(details, key=priority)
     multi = [d for d in ordered if d["versions"] > 1]
@@ -106,7 +110,8 @@ def main() -> int:
     args = parser.parse_args()
 
     api = Api(args.api, args.user, args.password)
-    sites = args.sites or [s["key"] for s in api.get("/sites")]
+    configured = {s["key"]: s for s in api.get("/sites")}
+    sites = args.sites or list(configured)
     args.out.mkdir(parents=True, exist_ok=True)
     manifest: Json = {
         "exported_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -117,7 +122,7 @@ def main() -> int:
     for site in sites:
         summaries = api.summaries(site)
         details = [api.get(f"/documents/{s['id']}") for s in summaries]
-        chosen = choose(details, args.per_site)
+        chosen = choose(details, args.per_site, configured.get(site, {}).get("seeds"))
         path = args.out / f"{site}.jsonl"
         with path.open("w", encoding="utf-8", newline="\n") as handle:
             for doc in chosen:
@@ -129,6 +134,9 @@ def main() -> int:
             "documents": len(chosen),
             "available": len(summaries),
             "with_fields": sum(1 for d in chosen if d["fields"]),
+            "seeds_included": sum(
+                1 for d in chosen if d["url"] in configured.get(site, {}).get("seeds", [])
+            ),
             "with_several_versions": [d["url"] for d in chosen if d["versions"] > 1],
         }
         print(f"{site}: {len(chosen)} of {len(summaries)} documents -> {path}")

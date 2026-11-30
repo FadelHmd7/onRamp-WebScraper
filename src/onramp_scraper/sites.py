@@ -80,6 +80,12 @@ class SiteConfig(BaseModel):
     # Then wait until the page has not changed for this long (apps that fill in
     # sections one after another). 0: do not wait. See crawler/browser.py.
     browser_settle_ms: int = Field(default=0, ge=0, le=10_000)
+    # The only hosts the rendered page may contact (the app and its data API).
+    # Anything else, such as ad networks and trackers, is cut off. Empty: no limit.
+    browser_hosts: list[str] = []
+    # Scroll to the end before reading the page: for content that appears only
+    # when scrolled into view (lazy cards, infinite scroll).
+    browser_scroll: bool = False
     seeds: list[HttpUrl] = Field(min_length=1)
     include: list[str] = Field(min_length=1)
     exclude: list[str] = []

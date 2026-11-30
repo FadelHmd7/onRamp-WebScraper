@@ -1,6 +1,6 @@
 # Compliance
 
-How the crawler follows each site's `robots.txt`, terms of service and rate limits. Checked on 2026-11-24. This is report section 7.
+How the crawler follows each site's `robots.txt`, terms of service and rate limits. Checked on 2026-11-29, with our own User-Agent and robots.txt parser. This is report section 7.
 
 ## Rules for every site
 
@@ -8,47 +8,59 @@ How the crawler follows each site's `robots.txt`, terms of service and rate limi
 - **Descriptive User-Agent with a contact**, set by `USER_AGENT` in `.env`. The crawls used `onRamp-WebScraper/0.1 (+https://github.com/FadelHmd7/onRamp-WebScraper)`: the project's repository, where a site owner can reach the maintainer.
 - **One shared rate limit per host**, enforced across all workers through Redis (task S3). Adding workers never raises the request rate to a site.
 - **Backoff on 429 and 503**, honouring `Retry-After` (task W3).
+- **Rendered pages contact only the hosts we list** (`browser_hosts`): the site's app and its data API. Ad networks and trackers are cut off, so the browser never makes requests that their own robots.txt files disallow.
 - **No logins, paywalls or CAPTCHAs, and no bot-detection bypass.** A 401 or 403 response, or a CAPTCHA page, is treated as a permanent failure: the URL is not retried.
-- **Page-level `nofollow`** (`<meta name="robots" content="nofollow">`) and link-level `rel="nofollow"` are honoured: such links are stored but never crawled. On Standard Ebooks this is what keeps us off the hidden honeypot link.
-- **Conditional requests** (`If-None-Match`, `If-Modified-Since`) on re-crawls where a site supports them, so unchanged pages cost the site a 304 instead of a full page.
+- **Page-level `nofollow`** (`<meta name="robots" content="nofollow">`) and link-level `rel="nofollow"` are honoured: such links are stored but never crawled. On aniSearch this keeps us off the per-star rating links.
+- **Conditional requests** (`If-None-Match`, `If-Modified-Since`) on re-crawls where a site supports them. None of the three anime sites sends `ETag` or `Last-Modified` on its pages, so their re-crawls compare content hashes instead; the local test site uses both.
 
 ## Per site
 
-### A — books.toscrape.com
+### A — Anime News Network encyclopedia (www.animenewsnetwork.com)
 
 | | |
 | --- | --- |
-| Purpose | Scraping sandbox: "We love being scraped!" on the home page. Our one permitted sandbox. |
-| robots.txt | Returns 404, so nothing is disallowed. |
-| Terms | No terms page. The site warns that prices and ratings are random, so we never present them as real. |
-| Meta robots | Pages carry `<meta name="robots" content="NOARCHIVE,NOCACHE">`, which asks search engines not to show a public cached copy. We store raw HTML because the spec requires it, and serve it only to logged-in users of our own system, never publicly. |
-| Our rate | 2 requests per second, shared by all workers. |
-| Crawl scope | Home, 50 listing pages, book pages. At most 300 pages. |
-| Change detection | The site sends `ETag` and `Last-Modified`, so re-crawls use conditional requests. |
+| Purpose | A news site with a community-edited encyclopedia of anime: titles, genres, themes, staff, episodes, releases. |
+| robots.txt | For `User-agent: *`: disallows `/search`, `/encyclopedia/search/`, `/encyclopedia/anime-` (list pages), `/encyclopedia/reports`, sorted `releases.php` views and account pages. `Crawl-delay: 2` (it sits after a blank line, still inside the `*` group; the robots tests check we read it). One named bot is blocked entirely. Encyclopedia entries (`/encyclopedia/anime.php?id=N`) are allowed. |
+| What we crawl | Only `^/encyclopedia/anime\.php\?id=\d+$`: the four franchises' TV series and the movies, specials and sequels they link to, to depth 2. |
+| Terms | Its policy and copyright pages set no rule against crawling or automated access. The content stays ANN's: we store it for our own system and show it only to logged-in users. |
+| Our rate | 1 request every 2 seconds (its `Crawl-delay: 2`), shared by all workers. |
+| Crawl scope | At most 150 pages, about 5 minutes. |
+| Page size | The per-episode staff and cast table is 2.2 million characters for One Piece, over our document limit, so it is removed from the content. The role → person pairs are kept in the `staff` field (ANN lists people alphabetically within a role, so this is the first name listed, not necessarily the main one). |
 
-### B — inventaire.io
-
-| | |
-| --- | --- |
-| Purpose | Open, community-edited book database run by a French non-profit association. |
-| robots.txt | `Disallow: /entity/new`, `/entity/*/*$`, `/items`, `/search`, `/tasks`, `/transactions`. `Crawl-delay: 10`. |
-| What we crawl | Only entity pages that match `^/entity/(wd\|inv\|isbn):<id>$`. All are allowed by the rules above. |
-| Rendering | Headless Chromium. The app loads its data from `inventaire.io/api/...` (same host, not disallowed). We checked this because a rejected candidate (UCF) loaded data from a host whose robots.txt forbade it. |
-| Terms | The legal notice (wiki.inventaire.io/wiki/Legal_notice) names the association and its hosts and sets no usage restrictions. Entity data is published under CC0 (wiki.inventaire.io/wiki/Entities_data). |
-| Our rate | 1 request every 10 seconds (`Crawl-delay: 10`), shared by all workers. Each page load counts as one request. |
-| Crawl scope | Five author seeds, depth 2 (author, work, edition). At most 150 pages, about 25 minutes. |
-
-### C — standardebooks.org
+### B — AniChart (anichart.net)
 
 | | |
 | --- | --- |
-| Purpose | Volunteer project publishing public-domain ebooks. |
-| robots.txt | For `User-agent: *` (which covers us): `Disallow: /honeypot`. A separate group for named SEO and AI bots (AhrefsBot, claude-user and others) also disallows `/ebooks/*/downloads/*` and `/ebooks/*/text*`; we are not in that group, which the robots tests confirm. No crawl delay. |
-| What we crawl | Catalog listing pages (`/ebooks?page=N`) and book pages (`/ebooks/<author>/<title>`). Downloads and full texts are excluded in our config by choice (large files, not pages worth indexing), and the honeypot because robots.txt disallows it. |
-| Terms | Their own work is dedicated to the public domain (CC0 1.0), and the texts are U.S. public domain ("About" page). No terms restrict crawling. |
-| Our rate | 1 request per second, shared by all workers. Conservative because it is a small volunteer project. |
-| Crawl scope | 129 listing pages plus book pages. At most 700 pages, about 12 minutes. |
-| Change detection | No `ETag` or `Last-Modified`, so re-crawls compare content hashes. |
+| Purpose | Seasonal anime charts made by the AniList team: one page per season, one card per show. |
+| robots.txt | The server answers `/robots.txt` with the app's own HTML page, so there are no rules and everything is allowed. The robots tests check that our parser reads it that way. |
+| What we crawl | Season pages only, `^/(Winter\|Spring\|Summer\|Fall)-\d{4}$`. Season pages do not link to each other (the archive picks seasons with dropdowns), so the 164 seasons from Winter 1986 (Dragon Ball) to Fall 2026 are listed as seeds, at depth 0. |
+| Rendering | Headless Chromium. The raw HTML is an empty shell for every client, crawlers included. The shows come from AniList's API (`graphql.anilist.co`), whose robots.txt allows the requests the page makes. All other hosts (about 30 ad and tracking networks) are blocked with `browser_hosts`. Cards fill in only when scrolled into view, so each page is scrolled to the end first (`browser_scroll`). |
+| Terms | AniChart is covered by AniList's terms (anilist.co/terms), which set no rule against crawling. AniList's robots.txt asks that content not be used to train AI (`ai-train=no`); we do not train models on it. |
+| Our rate | 1 page every 4 seconds, shared by all workers. One page load counts as one request. |
+| Crawl scope | 164 pages, about 15 minutes with rendering. |
+
+Considered and rejected for this role: **AniList** itself. With a plain browser User-Agent its pages are an empty app shell, but it sends fully pre-rendered HTML to any User-Agent that names a contact, as ours must. For a compliant crawler it is therefore not a JavaScript-rendered site.
+
+### C — aniSearch (www.anisearch.com)
+
+| | |
+| --- | --- |
+| Purpose | A German-run anime database with an English site. |
+| robots.txt | For `User-agent: *`: disallows `/r/`, `/rr/`, `/redirect/`, `/usercp/` and one image folder. No crawl delay. Named AI crawlers (CCBot, OAI-SearchBot and others) are blocked entirely; we are not in those groups, which the robots tests confirm. |
+| What we crawl | The anime index (`/anime/index/page-N`, 537 pages of about 40 shows) and show pages (`/anime/<id>,<slug>`), never their sub-pages. Its search and letter filters work only in the browser, so the crawl walks the plain alphabetical index. |
+| Terms | Its only terms are community rules for members; "bot usage" is banned there in the context of spam and abusive accounts. The FAQ allows copying its descriptions on other sites if aniSearch is credited with a link to the entry. Every document we store keeps its source URL, and the UI and export show it. |
+| Our rate | 1 request per second, shared by all workers. |
+| Crawl scope | At most 700 pages, about 12 minutes. |
+
+### Rejected candidates (checked the same day)
+
+| Site | Why |
+| --- | --- |
+| MyAnimeList, Kitsu, LiveChart | Their terms forbid scraping or automated access. |
+| AniDB, Anime-Planet | Cloudflare bot challenge: getting past it is not allowed. |
+| AniList | Pre-renders for crawlers (above). |
+| Football sites (FBref, worldfootball.net, Transfermarkt, FotMob, TheSportsDB and others) | Bot challenges, terms that forbid scraping, or blank renders. |
+| Art museums (Art Institute of Chicago, National Gallery of Art, The Met) | Cloudflare challenges or rate-limit blocks on collection pages. |
 
 ### Local test site
 

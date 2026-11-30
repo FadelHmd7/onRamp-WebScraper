@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml/badge.svg)](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml)
 
-A distributed, fault-tolerant web crawler. Phase 1 crawls three book sites — [books.toscrape.com](https://books.toscrape.com), [Standard Ebooks](https://standardebooks.org) and [Inventaire](https://inventaire.io) (a JavaScript app) — then cleans, validates, versions and serves the pages through an authenticated API and a web UI.
+A distributed, fault-tolerant web crawler. Phase 1 crawls three anime sites, each starting from Dragon Ball, One Piece, Naruto and Detective Conan: the [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) (static), [AniChart](https://anichart.net) (a JavaScript app) and [aniSearch](https://www.anisearch.com) (a 537-page index). It then cleans, validates, versions and serves the pages through an authenticated API and a web UI. See [docs/phase1/SITES.md](docs/phase1/SITES.md) for why these three.
 
 - **Distributed:** any number of identical worker containers share one RabbitMQ queue; a shared Redis frontier hands each URL to exactly one worker, and a shared rate limiter keeps every site's limit across all of them.
 - **Fault tolerant:** kill a worker mid-page and another finishes it; timeouts, 5xx and 429 are retried with backoff (never sooner than `Retry-After`); pages that fail every attempt go to a dead-letter queue an admin can retry.
@@ -80,13 +80,14 @@ curl -H "Authorization: Bearer $TOKEN" "localhost:9060/search?q=distributed+syst
 | `POST /auth/token`, `GET /auth/me` | anyone / logged in | log in (JWT), who am I |
 | `GET /health` | public | dependencies, queue length, active workers |
 | `GET /sites` | viewer | the configured sites |
-| `POST /crawls` | admin | start a full or incremental crawl |
+| `POST /crawls` | admin | start a full or incremental crawl (409 while the site already has one running) |
 | `GET /crawls`, `GET /crawls/{id}` | viewer | progress, counts by status, recent errors |
+| `GET /crawls/{id}/urls?status=` | viewer | the crawl's URLs and their state, newest first |
 | `GET /documents`, `GET /documents/{id}` | viewer | cleaned documents, filtered and paginated |
 | `GET /documents/{id}/versions[/{n}]` | viewer | version history, any old version in full |
 | `GET /pages/{id}/raw` | viewer | the HTML as fetched, with status, headers and time |
 | `GET /search?q=&site=` | viewer | PostgreSQL full-text search (GIN index) with snippets |
-| `GET /dlq`, `POST /dlq/{id}/retry` | admin | failed jobs and retry |
+| `GET /dlq`, `POST /dlq/{id}/retry` | admin | failed jobs and retry (409 if its crawl was cancelled) |
 
 **Command line**, inside any worker container:
 
@@ -116,13 +117,21 @@ uv run python scripts/demo/always_fail.py  # 5 failed attempts -> dead-letter qu
 
 They need only Python 3.12 and Docker (`python scripts/demo/run_all.py` works too).
 
+One more script shows versioning, not a failure: it edits a test-site page between two crawls and checks that the incremental crawl stores a new version of that page only.
+
+```
+uv run python scripts/demo/versions.py     # 4 pages unchanged (304), the edited one gets version 2
+```
+
+Without `uv` on the PATH, run any of them with the project's own Python: `.venv\Scripts\python.exe scripts\demo\versions.py` (Windows) or `.venv/bin/python scripts/demo/versions.py`.
+
 ## Sample export
 
 ```
 uv run python scripts/export.py            # writes exports/<site>.jsonl and exports/manifest.json
 ```
 
-It logs in as the viewer and writes 120 cleaned documents per site (detail pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/).
+It logs in as the viewer and writes 120 cleaned documents per site (multi-version documents and the seed pages first), each with its blocks, fields, links and hash, and every older version in full when a document has several. The committed sample is in [exports/](exports/). It holds 120 cleaned documents per site from the crawls of 2026-11-29, starting with the four franchises' pages.
 
 ## Configuration
 

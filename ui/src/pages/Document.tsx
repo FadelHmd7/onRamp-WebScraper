@@ -14,6 +14,8 @@ import {
   type VersionHistory,
 } from "../api";
 import { Blocks } from "../components/Blocks";
+import { Icon } from "../components/Icon";
+import { BusyButton, Loading } from "../components/Spinner";
 import { diffBlocks } from "../diff";
 import { ago } from "../format";
 
@@ -54,7 +56,7 @@ export function DocumentPage() {
       </section>
     );
   }
-  if (!loaded || loaded.id !== id) return <p className="muted">Loading…</p>;
+  if (!loaded || loaded.id !== id) return <Loading>Loading the document…</Loading>;
 
   const { doc, history } = loaded;
   const requested = Number(params.get("v") ?? doc.version);
@@ -64,17 +66,20 @@ export function DocumentPage() {
 
   return (
     <section>
-      <p className="muted">
+      <nav className="crumbs muted" aria-label="Breadcrumb">
         <Link to="/search">Search</Link> / {doc.site}
-      </p>
-      <h1>{doc.title}</h1>
-      <p>
+      </nav>
+      <h1 className="doc-title">
+        <Icon name="book" size={30} /> {doc.title}
+      </h1>
+      <p className="doc-source">
+        <Icon name="link" size={16} />
         <a className="url" href={doc.url} target="_blank" rel="noopener noreferrer nofollow">
           {doc.url}
         </a>
       </p>
-      <p className="row">
-        <span className="badge">{doc.site}</span>
+      <p className="doc-meta">
+        <span className="badge site">{doc.site}</span>
         {doc.status === "removed" ? (
           <span className="badge bad">
             removed from the site{doc.removed_at ? ` ${ago(doc.removed_at)}` : ""}
@@ -99,7 +104,9 @@ export function DocumentPage() {
           <Raw pageId={doc.id} />
         </div>
         <aside className="panel versions" aria-label="Versions">
-          <h2>Versions</h2>
+          <h2>
+            <Icon name="history" /> Versions
+          </h2>
           <ol reversed>
             {history.versions.map((v) => (
               <li key={v.version}>
@@ -133,35 +140,46 @@ function Content({ blocks, fields }: { blocks: Block[]; fields: Record<string, u
   return (
     <>
       {entries.length > 0 && (
-        <div className="panel">
+        <div className="panel fields">
           <h2>Fields</h2>
-          <table>
+          <table className="data">
             <tbody>
               {entries.map(([name, value]) => (
                 <tr key={name}>
                   <th scope="row">{name}</th>
-                  <td>{formatField(value)}</td>
+                  <td>
+                    <FieldValue value={value} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <article className="panel">
+      <article className="panel reading">
         <Blocks blocks={blocks} />
       </article>
     </>
   );
 }
 
-function formatField(value: unknown): string {
-  if (Array.isArray(value)) return value.join(", ");
+/** A field's value: text, a comma-separated list, or a grid of "name: value" pairs. */
+function FieldValue({ value }: { value: unknown }) {
+  if (Array.isArray(value)) return <>{value.join(", ")}</>;
   if (value && typeof value === "object") {
-    return Object.entries(value as Record<string, unknown>)
-      .map(([k, v]) => `${k}: ${String(v)}`)
-      .join("; ");
+    const pairs = Object.entries(value as Record<string, unknown>);
+    return (
+      // A long mapping (ANN lists about a hundred staff roles) scrolls in place.
+      <ul className={`pairs ${pairs.length > 12 ? "long" : ""}`} tabIndex={pairs.length > 12 ? 0 : undefined}>
+        {pairs.map(([k, v]) => (
+          <li key={k}>
+            <b>{k}:</b> {String(v)}
+          </li>
+        ))}
+      </ul>
+    );
   }
-  return String(value);
+  return <>{String(value)}</>;
 }
 
 function OldVersion({ id, version, current }: { id: number; version: number; current: number }) {
@@ -187,11 +205,11 @@ function OldVersion({ id, version, current }: { id: number; version: number; cur
   }, [id, version]);
 
   if (error) return <p className="error">{error}</p>;
-  if (!state || state.version !== version) return <p className="muted">Loading version {version}…</p>;
+  if (!state || state.version !== version) return <Loading>Loading version {version}…</Loading>;
   const changes = state.previous ? diffBlocks(state.previous.blocks, state.data.blocks) : null;
   return (
     <>
-      <p className="panel" role="status">
+      <p className="note warn old-version" role="status">
         Viewing <strong>version {version}</strong> from{" "}
         {new Date(state.data.crawled_at).toLocaleString()}. The current version is {current}.
       </p>
@@ -261,9 +279,9 @@ function Raw({ pageId }: { pageId: number }) {
     <div className="panel">
       <h2>Raw HTML</h2>
       {!raw && (
-        <button type="button" className="secondary" onClick={() => void load()} disabled={busy}>
-          {busy ? "Loading…" : "Show the HTML as fetched"}
-        </button>
+        <BusyButton className="secondary" busy={busy} busyText="Loading…" onClick={() => void load()}>
+          Show the HTML as fetched
+        </BusyButton>
       )}
       {error && <p className="error">{error}</p>}
       {raw && (

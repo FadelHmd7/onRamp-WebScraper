@@ -19,6 +19,7 @@ Block shapes (stored as JSONB in document_versions.blocks):
 Parsed with BeautifulSoup and lxml; never with regular expressions.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -47,6 +48,8 @@ DROP_SELECTORS = (
     '[role="dialog"]',
     ".breadcrumb",
     ".breadcrumbs",
+    "#breadcrumb",
+    "#breadcrumbs",
     ".skip-link",
     ".visually-hidden",
     ".sr-only",
@@ -80,6 +83,15 @@ class CleanedPage:
     text: str  # plain text of all blocks, for search and snippets
 
 
+_INLINE_HIDDEN = re.compile(r"(^|;)\s*(display\s*:\s*none|visibility\s*:\s*hidden)\b", re.I)
+
+
+def _is_hidden(tag: Tag) -> bool:
+    """Hidden with an inline style, like a "this site needs JavaScript" notice."""
+    style = tag.get("style")
+    return isinstance(style, str) and _INLINE_HIDDEN.search(style) is not None
+
+
 def _is_ad(tag: Tag) -> bool:
     tokens = [str(t).lower() for t in tag.get_attribute_list("class") if t]
     if tag.get("id"):
@@ -87,19 +99,35 @@ def _is_ad(tag: Tag) -> bool:
     return any(t in AD_TOKENS or t.startswith(AD_PREFIXES) for t in tokens)
 
 
+def _drop_matching(soup: BeautifulSoup, selectors: list[str] | tuple[str, ...]) -> None:
+    """Remove everything any selector matches, in one walk of the tree.
+
+    One ``select`` per selector walks the whole page each time: 25 walks of a
+    35,000-element page took 40 s. Joined into one selector list it is one walk.
+    """
+    if not selectors:
+        return
+    for tag in soup.select(", ".join(selectors)):
+        if not tag.decomposed:  # an ancestor matched too and is already gone
+            tag.decompose()
+
+
 def _remove_clutter(soup: BeautifulSoup, extra: list[str]) -> None:
+    # The site's own rules first: they can drop most of a page (ANN's per-episode
+    # credits are 70% of One Piece's), and every later pass walks the whole tree.
+    _drop_matching(soup, extra)
     for comment in soup.find_all(string=lambda s: isinstance(s, Comment)):
         comment.extract()
     for tag in soup.find_all(DROP_TAGS):
         tag.decompose()
-    for selector in (*DROP_SELECTORS, *extra):
-        for tag in soup.select(selector):
-            tag.decompose()
+    _drop_matching(soup, DROP_SELECTORS)
     # Page-level header and footer only: an <article>'s own header holds its title.
     for tag in soup.find_all(["header", "footer"]):
         if tag.find_parent(["main", "article"]) is None:
             tag.decompose()
     for tag in soup.find_all(_is_ad):
+        tag.decompose()
+    for tag in soup.find_all(_is_hidden):
         tag.decompose()
 
 

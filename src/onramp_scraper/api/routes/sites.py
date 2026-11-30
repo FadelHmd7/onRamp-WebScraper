@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from onramp_scraper.api.deps import CurrentUser
+from onramp_scraper.crawler.urls import normalize_url
 from onramp_scraper.sites import SiteConfig, load_sites
 
 router = APIRouter(tags=["sites"])
@@ -20,6 +21,7 @@ class Site(BaseModel):
     requests_per_second: float = Field(description="Shared by all workers for this site")
     max_pages: int
     max_depth: int
+    seeds: list[str] = Field(description="Where a whole-site crawl starts (normalized URLs)")
 
 
 def get_sites() -> dict[str, SiteConfig]:
@@ -41,6 +43,7 @@ def list_sites(
             requests_per_second=s.requests_per_second,
             max_pages=s.max_pages,
             max_depth=s.max_depth,
+            seeds=[u for seed in s.seeds if (u := normalize_url(str(seed))) is not None],
         )
         for s in sites.values()
     ]

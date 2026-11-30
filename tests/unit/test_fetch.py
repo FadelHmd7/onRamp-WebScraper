@@ -24,7 +24,7 @@ from tests.unit.test_ratelimit import assert_resumes_after, slot
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 UA = "onRamp-WebScraper/0.1 (test)"
-BOOK = (FIXTURES / "books-toscrape" / "book-a-light-in-the-attic.html").read_text("utf-8")
+ANIME = (FIXTURES / "ann" / "anime-one-piece.html").read_text("utf-8")
 HTML = {"content-type": "text/html; charset=utf-8"}
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -40,12 +40,14 @@ def fetcher(handler: Handler) -> HttpFetcher:
 def test_ok_returns_body_and_cache_headers() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         headers = {**HTML, "ETag": '"abc"', "Last-Modified": "Wed, 08 Feb 2023 21:02:32 GMT"}
-        return httpx.Response(200, headers=headers, text=BOOK)
+        return httpx.Response(200, headers=headers, text=ANIME)
 
-    result = fetcher(handler).fetch("https://books.toscrape.com/catalogue/x/index.html")
+    result = fetcher(handler).fetch(
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
+    )
     assert result.outcome is Outcome.OK
     assert result.status == 200
-    assert result.body is not None and "A Light in the Attic" in result.body
+    assert result.body is not None and "One Piece (TV 1999)" in result.body
     assert result.etag == '"abc"'
     assert result.last_modified == "Wed, 08 Feb 2023 21:02:32 GMT"
     assert result.fetched_at.tzinfo is UTC
@@ -210,7 +212,8 @@ def polite(handler: Handler, robots: RobotsFile) -> tuple[PoliteFetcher, Recordi
     return PoliteFetcher(fetcher(handler), checker, limiter), limiter
 
 
-INVENTAIRE_ROBOTS = RobotsFile(200, (FIXTURES / "inventaire" / "robots.txt").read_text("utf-8"))
+ANN_ROBOTS = RobotsFile(200, (FIXTURES / "ann" / "robots.txt").read_text("utf-8"))
+ANN = "www.animenewsnetwork.com"
 
 
 def site(host: str, rate: float = 1.0, **overrides: object) -> SiteConfig:
@@ -239,8 +242,8 @@ def test_robots_disallowed_url_is_never_requested() -> None:
         calls.append(str(request.url))
         return httpx.Response(200, headers=HTML, text="x")
 
-    polite_fetcher, limiter = polite(handler, INVENTAIRE_ROBOTS)
-    result = polite_fetcher.fetch("https://inventaire.io/search?q=x", site("inventaire.io"))
+    polite_fetcher, limiter = polite(handler, ANN_ROBOTS)
+    result = polite_fetcher.fetch(f"https://{ANN}/search?q=naruto", site(ANN))  # Disallow: /search
     assert result.outcome is Outcome.BLOCKED
     assert calls == []
     assert limiter.waits == []  # no slot used either
@@ -248,10 +251,10 @@ def test_robots_disallowed_url_is_never_requested() -> None:
 
 def test_crawl_delay_lowers_the_rate() -> None:
     polite_fetcher, limiter = polite(
-        lambda r: httpx.Response(200, headers=HTML, text="x"), INVENTAIRE_ROBOTS
+        lambda r: httpx.Response(200, headers=HTML, text="x"), ANN_ROBOTS
     )
-    polite_fetcher.fetch("https://inventaire.io/entity/wd:Q1", site("inventaire.io"))
-    assert limiter.waits == [("inventaire.io", pytest.approx(0.1))]
+    polite_fetcher.fetch(f"https://{ANN}/encyclopedia/anime.php?id=1", site(ANN))
+    assert limiter.waits == [(ANN, pytest.approx(0.5))]  # Crawl-delay: 2
 
 
 def test_429_pauses_the_whole_host() -> None:

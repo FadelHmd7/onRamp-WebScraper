@@ -25,7 +25,7 @@ FIXTURES = ROOT / "tests" / "fixtures"
 SITES = load_sites(ROOT / "config" / "sites.yaml")
 NOW = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
 
-BOOK_URL = "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html"
+ANIME_URL = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
 
 
 def cleaned(site: str, name: str) -> Any:
@@ -38,24 +38,24 @@ def cleaned(site: str, name: str) -> Any:
 def valid_data(**changes: Any) -> dict[str, Any]:
     """A valid document as plain data, with ``changes`` applied and the hash recomputed."""
     data: dict[str, Any] = {
-        "url": BOOK_URL,
-        "site": "books-toscrape",
-        "title": "A Light in the Attic",
+        "url": ANIME_URL,
+        "site": "ann",
+        "title": "One Piece (TV 1999)",
         "blocks": [
-            {"type": "heading", "level": 1, "text": "A Light in the Attic"},
-            {"type": "paragraph", "text": "£51.77"},
+            {"type": "heading", "level": 1, "text": "One Piece (TV 1999)"},
+            {"type": "paragraph", "text": "Genres: adventure, comedy, drama, fantasy"},
             {"type": "list", "ordered": False, "items": ["one", "two"]},
             {
                 "type": "table",
                 "caption": None,
                 "header": [],
-                "rows": [["UPC", "a897fe39b1053632"]],
+                "rows": [["Episodes", "1179"]],
                 "row_headers": True,
             },
             {"type": "code", "text": "x = 1"},
             {"type": "quote", "text": "A quote."},
         ],
-        "fields": {"price": "£51.77", "authors": ["Shel Silverstein"], "info": {"UPC": "a8"}},
+        "fields": {"rating": 7.925, "genres": ["adventure"], "staff": {"Director": "Aya Komaki"}},
         "crawled_at": NOW,
         "version": 1,
     }
@@ -75,15 +75,12 @@ def with_block(block: dict[str, Any]) -> dict[str, Any]:
 @pytest.mark.parametrize(
     ("site", "name", "url"),
     [
-        ("books-toscrape", "book-a-light-in-the-attic.html", BOOK_URL),
-        ("books-toscrape", "listing-page-1.html", "https://books.toscrape.com/"),
-        (
-            "standard-ebooks",
-            "book-pride-and-prejudice.html",
-            "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
-        ),
-        ("inventaire", "work-pride-and-prejudice.html", "https://inventaire.io/entity/wd:Q170583"),
-        ("inventaire", "author-jane-austen.html", "https://inventaire.io/entity/wd:Q36322"),
+        ("ann", "anime-one-piece.html", ANIME_URL),
+        ("ann", "anime-detective-conan.html", ANIME_URL.replace("836", "454")),
+        ("anichart", "season-fall-1999.html", "https://anichart.net/Fall-1999"),
+        ("anichart", "season-winter-1996.html", "https://anichart.net/Winter-1996"),
+        ("anisearch", "anime-one-piece.html", "https://www.anisearch.com/anime/2227,one-piece"),
+        ("anisearch", "index-page-1.html", "https://www.anisearch.com/anime/index/page-1"),
     ],
 )
 def test_every_saved_page_becomes_a_valid_document(site: str, name: str, url: str) -> None:
@@ -104,7 +101,7 @@ def test_testsite_page_is_valid() -> None:
 
 
 def test_valid_document_from_plain_data() -> None:
-    doc = validate_document(valid_data(), SITES["books-toscrape"])
+    doc = validate_document(valid_data(), SITES["ann"])
     assert [b.type for b in doc.blocks] == [
         "heading",
         "paragraph",
@@ -113,7 +110,7 @@ def test_valid_document_from_plain_data() -> None:
         "code",
         "quote",
     ]
-    assert doc.fields["authors"] == ["Shel Silverstein"]
+    assert doc.fields["staff"] == {"Director": "Aya Komaki"}
     dumped = doc.model_dump()
     assert {"id", "text", "content_hash", "crawled_at", "version"} <= dumped.keys()
 
@@ -121,7 +118,7 @@ def test_valid_document_from_plain_data() -> None:
 def test_id_is_stable_across_versions_and_unique_per_url() -> None:
     v1 = validate_document(valid_data(version=1))
     v2 = validate_document(valid_data(version=2, title="New title"))
-    other = validate_document(valid_data(url=BOOK_URL.replace("1000", "1001")))
+    other = validate_document(valid_data(url=ANIME_URL.replace("836", "837")))
     assert v1.id == v2.id
     assert v1.id != other.id
 
@@ -129,11 +126,11 @@ def test_id_is_stable_across_versions_and_unique_per_url() -> None:
 def test_content_hash_depends_on_content_only() -> None:
     data = valid_data()
     blocks, fields = data["blocks"], data["fields"]
-    same = content_hash("A Light in the Attic", blocks, dict(reversed(fields.items())))
+    same = content_hash("One Piece (TV 1999)", blocks, dict(reversed(fields.items())))
     assert same == data["content_hash"]  # key order does not matter
     assert content_hash("Other", blocks, fields) != data["content_hash"]
-    assert content_hash("A Light in the Attic", blocks[:1], fields) != data["content_hash"]
-    assert content_hash("A Light in the Attic", blocks, {}) != data["content_hash"]
+    assert content_hash("One Piece (TV 1999)", blocks[:1], fields) != data["content_hash"]
+    assert content_hash("One Piece (TV 1999)", blocks, {}) != data["content_hash"]
     # Crawl time and version are not content: a re-crawl of an unchanged page hashes the same.
     later = valid_data(crawled_at=NOW + timedelta(days=1), version=2)
     assert later["content_hash"] == data["content_hash"]
@@ -231,20 +228,22 @@ REJECTIONS: list[tuple[str, Callable[[], dict[str, Any]], str]] = [
     ),
     (
         "URL not normalized",
-        lambda: valid_data(url="HTTPS://Books.ToScrape.com/catalogue/x.html#top"),
+        lambda: valid_data(
+            url="HTTPS://WWW.AnimeNewsNetwork.com/encyclopedia/anime.php?id=836#top"
+        ),
         "url: URL must be absolute and normalized",
     ),
     (
         "URL on another site",
         lambda: valid_data(url="https://example.com/x"),
-        "URL is not on an allowed host of site 'books-toscrape'",
+        "URL is not on an allowed host of site 'ann'",
     ),
     (
         "wrong site",
-        lambda: valid_data(site="standard-ebooks"),
-        "document is for site 'standard-ebooks', not 'books-toscrape'",
+        lambda: valid_data(site="anisearch"),
+        "document is for site 'anisearch', not 'ann'",
     ),
-    ("bad site key", lambda: valid_data(site="Books To Scrape"), "site: String should match"),
+    ("bad site key", lambda: valid_data(site="Anime News Network"), "site: String should match"),
     # hash
     (
         "hash does not match",
@@ -279,7 +278,7 @@ def test_invalid_document_is_rejected_with_its_reason(
     make: Callable[[], dict[str, Any]], reason: str
 ) -> None:
     with pytest.raises(InvalidDocument) as caught:
-        validate_document(make(), SITES["books-toscrape"])
+        validate_document(make(), SITES["ann"])
     assert reason in caught.value.reason
 
 
@@ -293,11 +292,11 @@ def test_rejection_is_logged_with_url_and_reason(caplog: pytest.LogCaptureFixtur
         caplog.at_level(logging.WARNING, logger="onramp_scraper.processing.document"),
         pytest.raises(InvalidDocument),
     ):
-        validate_document(valid_data(title=""), SITES["books-toscrape"])
+        validate_document(valid_data(title=""), SITES["ann"])
     [record] = caplog.records
     assert record.levelname == "WARNING"
-    assert record.url == BOOK_URL  # type: ignore[attr-defined]
-    assert record.site == "books-toscrape"  # type: ignore[attr-defined]
+    assert record.url == ANIME_URL  # type: ignore[attr-defined]
+    assert record.site == "ann"  # type: ignore[attr-defined]
     assert record.reason == "title: must not be empty"  # type: ignore[attr-defined]
     assert "document rejected: title: must not be empty" in record.getMessage()
 
@@ -313,13 +312,13 @@ def test_every_problem_is_reported_at_once() -> None:
 
 
 def test_javascript_shell_without_rendering_is_rejected() -> None:
-    """Inventaire fetched without a browser cleans to nothing; it must not be stored."""
-    page = cleaned("inventaire", "work-pride-and-prejudice.raw.html")
+    """AniChart fetched without a browser cleans to nothing; it must not be stored."""
+    page = cleaned("anichart", "season-fall-1999.raw.html")
     with pytest.raises(InvalidDocument, match="blocks: must not be empty"):
         build_document(
             page,
-            url="https://inventaire.io/entity/wd:Q170583",
-            site=SITES["inventaire"],
+            url="https://anichart.net/Fall-1999",
+            site=SITES["anichart"],
             version=1,
             crawled_at=NOW,
         )

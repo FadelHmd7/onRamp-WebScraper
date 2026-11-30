@@ -29,10 +29,10 @@ export function HealthBadge() {
     };
   }, []);
 
-  if (failed) return <span className="badge bad">API unreachable</span>;
-  if (!health) return <span className="badge">Checking…</span>;
+  if (failed) return <span className="badge bad dot">API unreachable</span>;
+  if (!health) return <span className="badge dot">Checking…</span>;
   return (
-    <span className={`badge ${health.status === "ok" ? "good" : "bad"}`} title={`API ${health.version}`}>
+    <span className={`badge dot ${health.status === "ok" ? "good" : "bad"}`} title={`API ${health.version}`}>
       {health.status === "ok" ? "All systems up" : "Degraded"}
     </span>
   );

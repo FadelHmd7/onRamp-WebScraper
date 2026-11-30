@@ -1,37 +1,52 @@
 # Theme and sites
 
-**Theme: books.** All three sites describe books (title, author, publication details), and two of them cover the same classics, so Phase 2 can answer questions that combine sites. For example: "Which Jane Austen novels have a free Standard Ebooks edition, and how many editions does Inventaire list for each?"
+**Theme: anime.** All three sites describe anime series, movies and specials (title, studio, season, episodes, genres, ratings). Every crawl starts from the same four franchises: **Dragon Ball, One Piece, Naruto and Detective Conan**. Phase 2 can then answer questions that combine sites, for example: "Which of these franchises' TV series aired in Fall 1999, which studio made it, and how do ANN's and aniSearch's ratings compare?"
 
-Checked on 2026-11-24. `robots.txt` rules, terms and the rate limit we apply are recorded in detail in `COMPLIANCE.md` (task P2).
+Checked on 2026-11-29 with our own User-Agent. The `robots.txt` rules, terms and rate limits are in [COMPLIANCE.md](COMPLIANCE.md).
 
 ## Chosen sites
 
 | Site | Role | Why it fits | Key evidence |
 | --- | --- | --- | --- |
-| **A** [books.toscrape.com](https://books.toscrape.com) | Mostly static HTML | Plain server-rendered pages: 1,000 books with price, rating, stock and a product-information table (our extra content type). It is our **one** permitted sandbox. | Home page: "We love being scraped!" `robots.txt` returns 404, so nothing is disallowed. Prices are random, so we never present them as real. |
-| **B** [inventaire.io](https://inventaire.io) | Rendered by JavaScript | A single-page app: the raw HTML of a book page is a 4.9 KB shell with an empty `<body>`. Only a browser sees the title, authors, editions and dates. | `robots.txt` allows `/entity/<id>` pages and asks for `Crawl-delay: 10`. Entity data is published under CC0, and the code is AGPLv3. |
-| **C** [standardebooks.org](https://standardebooks.org) | Pagination, 500+ pages | 129 paginated catalog pages of 12 books each (about 1,550 ebook pages), plus author and subject pages. Static HTML, so no browser is needed. | For generic crawlers like ours, `robots.txt` disallows only `/honeypot`. Downloads and full texts are disallowed for named SEO and AI bots; we skip them too, by our own choice. Their own work is CC0, and the texts are U.S. public domain. |
+| **A** [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) | Mostly static HTML | Server-rendered entries with genres, themes, plot, episodes, air dates, ratings, staff, and a releases table (our extra content type). Each series links to its movies and specials. | `robots.txt` allows `anime.php?id=N`, with `Crawl-delay: 2`. No rule against crawling in its policies. |
+| **B** [AniChart](https://anichart.net) | Rendered by JavaScript | One page per season; each show is a card with studio, air date, source, score, genres and description. | The raw HTML is an empty app shell, even for crawlers; only a browser sees the shows. Cards appear as they scroll into view. |
+| **C** [aniSearch](https://www.anisearch.com) | Pagination, 500+ pages | An anime index of **537 pages** of about 40 shows each, linked by `rel="next"`, plus a page per show with type, episodes, studio, season, genres and rating. | `robots.txt` disallows only redirect and account paths for us. Its FAQ allows reuse of descriptions with credit and a link. |
 
-Overlap for Phase 2: Standard Ebooks is classic literature, and Inventaire covers the same works with edition and author data. We seed the Inventaire crawl from authors who also appear on Standard Ebooks (Austen, Dickens, Shelley, Twain and others), so the two sites share works by design.
+None of the three is a scraping sandbox.
+
+## The four franchises on each site
+
+| | ANN | AniChart | aniSearch |
+| --- | --- | --- | --- |
+| Dragon Ball | `anime.php?id=243` | Winter 1986 | `anime/468,dragon-ball` |
+| One Piece | `anime.php?id=836` | Fall 1999 | `anime/2227,one-piece` |
+| Naruto | `anime.php?id=1825` | Fall 2002 | `anime/2788,naruto` |
+| Detective Conan | `anime.php?id=454` | Winter 1996 | `anime/1721,meitantei-conan` ("Case Closed") |
+
+Overlap for Phase 2: the same shows appear on all three sites with matching facts. One Piece, for example, is 1999, Toei Animation and Fall 1999 on both AniChart and aniSearch. Matching needs care:
+
+- **Many entries per franchise:** one franchise has many entries (seasons, movies, OVAs).
+- **Different titles:** they differ between sites, e.g. "Detective Conan", "Case Closed" and "Meitantei Conan".
+- **Season labels:** aniSearch labels a season that spans the new year as "Winter 1985/86".
 
 ## Rejected candidates
 
-| Candidate | Role tried | Why rejected |
-| --- | --- | --- |
-| University course catalogs (MIT CourseLeaf for A) | Whole theme | No compliant JavaScript site or paginated site could be found to go with it. See the next three rows. |
-| UNLV and UTK (Acalog) | C | `Crawl-delay: 120` for generic bots: 500 pages would take about 17 hours. |
-| UCF (Kuali catalog) | B | Rendering loads `ucf.kuali.co/api/v1/catalog/...`, and that host's `robots.txt` disallows everything except `/catalog`. A browser would fetch disallowed URLs. |
-| archive.org | B | Book pages are server-rendered. Only the search page needs JavaScript, which is too thin for 100+ documents. |
-| Project Gutenberg | A or C | Its terms ask that the website not be crawled. It offers feeds and mirrors instead. |
-| Open Library | A | Usable, but `/search` is disallowed and bulk users are asked to use the data dumps. books.toscrape.com carries no such risk. |
-| quotes.toscrape.com/js | B | A second sandbox is not allowed. |
+See [COMPLIANCE.md](COMPLIANCE.md#rejected-candidates-checked-the-same-day):
 
-## Rate limits we will apply
+- **Terms forbid scraping:** MyAnimeList, Kitsu, LiveChart.
+- **Behind bot challenges:** AniDB, Anime-Planet.
+- **Pre-renders for crawlers:** AniList.
+
+The football and museum themes were checked too and had no compliant set of three.
+
+The first version of the project crawled books (books.toscrape.com, Inventaire and Standard Ebooks). It was a starting point and has been replaced by this theme.
+
+## Rate limits we apply
 
 | Site | Limit | Reason |
 | --- | --- | --- |
-| books.toscrape.com | 2 requests per second | Sandbox built for scraping, but there is no reason to be heavy. |
-| inventaire.io | 1 request per 10 seconds | Its `Crawl-delay: 10`. |
-| standardebooks.org | 1 request per second | Small volunteer project with no stated limit, so we stay conservative. |
+| Anime News Network | 1 request every 2 seconds | Its `Crawl-delay: 2`. |
+| AniChart | 1 page every 4 seconds | Each page load is a full app render with API calls. |
+| aniSearch | 1 request per second | No stated limit; a conservative rate. |
 
-All three are enforced by the shared per-domain rate limiter (S3), so adding workers never raises the request rate to a site.
+All three are enforced by the shared per-domain rate limiter, so adding workers never raises the request rate to a site.

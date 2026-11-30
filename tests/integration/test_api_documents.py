@@ -64,7 +64,7 @@ def test_documents_filter_by_site_status_and_time(
         return int(api.get("/documents", params=params, headers=viewer).json()["total"])
 
     assert total(site="testsite") == 5
-    assert total(site="books-toscrape") == 0
+    assert total(site="ann") == 0
     with sessions.begin() as session:
         mark_removed(session, f"{live_testsite}/items/1", datetime.now(UTC))
     assert (total(status="active"), total(status="removed")) == (4, 1)

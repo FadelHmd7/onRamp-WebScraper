@@ -9,7 +9,7 @@ What a fetch result means (RFC 9309, section 2.3.1):
 
 The parsed rules come from protego, which supports the ``*`` and ``$``
 wildcards and longest-match precedence. Python's ``urllib.robotparser`` does
-not, and would misread rules such as Inventaire's ``Disallow: /entity/*/*$``.
+not, and would misread rules such as ANN's ``Disallow: /encyclopedia/releases.php?*sort=``.
 
 One worker fetches a host's robots.txt and stores it in Redis; the others
 reuse it. A short Redis lock stops several workers from fetching the same

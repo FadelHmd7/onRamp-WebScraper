@@ -33,7 +33,7 @@ Every run finished with all 630 pages stored. Runs at the same worker count diff
 
 ## What this means for real sites
 
-On the real sites, workers do not help much. That is by design. The shared per-domain rate limit allows only 2 requests per second for books.toscrape.com, 1 for Standard Ebooks, and 0.1 for Inventaire (its `Crawl-delay` is 10 s).
+On the real sites, workers do not help much. That is by design. The shared per-domain rate limit allows only 0.5 requests per second for Anime News Network (its `Crawl-delay` is 2 s), 0.1 for AniChart (AniList's API limit), and 1 for aniSearch.
 
 One worker already handles about 6.6 pages per second, which is more than any of those limits allow. A second worker would mostly wait for the shared token bucket. More workers pay off when a crawl covers several sites at once, each with its own limit, or a site that allows a higher rate.
 

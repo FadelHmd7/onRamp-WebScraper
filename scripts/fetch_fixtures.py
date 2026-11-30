@@ -2,17 +2,13 @@
 
 Run once, politely; tests then use the saved files and never the live sites.
 
-    # static pages (plain HTTP)
-    uv run python scripts/fetch_fixtures.py
+    uv run python scripts/fetch_fixtures.py            # static pages (plain HTTP)
+    uv run python scripts/fetch_fixtures.py --render   # JavaScript pages, like a worker
 
-    # JavaScript pages, rendered in the official Playwright image
-    docker run --rm -v "$PWD:/work" -w /work \
-        mcr.microsoft.com/playwright/python:v1.65.1-noble \
-        python scripts/fetch_fixtures.py --render
-
-Every URL is checked against the site's robots.txt first, requests to the
-same host are spaced by that site's rate limit, and the User-Agent names this
-project. The script writes tests/fixtures/<site>/<name> plus an entry in
+Every URL is checked against the site's robots.txt first (with protego, like
+the crawler, so ``*`` wildcards are understood), requests to the same host are
+spaced by that site's rate limit, and the User-Agent names this project. The
+script writes tests/fixtures/<site>/<name> plus an entry in
 tests/fixtures/manifest.json with the URL, date, status and cache headers.
 """
 
@@ -22,11 +18,12 @@ import sys
 import time
 import urllib.error
 import urllib.request
-import urllib.robotparser
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
+
+from protego import Protego
 
 USER_AGENT = (
     "onRamp-WebScraper/0.1 "
@@ -36,7 +33,7 @@ FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 MANIFEST = FIXTURES / "manifest.json"
 
 # Seconds between requests to one host (matches config/sites.yaml).
-DELAY = {"books.toscrape.com": 0.5, "standardebooks.org": 1.0, "inventaire.io": 10.0}
+DELAY = {"www.animenewsnetwork.com": 2.0, "anichart.net": 4.0, "www.anisearch.com": 1.0}
 
 
 @dataclass(frozen=True)
@@ -47,55 +44,23 @@ class Page:
     render: bool = False  # True: save the DOM after JavaScript has run
 
 
+ANN = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id="
 PAGES = [
-    # Site A: static
-    Page("books-toscrape", "listing-page-1.html", "https://books.toscrape.com/index.html"),
-    Page(
-        "books-toscrape",
-        "listing-page-50.html",
-        "https://books.toscrape.com/catalogue/page-50.html",
-    ),
-    Page(
-        "books-toscrape",
-        "book-a-light-in-the-attic.html",
-        "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html",
-    ),
-    Page(
-        "books-toscrape",
-        "book-sapiens.html",
-        "https://books.toscrape.com/catalogue/sapiens-a-brief-history-of-humankind_996/index.html",
-    ),
-    # Site C: pagination
-    Page("standard-ebooks", "robots.txt", "https://standardebooks.org/robots.txt"),
-    Page("standard-ebooks", "listing-page-1.html", "https://standardebooks.org/ebooks?page=1"),
-    Page("standard-ebooks", "listing-page-129.html", "https://standardebooks.org/ebooks?page=129"),
-    Page(
-        "standard-ebooks",
-        "book-pride-and-prejudice.html",
-        "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice",
-    ),
-    Page(
-        "standard-ebooks",
-        "book-war-and-peace.html",
-        "https://standardebooks.org/ebooks/leo-tolstoy/war-and-peace/louise-maude_aylmer-maude",
-    ),
-    # Site B: JavaScript. The raw shell shows why a browser is needed.
-    Page("inventaire", "robots.txt", "https://inventaire.io/robots.txt"),
-    Page(
-        "inventaire", "work-pride-and-prejudice.raw.html", "https://inventaire.io/entity/wd:Q170583"
-    ),
-    Page(
-        "inventaire",
-        "work-pride-and-prejudice.html",
-        "https://inventaire.io/entity/wd:Q170583",
-        render=True,
-    ),
-    Page(
-        "inventaire",
-        "author-jane-austen.html",
-        "https://inventaire.io/entity/wd:Q36322",
-        render=True,
-    ),
+    # Site A: static (Anime News Network encyclopedia)
+    Page("ann", "robots.txt", "https://www.animenewsnetwork.com/robots.txt"),
+    Page("ann", "anime-one-piece.html", ANN + "836"),
+    Page("ann", "anime-detective-conan.html", ANN + "454"),
+    # Site C: pagination (aniSearch's anime index, 537 pages)
+    Page("anisearch", "robots.txt", "https://www.anisearch.com/robots.txt"),
+    Page("anisearch", "index-page-1.html", "https://www.anisearch.com/anime/index/page-1"),
+    Page("anisearch", "index-page-537.html", "https://www.anisearch.com/anime/index/page-537"),
+    Page("anisearch", "anime-dragon-ball.html", "https://www.anisearch.com/anime/468,dragon-ball"),
+    Page("anisearch", "anime-one-piece.html", "https://www.anisearch.com/anime/2227,one-piece"),
+    # Site B: JavaScript (AniChart). The raw shell shows why a browser is needed.
+    Page("anichart", "robots.txt", "https://anichart.net/robots.txt"),
+    Page("anichart", "season-fall-1999.raw.html", "https://anichart.net/Fall-1999"),
+    Page("anichart", "season-fall-1999.html", "https://anichart.net/Fall-1999", render=True),
+    Page("anichart", "season-winter-1996.html", "https://anichart.net/Winter-1996", render=True),
 ]
 
 
@@ -103,7 +68,7 @@ class Polite:
     """robots.txt check and per-host spacing for this script's few requests."""
 
     def __init__(self) -> None:
-        self.robots: dict[str, urllib.robotparser.RobotFileParser] = {}
+        self.robots: dict[str, Protego] = {}
         self.last_request: dict[str, float] = {}
 
     def allowed(self, url: str) -> bool:
@@ -112,11 +77,17 @@ class Polite:
             return True
         host = parts.netloc
         if host not in self.robots:
-            parser = urllib.robotparser.RobotFileParser(f"{parts.scheme}://{host}/robots.txt")
             self.wait(host)
-            parser.read()  # a 404 robots.txt means everything is allowed
-            self.robots[host] = parser
-        return self.robots[host].can_fetch(USER_AGENT, url)
+            status, _, body = fetch_http(f"{parts.scheme}://{host}/robots.txt")
+            # A 4xx robots.txt means everything is allowed; anything else unexpected, nothing.
+            if status == 200:
+                text = body
+            elif 400 <= status < 500:
+                text = ""
+            else:
+                text = "User-agent: *\nDisallow: /"
+            self.robots[host] = Protego.parse(text)
+        return bool(self.robots[host].can_fetch(url, USER_AGENT))
 
     def wait(self, host: str) -> None:
         delay = DELAY.get(host, 1.0)
@@ -137,19 +108,31 @@ def fetch_http(url: str) -> tuple[int, dict[str, str], str]:
         return error.code, dict(error.headers), error.read().decode("utf-8", "replace")
 
 
-def fetch_rendered(url: str) -> tuple[int, dict[str, str], str]:
-    from playwright.sync_api import sync_playwright  # only inside the Playwright image
+def fetch_rendered(site_key: str, url: str) -> tuple[int, dict[str, str], str]:
+    """Render with the crawler's own BrowserFetcher and the site's sites.yaml settings.
 
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(user_agent=USER_AGENT)
-        response = page.goto(url, wait_until="networkidle", timeout=60_000)
-        page.wait_for_selector("main", timeout=30_000)
-        html = page.content()
-        status = response.status if response else 0
-        headers = response.headers if response else {}
+    The saved page is then exactly what a worker sees: the same waits, the same
+    scrolling, and only the hosts the site allows.
+    """
+    from onramp_scraper.crawler.browser import BrowserFetcher  # needs Playwright (--all-extras)
+    from onramp_scraper.sites import load_sites
+
+    site = load_sites()[site_key]
+    browser = BrowserFetcher(USER_AGENT)
+    try:
+        result = browser.fetch(
+            url,
+            site.browser_wait_until,
+            site.browser_wait_for,
+            site.browser_settle_ms,
+            site.browser_hosts or None,
+            site.browser_scroll,
+        )
+    finally:
         browser.close()
-    return status, headers, html
+    if result.body is None:
+        raise RuntimeError(f"{url}: {result.outcome} {result.error}")
+    return result.status or 0, result.headers, result.body
 
 
 def main() -> int:
@@ -164,7 +147,10 @@ def main() -> int:
             print(f"SKIP (robots.txt) {page.url}", file=sys.stderr)
             continue
         polite.wait(urlsplit(page.url).netloc)
-        status, headers, body = (fetch_rendered if page.render else fetch_http)(page.url)
+        if page.render:
+            status, headers, body = fetch_rendered(page.site, page.url)
+        else:
+            status, headers, body = fetch_http(page.url)
         target = FIXTURES / page.site / page.name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(body, encoding="utf-8", newline="\n")

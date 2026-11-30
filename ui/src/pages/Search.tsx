@@ -6,7 +6,9 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api, type DocumentSummary, type Page, type SearchHit, type Site } from "../api";
+import { Icon } from "../components/Icon";
 import { Snippet } from "../components/Snippet";
+import { Loading, Spinner } from "../components/Spinner";
 import { ago } from "../format";
 
 const PER_PAGE = 20;
@@ -85,7 +87,12 @@ export function Search() {
 
   return (
     <section>
-      <h1>Search</h1>
+      <div className="page-head">
+        <h1>
+          <Icon name="search" size={30} /> Search
+        </h1>
+        <p className="muted">Everything the robots have read, by keyword.</p>
+      </div>
       <form className="row panel" onSubmit={submit} role="search">
         <label style={{ flex: "1 1 280px" }}>
           Words
@@ -93,7 +100,7 @@ export function Search() {
             type="search"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={'pride prejudice, "exact phrase", -exclude'}
+            placeholder={'one piece, "exact phrase", -exclude'}
             aria-label="Search words"
           />
         </label>
@@ -112,7 +119,9 @@ export function Search() {
             ))}
           </select>
         </label>
-        <button type="submit">Search</button>
+        <button type="submit" className="primary">
+          Search
+        </button>
       </form>
 
       {error && (
@@ -120,33 +129,41 @@ export function Search() {
           {error}
         </p>
       )}
+      {!results && loading && <Loading>Searching…</Loading>}
       {results && (
-        <p className="muted" aria-live="polite">
+        <p className="muted results-count" aria-live="polite">
           {results.kind === "search"
             ? `${total} result${total === 1 ? "" : "s"} for “${q}”`
             : `${total} documents, most recently changed first`}
-          {loading && " · updating…"}
+          {loading && (
+            <>
+              {" "}
+              <Spinner label="Updating" />
+            </>
+          )}
         </p>
       )}
 
       {results?.kind === "search" &&
         results.page.items.map((hit) => (
-          <article className="panel" key={hit.id}>
+          <article className="panel hit" key={hit.id}>
             <h2>
               <Link to={`/documents/${hit.id}`}>{hit.title}</Link>
             </h2>
             <div className="url muted">{hit.url}</div>
             <Snippet html={hit.snippet} />
-            <span className="badge">{hit.site}</span>{" "}
-            <span className="muted" style={{ fontSize: "0.85rem" }}>
-              version {hit.version} · {ago(hit.crawled_at)}
-            </span>
+            <p className="hit-meta">
+              <span className="badge site">{hit.site}</span>
+              <span className="muted small">
+                Version {hit.version}, crawled {ago(hit.crawled_at)}
+              </span>
+            </p>
           </article>
         ))}
 
       {results?.kind === "browse" && (
         <div className="panel scroll">
-          <table>
+          <table className="data">
             <thead>
               <tr>
                 <th>Title</th>
@@ -162,7 +179,9 @@ export function Search() {
                     <Link to={`/documents/${doc.id}`}>{doc.title}</Link>
                     <div className="url muted">{doc.url}</div>
                   </td>
-                  <td>{doc.site}</td>
+                  <td>
+                    <span className="badge site">{doc.site}</span>
+                  </td>
                   <td>{doc.version}</td>
                   <td>{ago(doc.crawled_at)}</td>
                 </tr>
@@ -182,7 +201,7 @@ export function Search() {
           >
             Previous
           </button>
-          <span className="muted">
+          <span className="page-of">
             Page {pageNumber} of {pages}
           </span>
           <button

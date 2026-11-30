@@ -1,51 +1,55 @@
 # onRamp Web Scraper — Phase 1 report
 
-A distributed, fault-tolerant crawler for three book websites. It cleans and versions their pages and serves them through an authenticated API and a web UI. Code: https://github.com/FadelHmd7/onRamp-WebScraper (branch `phase-1`).
+A distributed, fault-tolerant crawler for three anime websites, each crawl starting from the same four franchises: Dragon Ball, One Piece, Naruto and Detective Conan. It cleans and versions their pages and serves them through an authenticated API and a web UI. Code: https://github.com/FadelHmd7/onRamp-WebScraper (branch `phase-1`).
 
 **Results in one table**
 
 | | |
 | --- | --- |
-| Pages crawled from real sites | books.toscrape.com 300, Standard Ebooks 700, Inventaire 59 (the site went down twice mid-crawl; see 1.3) — no page failed while its site was up |
+| Pages crawled from real sites | Anime News Network 150, AniChart 164 (every season since 1986), aniSearch 1,234 (all 537 index pages and 697 show pages); no page failed |
 | Scaling | 396 → 674 → 1,083 → 1,273 pages per minute with 1, 2, 4, 8 workers (630-page test site) |
 | Failure demos | worker killed mid-page, timeout, 429, always-failing page: all four recover as specified, scripted and repeatable |
-| Tests | 760 Python tests (unit, integration with real PostgreSQL and Redis, browser) and 43 UI tests, all run in CI on every push |
+| Tests | 803 Python tests (unit, integration with real PostgreSQL and Redis, browser) and 50 UI tests, all run in CI on every push |
 
 ---
 
 ## 1. Theme and sites
 
-**Theme: books.** All three sites describe books, and two cover the same classics, so Phase 2 can combine them ("which Jane Austen novels have a free Standard Ebooks edition, and how many editions does Inventaire list?"). The Inventaire crawl is seeded from authors who are also on Standard Ebooks, so the overlap is there by design.
+**Theme: anime.** All three sites describe anime series, movies and specials, and every crawl starts from the same four franchises, so Phase 2 can combine sites: "Which of these franchises' series aired in Fall 1999, which studio made it, and how do ANN's and aniSearch's ratings compare?" One Piece, for example, is 1999, Toei Animation and Fall 1999 on both AniChart and aniSearch, with an ANN rating of 7.9/10 and an aniSearch rating of 4.18/5.
 
 | | Site | Role | Why it fits |
 | --- | --- | --- | --- |
-| A | [books.toscrape.com](https://books.toscrape.com) | static HTML (the one sandbox) | 1,000 books with price, rating, stock and a product-information **table**, our extra content type |
-| B | [inventaire.io](https://inventaire.io) | **rendered by JavaScript** | a single-page app: the raw HTML is a 4.9 KB shell; only a browser sees titles, authors and editions |
-| C | [standardebooks.org](https://standardebooks.org) | **pagination, 500+ pages** | 129 catalog pages of 12 books each, plus a page per book |
+| A | [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) | static HTML | server-rendered entries with genres, themes, plot, episodes, ratings and staff, and a releases **table** (our extra content type); each series links to its movies and specials |
+| B | [AniChart](https://anichart.net) | **rendered by JavaScript** | one page per season; the raw HTML is an empty shell, even for crawlers, and only a browser sees the shows; cards fill in only when scrolled into view |
+| C | [aniSearch](https://www.anisearch.com) | **pagination, 500+ pages** | an anime index of 537 pages linked by `rel="next"`, plus a page per show |
 
-Rejected along the way: a university-course theme (no compliant JavaScript or paginated site: one catalog asked for a 120 s crawl delay, another loaded its data from a host whose robots.txt forbids it), Project Gutenberg (its terms ask not to be crawled), Open Library (bulk users are pointed to data dumps). Details in [SITES.md](SITES.md).
+None of the three is a scraping sandbox. Rejected along the way:
+
+- **Terms forbid scraping:** MyAnimeList, Kitsu, LiveChart.
+- **Behind a Cloudflare bot challenge:** AniDB, Anime-Planet.
+- **AniList:** with a plain browser User-Agent its pages are an empty app shell, but it sends pre-rendered HTML to any User-Agent that names a contact, as ours must. For a compliant crawler it is not a JavaScript site.
+- **Other themes:** football and art museums were checked too, and neither had a compliant set of three.
+- **Books:** the project first crawled three book sites; they were a starting point and were replaced by this theme.
+
+Details in [SITES.md](SITES.md).
 
 ### 1.1 What was crawled
 
-| Site | Pages stored | Of which detail pages with site fields | Time | Failures |
-| --- | ---: | ---: | ---: | ---: |
-| books.toscrape.com | 300 (page budget) | 294 books: price, stock, rating, category, product table | 14 min | 0 |
-| standardebooks.org | 700 (page budget) | 571 ebooks: author, abstract, word count, collections, language | 12 min | 0 |
-| inventaire.io | 59 | 59 entities: name, type, authors, claims, dates; 7 with two versions | 2 runs, 1 page / 10 s | 0 while up; 28 dead letters during the second outage |
+| Site | Pages stored | Content | Time | Failures |
+| --- | ---: | --- | ---: | ---: |
+| Anime News Network | 150 (page budget) | every entry with site fields (genres, themes, plot, episodes, first aired, rating, staff); 78 with a releases table | 44 min | 0 |
+| AniChart | 164 of 164 | one season per page: its shows, studios and genres | 37 min | 0 (55 seasons needed a second attempt, see 1.2) |
+| aniSearch, first crawl | 700 (page budget) | 697 show pages (type, episodes, status, studio, season, genres, rating, description, rating and member tables) and 3 index pages | 44 min | 0 |
+| aniSearch, second crawl | 537 index pages + the 4 franchises | the whole index: page number, listed shows and studios | 10 min | 0 |
 
-The first two full crawls ran at the same time on 4 workers, each site at its own rate. A sample of cleaned documents is in [exports/](../../exports/): 120 each from books.toscrape.com and Standard Ebooks, and all 59 from Inventaire.
+The first three crawls ran at the same time on 4 workers, each site at its own rate. An hour later, a small incremental re-crawl of the franchises' pages and of AniChart's current seasons stored **no new version for the 8 unchanged franchise pages** and **a version 2 for the 3 current seasons**, whose "next episode in N days, N hours" countdowns had moved on. A sample of cleaned documents is in [exports/](../../exports/): 120 per site, starting with the four franchises' pages.
 
 ### 1.2 What the real crawl taught us
 
-Inventaire's first author pages were saved **before their list of works had loaded**: the entity name was on the page and the network was idle, but the app was still filling in sections (Mary Shelley's page had 0 links to works; a later rendering of the same page has 34). The fetcher now has a per-site *settle* step: after the usual waits it watches the page until it has not changed for 2 s (capped at 15 s). A test page that adds a section 1.5 s late reproduces the bug and proves the fix. The workers were rebuilt **in the middle of the crawl**: queued jobs stayed in RabbitMQ and the crawl continued under the new code, which is the at-least-once design doing its job.
-
-### 1.3 Inventaire went down — twice
-
-At 23 of 150 pages, inventaire.io began refusing connections — from our network and from a second, unrelated one, so an outage on their side rather than a block of this crawler. The crawler classified it correctly (connection refused is retryable, with backoff), but 127 queued pages × 5 attempts would have kept knocking on a failing site, so the crawl was **cancelled**: every queued job then ends without a request.
-
-When the site came back, a new full crawl started from the configured seeds. Over 70 minutes it stored 36 new pages and re-rendered 11 of the earlier ones before the site failed again: 4 were unchanged, and **7 author pages got a second version** — Jane Austen, Mary Shelley, Mark Twain and Leo Tolstoy now with their works lists, the first real-site documents with a version history. Then inventaire.io refused connections again, from both networks. This time 28 pages exhausted their 5 attempts before the crawl was cancelled; they are in the dead-letter queue, where an admin can retry them once the site answers. Inventaire therefore has **59 documents, not the 100 the spec asks for** — a limit of the site's availability during this phase, not of the crawler, which stored every page it could reach.
-
-Two of the 7 second versions (Samuel Johnson, Henry Fielding) are the same works in a different order: Inventaire does not sort these lists in a fixed way, and the content hash treats order as content. Sorting such lists before hashing would be wrong for most sites, so this is accepted noise for this one. One more went the wrong way: Charles Dickens's page was captured *before* its 159-work list appeared, though the settle step waited for 2 s of quiet. The settle step makes the race rare, not impossible; version 1, with the list, is kept in the history. A per-site selector that must appear before saving (for example the works section) is the Phase 2 fix.
+- **A page too big for the time limit.** ANN's One Piece entry is 2.5 MB of HTML with 35,000 elements; its per-episode staff and cast table alone is 2.2 million characters, more than our document limit. It is removed from the content, and the role → person pairs are kept in a `staff` field. Even so, the first attempt hit the 120 s task limit. The cleaner ran one CSS selector per clutter rule, and each one walked the whole tree: 25 walks, 35 s. It now applies the site's rules first, in one joined selector: 7 s, identical output. The retry succeeded.
+- **A data API with its own rate limit.** AniChart's season pages are filled by AniList's API, which currently allows about 30 requests a minute, and each page makes several. At one page every 4 s, a third of the seasons timed out waiting for their first card. Slowed to one page every 10 s, every retry succeeded. The browser also contacts only `anichart.net` and that API (`browser_hosts`): the page normally loads about 30 ad and tracking hosts, some of which disallow us in their own robots.txt.
+- **Content that appears only on scroll.** AniChart fills in show cards as they scroll into view. Without scrolling, a third of each season was missing; the fetcher now scrolls to the end first (`browser_scroll`). A test page with lazy cards reproduces it.
+- **A page budget eaten before the pagination.** aniSearch's first crawl reached its 700-page budget after only 3 of its 537 index pages: every show page links to a dozen related shows. The site is now limited to its index and the four franchises. The index is walked page by page (aniSearch marks links to other page numbers `nofollow`, so only `rel="next"` is followed). The second crawl ran incrementally, so the show pages it no longer reaches were not marked removed.
 
 ---
 
@@ -215,13 +219,13 @@ erDiagram
 | Coordination | **Redis** (Lua scripts) | PostgreSQL locks | The rate limiter runs before every request of every worker: it must be atomic and fast. |
 | Database | **PostgreSQL 16** | MongoDB | Versions, links and crawls are relational; `ON CONFLICT` gives idempotent writes; `JSONB` keeps blocks structured; built-in full-text search. |
 | Search | **tsvector + GIN + ts_headline** | Elasticsearch | A real inverted index with snippets and no second store to keep in sync at this size. |
-| JavaScript pages | **Playwright (Chromium)**, only for browser sites | Selenium | Network-idle and selector waits built in; started lazily, so static sites never pay for it. |
+| JavaScript pages | **Playwright (Chromium)**, only for browser sites | Selenium | Selector waits and request routing built in (we allow only the site's own hosts and scroll lazy pages to the end); started lazily, so static sites never pay for it. |
 | Parsing | **BeautifulSoup + lxml** | selectolax | Cleaning edits the tree (drops nav, ads, footers); BeautifulSoup's editing API is the clearest. |
 | robots.txt | **protego** (RFC 9309) | `urllib.robotparser` | Wildcards, longest match and `Crawl-delay`; the standard-library parser has no wildcards. |
 | Schema | **Pydantic v2** | database constraints only | Readable rejection reasons, and the same models document the API. |
 | API | **FastAPI** + JWT (Argon2 hashes) | Django REST Framework | OpenAPI from type hints; one dependency per role check. |
 | UI | **React + Vite + TypeScript** behind nginx | server-rendered pages | Uses only the public API (which proves it complete); nginx proxies `/api`, so no CORS. |
-| Extra content type | **tables as rows and columns** | PDF text | Every site has tables (books.toscrape's product table); no extra libraries. |
+| Extra content type | **tables as rows and columns** | PDF text | ANN's releases tables and aniSearch's rating and member tables; no extra libraries. |
 | Failure testing | **local test site** | real sites | Delays, 429s, failing and editable pages on demand, without stressing anyone's server. |
 
 Every choice with its reasoning: [DECISIONS.md](../DECISIONS.md).
@@ -258,7 +262,7 @@ The same 630 test-site pages, stored from scratch, three runs per worker count, 
 
 **Where it stops, and why: the CPU.** One worker keeps a full CPU busy (104%) — parsing, cleaning, validating and hashing in Python take ~150 ms of the page's time; the test site's 50 ms latency is the only real waiting. More workers split the same 4 CPUs: CPU per worker falls 104% → 74% → 49% → 30%, and at 8 workers the workers, PostgreSQL and the test site together use ~300% of the 400% available. PostgreSQL rises with the write rate (12% → 38%) but is not the limit yet. The rate limiter (100 req/s for the test site; 21/s were used) and Redis were not limits either.
 
-**On the real sites, politeness is the limit, by design.** One worker handles ~6.6 pages/s, more than any site allows (2, 1 and 0.1 requests per second). Extra workers pay off when several sites are crawled at once. One limitation showed during the real crawls: all sites share one queue, so workers waiting for a slow site's rate-limit slot are not free for a faster one (books.toscrape took 14 min instead of ~3 while it shared workers with Standard Ebooks). Per-site queues would remove this.
+**On the real sites, politeness is the limit, by design.** One worker handles ~6.6 test-site pages/s, more than any real site allows (0.5, 0.25 and 1 requests per second). Extra workers pay off when several sites are crawled at once. One limitation showed during the real crawls: all sites share one queue, so workers waiting for a slow site's rate-limit slot are not free for a faster one. Per-site queues would remove this.
 
 **Bonus — autoscaling:** an optional container reads the queue backlog every 5 s and scales `worker` through the Docker API: one worker per 25 waiting jobs, 1 to 8, up at once, down one at a time after 30 s of low backlog. Measured: 1 → 8 workers within 49 s of a crawl starting, back to 1 about 3.5 minutes after the queue drained, the crawl unaffected (630/630).
 
@@ -270,12 +274,12 @@ Details and raw data: [BENCHMARK.md](BENCHMARK.md).
 
 Rules for every site: robots.txt is checked before **every** request (protego, cached per host in Redis); our URL patterns only narrow the crawl further. Every request names the project: `onRamp-WebScraper/0.1 (+https://github.com/FadelHmd7/onRamp-WebScraper)`. One rate limit per host is shared by all workers; 429 and 503 back off and honour `Retry-After`. No logins, paywalls, CAPTCHAs or bot-detection bypass. `nofollow` links are stored but never followed. Re-crawls use conditional requests where a site supports them.
 
-| | books.toscrape.com | inventaire.io | standardebooks.org |
+| | Anime News Network | AniChart | aniSearch |
 | --- | --- | --- | --- |
-| robots.txt | 404: nothing disallowed | disallows `/entity/*/*`, `/items`, `/search`, …; **Crawl-delay 10** | `User-agent: *`: only `/honeypot`; a stricter group for named SEO/AI bots does not apply to us |
-| What we crawl | home, listings, book pages | only `/entity/<id>` pages, all allowed; the app's data comes from the same host, also allowed | listings and book pages; downloads and full texts skipped by choice |
-| Terms | a scraping sandbox ("We love being scraped!"); prices are random and never presented as real | non-profit; entity data CC0; no usage restrictions | own work CC0, texts U.S. public domain |
-| Our rate | 2 req/s | 1 req / 10 s (its crawl delay; a page load counts as one) | 1 req/s (small volunteer project) |
-| Re-crawls | conditional requests (it sends ETag) | content hash | content hash (no ETag) |
+| robots.txt | disallows search, list pages, reports, sorted views and account pages; **Crawl-delay 2** | none: `/robots.txt` returns the app's HTML page, so nothing is disallowed | `User-agent: *`: only redirect and account paths; named AI crawlers are blocked, which does not apply to us |
+| What we crawl | only `anime.php?id=N` entries, all allowed | 164 season pages, seeded (seasons do not link to each other); the shows come from `graphql.anilist.co`, whose robots.txt allows the requests; about 30 ad and tracking hosts are blocked | the 537-page index and show pages, never their sub-pages |
+| Terms | no rule against crawling; content stays ANN's and is shown only to our logged-in users | AniList's terms set no rule against crawling; its robots.txt asks for no AI training, and we do none | community rules ban spam bots, not crawling; descriptions may be reused with credit and a link, and every document keeps its source URL |
+| Our rate | 1 req / 2 s (its crawl delay) | 1 page / 4 s (a page load counts as one) | 1 req/s |
+| Re-crawls | content hash (no ETag) | content hash | content hash (no ETag) |
 
-The hidden honeypot link on Standard Ebooks is both disallowed and `nofollow`; the crawler never requests it. When Inventaire started failing, the crawl was stopped rather than left retrying. Per-site details: [COMPLIANCE.md](COMPLIANCE.md).
+Rejected for terms or bot walls: MyAnimeList, Kitsu and LiveChart forbid scraping; AniDB and Anime-Planet sit behind a Cloudflare challenge. AniList was rejected because it sends pre-rendered HTML to any User-Agent that names a contact, so for a compliant crawler it is not a JavaScript site. Per-site details: [COMPLIANCE.md](COMPLIANCE.md).

@@ -92,7 +92,7 @@ def test_snippets_escape_scraped_markup(api: TestClient, corpus: LocalCrawl) -> 
 def test_site_filter_and_pagination(api: TestClient, corpus: LocalCrawl) -> None:
     everything = search(api, q="specifications")  # a heading on every item page
     assert everything["total"] >= 10
-    assert search(api, q="specifications", site="books-toscrape")["total"] == 0
+    assert search(api, q="specifications", site="ann")["total"] == 0
     first = search(api, q="specifications", limit=3)
     second = search(api, q="specifications", limit=3, offset=3)
     ids = [h["id"] for h in first["items"] + second["items"]]
