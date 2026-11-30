@@ -46,12 +46,12 @@ docker compose ps
 
 1. **The login page.** Pause two seconds on it. Sign in as `admin` / `admin-dev-password`.
 2. **The dashboard, top row.** Point at the four cards: queue length, workers, running crawls, and the three services.
-3. **Start a crawl.** In the yellow panel choose **Local test site**, **Full**, and click **Start crawl**. A confirmation appears, and the note "already being crawled" replaces the button's availability.
+3. **Start a crawl.** In the yellow bar at the top of the yard choose **Local test site**, **Full**, and click **Start crawl**. A confirmation appears, and the note "already being crawled" replaces the button's availability.
 4. **The yard.** Let it run 15 seconds.
 
 **Say:** "This is the dashboard, refreshed every three seconds from the API. I start a crawl of our local test site, 630 pages. Each yellow robot is one worker container. They wait at the dock, where the queued jobs are stacked as parcels, and walk to the building of the site they are reading. Below, the crawl's pages line up as they finish. Hovering a robot shows which worker it is and the page it is fetching. Notice the start button: while a site is being crawled, a second crawl of it is refused, by the page and by the API."
 
-5. **A viewer.** Sign out, sign in as `viewer` / `viewer-dev-password`. Point out that the start panel and the dead-letter queue are gone. Sign back in as admin.
+5. **A viewer.** Click the avatar at the top right: it shows the role and what it may do. Sign out there, sign in as `viewer` / `viewer-dev-password`. Point out that the start bar and the dead-letter queue are gone. Sign back in as admin.
 
 **Say:** "A viewer sees the same live dashboard but none of the admin actions. The API enforces that too, as I will show at the end."
 

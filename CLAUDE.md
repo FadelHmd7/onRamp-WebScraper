@@ -84,7 +84,7 @@ Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` a
 
 - **Look:** an anime-style robot city, all in SVG and CSS with no image assets. `components/Robot.tsx` is the one mascot in six moods (`idle`, `working`, `done`, `waiting`, `retrying`, `dead`); `components/Scenery.tsx` is the skyline, trees and petals; `components/Icon.tsx` holds the line icons.
 - **Styling:** one stylesheet, `styles.css`: design tokens first (light on `:root`, dark on `:root[data-theme="dark"]`), then a section per page. `theme.tsx` sets `data-theme` on `<html>` (system default, plus a remembered toggle in the navbar). Use the tokens; do not hard-code colours in components.
-- **Dashboard:** `pages/Dashboard.tsx` only wires the panels in `pages/dashboard/` (stats, start a crawl, crawls, workers, dead-letter queue).
+- **Dashboard:** `pages/Dashboard.tsx` only wires the panels in `pages/dashboard/` (stats, start a crawl, crawls, workers, dead-letter queue). The admin's start-a-crawl bar is passed into the yard through `RobotYard`'s `controls` slot. Sign out lives in the navbar's avatar menu (`components/UserMenu.tsx`).
 - **The yard:** `components/yard/`. `RobotYard.tsx` places each worker from `/health` at the dock or at the building of the site it is fetching. `hooks.ts` has the watched crawl's feed (`GET /crawls/{id}/urls`) and the walk animation. `Lanes.tsx` shows finished, dead-letter and failed pages. Workers are nicknamed `Robo-N` by sorted container id (`helpers.ts`).
 - **Tooltips:** robots carry `data-tip` (a CSS tooltip) plus visually hidden text for screen readers; tests read those, not `title`.
 

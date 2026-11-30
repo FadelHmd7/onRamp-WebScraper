@@ -302,10 +302,136 @@ p {
   color: var(--nav-active-text);
 }
 
-.user {
+.user-menu {
+  position: relative;
+}
+
+button.user-trigger {
+  gap: 0.55rem;
+  padding: 0.22rem 0.6rem 0.22rem 0.22rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+button.user-trigger:hover:not(:disabled),
+button.user-trigger[aria-expanded="true"] {
+  transform: none;
+  border-color: var(--ink-soft);
+}
+
+.user-trigger .chevron {
+  color: var(--ink-soft);
+  transition: transform 0.15s;
+}
+
+.user-trigger[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.user-id {
+  display: grid;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.user-id small {
+  font-weight: 400;
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font: 800 0.95rem/1 var(--display);
+  background: var(--blue-bg);
+  color: var(--blue);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line);
+}
+
+.avatar.admin {
+  background: linear-gradient(180deg, var(--robot), var(--robot-deep));
+  color: var(--robot-ink);
+}
+
+.user-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.55rem);
+  z-index: 50;
+  width: min(280px, calc(100vw - 2rem));
+  padding: 0.45rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lift);
+  animation: pop-in 0.14s ease-out;
+  transform-origin: top right;
+}
+
+.user-card {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.7rem;
+  padding: 0.6rem 0.55rem 0.5rem;
+}
+
+.user-card .avatar {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 1.15rem;
+}
+
+.user-card > div {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.user-card strong {
+  overflow-wrap: anywhere;
+}
+
+.user-can {
+  margin: 0 0.55rem 0.55rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.user-pop hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0 0 0.35rem;
+}
+
+button.menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0.55rem 0.6rem;
+  border-radius: var(--r-sm);
+  background: transparent;
+  border-color: transparent;
+  color: var(--fail);
+}
+
+button.menu-item:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: var(--fail-bg);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
 }
 
 .content {
@@ -1153,51 +1279,6 @@ blockquote {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--fail) 22%, transparent);
 }
 
-/* ---------------------------------------------------------------- dashboard: start a crawl */
-
-.dash-main {
-  display: grid;
-  gap: 1.25rem;
-  margin-bottom: 1.25rem;
-}
-
-.dash-main > * {
-  margin-bottom: 0;
-  min-width: 0;
-}
-
-@media (min-width: 1040px) {
-  .dash-main.with-side {
-    grid-template-columns: 290px minmax(0, 1fr);
-    align-items: start;
-  }
-}
-
-.start {
-  border-color: color-mix(in srgb, var(--robot) 55%, var(--line));
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--robot) 14%, transparent), transparent 42%),
-    var(--surface);
-}
-
-.start h2 {
-  flex-wrap: wrap;
-}
-
-.start h2 > .icon {
-  color: var(--robot-deep);
-}
-
-.start form {
-  display: grid;
-  gap: 0.8rem;
-}
-
-.start form select,
-.start form button {
-  width: 100%;
-}
-
 /* ---------------------------------------------------------------- dashboard: the yard */
 
 .yard {
@@ -1231,6 +1312,63 @@ blockquote {
 .watch select {
   max-width: 320px;
   font-weight: 400;
+}
+
+/* The admin's start-a-crawl bar, between the heading and the city. */
+.yard-start {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 1.25rem 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--robot) 45%, var(--line));
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--robot) 18%, transparent),
+      color-mix(in srgb, var(--robot) 4%, transparent) 70%
+    ),
+    var(--surface);
+}
+
+.yard-start h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.yard-start h3 > .icon {
+  color: var(--robot-deep);
+}
+
+.yard-start form {
+  display: grid;
+  gap: 0.65rem 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.yard-start form select,
+.yard-start form button {
+  width: 100%;
+}
+
+.yard-start .note,
+.yard-start .error {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .yard-start form {
+    grid-template-columns: minmax(0, 300px) minmax(0, 300px) auto;
+    justify-content: start;
+    align-items: end;
+  }
+
+  .yard-start form button {
+    width: auto;
+    white-space: nowrap;
+  }
 }
 
 .yard-scene {
@@ -2378,17 +2516,22 @@ nav[aria-label="Pages"] {
 /* ---------------------------------------------------------------- small screens */
 
 @media (max-width: 640px) {
+  /* Row 1: brand, theme, account. Row 2: the pages, then the health badge. */
   .topbar nav {
     order: 5;
-    flex-basis: 100%;
+    flex: 1 0 55%; /* wide enough to start the second row */
     margin-left: 0;
+  }
+
+  .topbar > .badge {
+    order: 6;
   }
 
   .topbar .brand {
     flex: 1;
   }
 
-  .user strong {
+  .user-id {
     display: none;
   }
 

@@ -1,8 +1,9 @@
 import { NavLink, Route, Routes } from "react-router";
 
-import { AuthProvider, RequireAuth, useAuth } from "./auth";
+import { AuthProvider, RequireAuth } from "./auth";
 import { HealthBadge } from "./components/HealthBadge";
 import { Robot } from "./components/Robot";
+import { UserMenu } from "./components/UserMenu";
 import { Dashboard } from "./pages/Dashboard";
 import { DocumentPage } from "./pages/Document";
 import { Login } from "./pages/Login";
@@ -31,7 +32,6 @@ export function App() {
 }
 
 function Shell() {
-  const { user, logout } = useAuth();
   return (
     <div className="shell">
       <header className="topbar">
@@ -51,13 +51,7 @@ function Shell() {
         </nav>
         <HealthBadge />
         <ThemeToggle />
-        <span className="user">
-          <strong>{user?.username}</strong>
-          <span className={`badge ${user?.role === "admin" ? "yellow" : ""}`}>{user?.role}</span>
-          <button type="button" className="secondary" onClick={logout}>
-            Sign out
-          </button>
-        </span>
+        <UserMenu />
       </header>
       <main className="content">
         <Routes>
