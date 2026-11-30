@@ -123,7 +123,7 @@ One more script shows versioning, not a failure: it edits a test-site page betwe
 uv run python scripts/demo/versions.py     # 4 pages unchanged (304), the edited one gets version 2
 ```
 
-Without `uv` on the PATH, run any of them with the project's own Python: `.venv\Scripts\python.exe scripts\demoersions.py` (Windows) or `.venv/bin/python scripts/demo/versions.py`.
+Without `uv` on the PATH, run any of them with the project's own Python: `.venv\Scripts\python.exe scripts\demo\versions.py` (Windows) or `.venv/bin/python scripts/demo/versions.py`.
 
 ## Sample export
 
