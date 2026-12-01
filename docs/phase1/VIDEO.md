@@ -1,6 +1,6 @@
 # Video guide (Phase 1, at most 10 minutes)
 
-The plan for the narrated demo, in two parts of about 4½ minutes each. Say the narration in your own words; it is written out so nothing important is forgotten.
+The plan for the narrated demo, in two parts, about 9½ minutes in all. Say the narration in your own words; it is written out so nothing important is forgotten.
 
 | The spec asks to show | Where |
 | --- | --- |
@@ -19,7 +19,7 @@ The plan for the narrated demo, in two parts of about 4½ minutes each. Say the 
 - **Open** a terminal in the repository folder and a browser tab at http://localhost:9070. The demo scripts need Python 3.11 or newer, so use `.venv\Scripts\python.exe` as written below.
 - **Dry run** part 2 once: the command there should end with five PASS lines.
 
-## Part 1: the project, one command, a crawl, more workers (0:00–4:30)
+## Part 1: the project, one command, a crawl, more workers (0:00–5:00)
 
 **1. Start everything.** The terminal is full screen.
 
@@ -27,7 +27,18 @@ The plan for the narrated demo, in two parts of about 4½ minutes each. Say the 
 docker compose up -d --scale worker=4
 ```
 
-**Say:** "This is a distributed, fault-tolerant web crawler. It crawls three anime websites, Anime News Network, AniChart and aniSearch, cleans each page into structured documents, keeps every version, and serves them through an API and this web UI. One command starts the database, the cache, the job queue, the API, the UI, a local test site and four workers, each in its own container."
+**Say:** "This is a distributed, fault-tolerant web crawler. It crawls three anime websites, Anime News Network, AniChart and aniSearch, cleans each page into structured documents, keeps every version, and serves them through an API and this web UI. One command starts every container."
+
+Then introduce the stack, pointing at the `docker compose` output:
+
+**Say:** "The stack, and why:
+- **Python**, because fetching, parsing and cleaning HTML is what its libraries do best: httpx, BeautifulSoup and Playwright for JavaScript pages.
+- **Celery workers on RabbitMQ**, because RabbitMQ hands a killed worker's job to another worker at once. Each worker is a stateless container, so I can add more at any time.
+- **Redis** for the state the workers share: the URLs already seen and each site's rate limit, updated in single atomic steps.
+- **PostgreSQL** for pages, versions and links. Its upserts make every write safe to repeat, and its built-in full-text index powers search, with no separate search engine.
+- **FastAPI** for the API, which documents itself with OpenAPI.
+- **React** for this UI, which uses only that public API.
+- **A local test site**, so I can cause failures without stressing anyone's real server."
 
 **2. Start a crawl.** Go to http://localhost:9070 and sign in as `admin` / `admin-dev-password`. In the yellow bar at the top of the yard choose **Local test site**, **Full**, and click **Start crawl**. Let it run for 10 seconds.
 
@@ -50,26 +61,100 @@ Finally, open the avatar menu at the top right and point at the role.
 
 **Say:** "These are the full crawls I ran earlier, with no failed page. They take up to 45 minutes because each site's rate limit is respected. ANN's encyclopedia is static HTML. AniChart is a JavaScript app, so it is rendered in headless Chromium. aniSearch is crawled through its 537-page index. Pages keep their structure: headings, lists and tables. The cover is not downloaded; your browser loads it from the site. A viewer account sees all of this, but not the admin actions."
 
-## Part 2: failures and versioning, in one go (4:30–9:00)
+## Part 2: failures and versioning, in one go (5:00–9:30)
 
-**Screen:** the terminal on the left and the dashboard on the right. Run all five demos with one command:
+### Where and how to run the demos
+
+- **Where:** a terminal (PowerShell) opened in the repository folder, `onRamp-WebScraper`. The stack must be running with at least 4 workers, as in part 1. Put the terminal on the left and the dashboard (http://localhost:9070, signed in as admin) on the right.
+- **What they do:** each script causes one problem on the **local test site** (port 9050), never on the real sites. It watches the system recover, prints numbered steps with `ok` checks, and ends with **PASS**. Each script resets the test site itself, so nothing needs preparing.
+- **What to watch in the UI:** each demo starts a small crawl of the test site. It appears at the top of **Recent crawls**. Click it to watch it in the yard.
+- **All in one go:** this runs all five, one after another, in about 5 minutes:
 
 ```
 .venv\Scripts\python.exe scripts\demo\run_all.py; .venv\Scripts\python.exe scripts\demo\versions.py
 ```
 
-Each demo causes one problem on the test site, watches the system recover, and prints PASS. Say a line as each one starts, and cut the waits in editing:
+`run_all.py` ends with a summary of four `PASS` lines (one per failure), and `versions.py` ends with its own `PASS`. If you would rather pause between demos while recording, run them one at a time with the commands below. They run in the same order.
 
-1. **Killed worker:** "A worker is killed mid-page. The job was never acknowledged, so another worker picks it up. The page is stored once, because every write is idempotent."
-2. **Timeout:** "This page takes 40 seconds. The fetcher gives up at 30 and retries after a backoff, and the retry succeeds."
-3. **429:** "The site answers 429 with Retry-After: 10. The whole site pauses for exactly ten seconds, for every worker."
-4. **Always fails:** "Five attempts with growing delays, then the page goes to the dead-letter queue with its error."
-5. **Versions:** "Five pages are crawled, one is edited, and an incremental crawl runs. The four unchanged pages answer 304 Not Modified, so only the edited one is fetched and stored as a new version." Point at the `incremental crawl finished` line (1 fetched, 4 unchanged) and the PASS lines.
+### 1. A worker killed mid-page
 
-**Then the UI:**
+```
+.venv\Scripts\python.exe scripts\demo\kill_worker.py
+```
 
-- **Dashboard → Dead-letter queue:** click **Retry** on the failed page. "An admin can send it again, and the panel follows the job."
-- **Search → `pricing` → Pricing → Versions → Version 1:** "Every version is kept, and the old price is shown as removed and the new one as added. Pages that disappear are marked removed, never deleted. The code, the report and a sample export are linked from the README. Thank you."
+- **Terminal:**
+  1. A worker is fetching a slow page (`/slow/1`, 15 s).
+  2. Its container is killed with `docker kill`.
+  3. `worker Robo-… took the job over … s after the kill`.
+  4. The crawl completes with the page stored once.
+  5. The killed worker's heartbeat expires, and the script starts the container again.
+- **UI:**
+  - In the yard, the robot at the test-site building vanishes, and another robot walks over and finishes the page.
+  - The **Workers** card drops by one, then returns when the container restarts.
+  - The crawl in **Recent crawls** finishes with 1 page and 0 errors.
+- **Say:** "A worker is killed mid-page. RabbitMQ never got an acknowledgement for that job, so it hands it to another worker within seconds. The page is stored once, because every write is idempotent."
+
+### 2. A request that times out
+
+```
+.venv\Scripts\python.exe scripts\demo\timeout.py
+```
+
+- **Terminal:**
+  1. The page `/slow/2` answers after 40 s the first time only.
+  2. The worker's log shows the timeout at 30 s and a retry after a backoff.
+  3. The crawl completes, and the retry stores the page.
+- **UI:** a robot waits at the test-site building for about 30 s, then the page is retried and lands in the finished lane. The crawl ends with 1 page and 0 errors. Cut the wait in editing.
+- **Say:** "This page takes 40 seconds. The fetcher gives up at 30 and retries after a backoff, and the retry succeeds."
+
+### 3. 429 Too Many Requests
+
+```
+.venv\Scripts\python.exe scripts\demo\rate_limited.py
+```
+
+- **Terminal:**
+  1. The page `/throttle/3` answers `429` with `Retry-After: 10`.
+  2. The log line shows `retry in 10.0s`.
+  3. The crawl completes after about 10 s.
+- **UI:** the crawl stays running for about ten seconds, then finishes with 1 page.
+- **Say:** "The site answers 429 with Retry-After: 10. The retry waits exactly ten seconds, and the whole site is paused for every worker meanwhile, not just this one."
+
+### 4. A page that always fails
+
+```
+.venv\Scripts\python.exe scripts\demo\always_fail.py
+```
+
+- **Terminal:**
+  1. `/broken/4` answers `503` on every attempt: 5 attempts with growing delays.
+  2. The dead-letter row is printed with `status: dead`, `last_error: HTTP 503` and the attempt count.
+  3. An admin retry is sent from the CLI. It fails again, and the page is back in the queue. It takes about a minute.
+- **UI:**
+  - Click this crawl in **Recent crawls**. In the yard, the violet **Dead-letter queue** lane shows a robot holding an envelope.
+  - Scroll to the **Dead-letter queue** panel. The row shows the URL `/broken/4`, HTTP 503 and the attempt count. Click **Retry**: the row changes to running, then back to dead, because this page always fails.
+- **Say:** "Five attempts with growing, randomised delays, then the page moves to the dead-letter queue with its URL, its last error and its attempt count. An admin can send it again, and the panel follows the job."
+
+### 5. Incremental re-crawl and versions
+
+```
+.venv\Scripts\python.exe scripts\demo\versions.py
+```
+
+The test site has five editable pages. One of them is **Pricing**, a made-up page whose text is *"The basic plan costs $10 per month."* The anime sites have no prices. This page exists only so there is something to edit between two crawls.
+
+- **Terminal:**
+  1. The five pages are crawled, and the number of Pricing versions so far is printed.
+  2. Pricing is edited to *"The basic plan now costs $19 per month."*
+  3. An incremental crawl runs: `incremental crawl finished: …` shows 1 fetched and 4 unchanged.
+  4. `Pricing: fetched, now N version(s)`, one more than before, then PASS.
+- **UI:**
+  - **Recent crawls:** the last crawl shows 1 stored and 4 unchanged.
+  - **Search → `pricing`:** open **Pricing**. The current version shows **$19**.
+  - In the **Versions** sidebar, click the version just below the current one: it shows **$10**. The first run gives 2 versions. Each later run adds 2 more, because the reset puts $10 back first.
+  - To show the "Changed since" box (old sentence removed, new one added), click any older version except Version 1. Version 1 has nothing before it to compare with. A dry run before recording gives you such a version.
+  - The Pricing page appears in search only after this script has run once. If you did not see it before, that is why.
+- **Say:** "An incremental crawl sends each page's stored ETag back. The four unchanged pages answer 304 Not Modified and nothing is downloaded. Only the edited page is fetched, and it gets a new version. Every version is kept, and pages that disappear are marked removed, never deleted. The code, the report and a sample export are linked from the README. Thank you."
 
 ## After recording
 
