@@ -14,9 +14,9 @@ Spec: `docs/phase1/SPEC.md`. Stack: `docs/DECISIONS.md`.
 | | |
 | --- | --- |
 | Current | Phase 1 complete: submit the repository link (report: `docs/phase1/REPORT.pdf`) |
-| Next | Phase 2; the video (H5) is submitted with it |
+| Next | Phase 2 |
 
-Status values: `todo`, `doing`, `done`, `deferred`.
+Status values: `todo`, `doing`, `done`.
 
 ---
 
@@ -113,5 +113,4 @@ After F3: push `main`, then create and push `phase-1`.
 | H2 | Export script and committed sample: 100+ documents per site, one with several versions | `exports/` sample checked in: 120 documents each from ANN, AniChart, aniSearch and the test site; AniChart's current seasons, aniSearch index pages and the test site's pricing page have several versions; `manifest.json` records the counts | done |
 | H3 | README: one-command start, scaling, demo scripts, API and UI tour | A clean clone follows it without help. Done for real: a fresh clone in another directory, no `.env`, other ports; `docker compose up -d --build` first failed (RabbitMQ slower than its healthcheck on a cold start; fixed with `start_period`), then the README's steps worked: login, crawl 630/630 in 56 s on 4 workers, search, UI | done |
 | H4 | Report PDF: theme and sites, architecture diagram, URL-life flowchart, crash sequence diagram, data model, choices, fault tolerance and benchmark, compliance | Every one of the 7 sections present: `REPORT.md` rendered to an 8-page `REPORT.pdf` by `scripts/build_report.py` (Chromium, Mermaid diagrams: architecture, URL life with retries, crash sequence, data model); rebuilt with the final anime-crawl numbers | done |
-| H5 | Video script and recording (≤10 min, narrated) | Covers every item in the spec's video list. Script done: `docs/phase1/VIDEO.md`, two parts in ~9 min mapped to every item, live steps dry-run (incremental re-crawl: unchanged pages 304, edited page a new version). Recording moved to Phase 2 by the mentor (Phase 1 submits the repository link and the report only) | deferred |
-| H6 | Final rubric check, pull request `phase-1` → `main`, tag `v1.0-phase1` | Merged with green CI. Rubric checked against SPEC.md: every definition-of-done item and graded area is met and demonstrable; the video is due with Phase 2 (H5). PR #1 merged; later commits merged into `main` before submission | done |
+| H6 | Final rubric check, pull request `phase-1` → `main`, tag `v1.0-phase1` | Merged with green CI. Rubric checked against SPEC.md: every definition-of-done item and graded area is met and demonstrable. PR #1 merged; later commits merged into `main` before submission | done |
