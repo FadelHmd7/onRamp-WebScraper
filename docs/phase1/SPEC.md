@@ -38,7 +38,7 @@ Record for the report, per site: theme fit, `robots.txt` rules you follow, terms
 - All three sites are crawled under the rules above.
 - Sample export contains at least 100 cleaned documents per site, including one document with several versions.
 - README explains setup and how to scale workers.
-- Report (PDF) and a narrated video of at most 10 minutes are linked from the repository.
+- The report (PDF) is in the repository.
 - Every item in the grading rubric below can be demonstrated.
 
 A system whose workers are processes on one machine, not separate containers, can score at most **10 of the 25** points for distributed workers.
@@ -98,7 +98,7 @@ A system whose workers are processes on one machine, not separate containers, ca
 
 ### 3.2 Failures
 
-Demonstrate each scenario in the video. A small local test server that returns delays and errors on demand is a good way to reproduce these without stressing real sites.
+Each scenario must be demonstrable. A small local test server that returns delays and errors on demand is a good way to reproduce these without stressing real sites.
 
 | Scenario | Expected behavior |
 | --- | --- |
@@ -208,9 +208,7 @@ A basic UI in a framework of your choice. Function matters, not looks.
 
 ---
 
-## Report and video (15 points)
-
-### Report
+## Report (15 points)
 
 1. Theme and the three sites.
 2. An architecture diagram (containers, queue, database, cache) and a flowchart of a URL’s life, including retries.
@@ -220,17 +218,6 @@ A basic UI in a framework of your choice. Function matters, not looks.
 6. Fault tolerance and the scaling benchmark results.
 7. Compliance: `robots.txt`, terms of service, and rate limits for each site.
 
-### Video (at most 10 minutes, narrated)
-
-Show:
-
-- the system starting with one command
-- crawls of all three sites
-- scaling workers up
-- each failure scenario from Task 3.2
-- an incremental re-crawl with a page’s version history
-- the UI
-
 ---
 
 ## Deliverables
@@ -239,7 +226,7 @@ Show:
 - `README.md` with setup and how to scale workers
 - `.env.example` and no secrets in the repo
 - Sample data export: at least 100 cleaned documents per site, including one with several versions
-- Report (PDF) and video link
+- Report (PDF) in the repository
 
 ## Grading
 
@@ -248,7 +235,7 @@ Show:
 | Distributed workers and fault tolerance | 25 | Separate worker containers, idempotent jobs, all failure scenarios recover, working dead-letter queue |
 | Scraping module | 20 | Static and JS pages, shared per-domain rate limit, robots.txt, backoff, re-crawls of changed pages only |
 | Data processing and storage | 15 | Structure kept, schema validation, one extra content type, versioning, links |
-| Report and video | 15 | All sections, justified choices, clear demo |
+| Report | 15 | All sections, justified choices |
 | Environment and CI | 10 | Meaningful history, CI, one-command start, tests |
 | API | 10 | Auth with roles, required endpoints, full-text search |
 | Web UI | 5 | All four views working |
