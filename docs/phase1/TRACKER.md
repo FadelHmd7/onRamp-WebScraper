@@ -13,10 +13,10 @@ Spec: `docs/phase1/SPEC.md`. Stack: `docs/DECISIONS.md`.
 
 | | |
 | --- | --- |
-| Current | **H6** — PR `phase-1` → `main` open; merge, then tag `v1.0-phase1` |
-| Next | H5: your video recording, then its link in the README and report |
+| Current | Phase 1 complete: submit the repository link (report: `docs/phase1/REPORT.pdf`) |
+| Next | Phase 2; the video (H5) is submitted with it |
 
-Status values: `todo`, `doing`, `done`.
+Status values: `todo`, `doing`, `done`, `deferred`.
 
 ---
 
@@ -44,7 +44,7 @@ After F3: push `main`, then create and push `phase-1`.
 | --- | --- | --- | --- |
 | P1 | Pick one theme and three sites: A static, B JavaScript-rendered, C 500+ pages with pagination. At most one sandbox site | Approved. Committed as `a8b3de1` | done |
 | P2 | `docs/phase1/COMPLIANCE.md` (robots rules, terms, rate limit per site) and `config/sites.yaml` (seeds, allowed hosts, fetch mode, depth, page limit, rate, selectors) | Every site has a filled row and a config entry, validated at load. Committed as `27db5da` | done |
-| P3 | Save a few HTML pages per site into `tests/fixtures/` (fetched once, politely) | Fixtures committed with their source URL and date. All three sites, including rendered Inventaire pages; every `sites.yaml` selector matches a saved page | done |
+| P3 | Save a few HTML pages per site into `tests/fixtures/` (fetched once, politely) | Fixtures committed with their source URL and date. All three sites (ANN, aniSearch, and AniChart pages rendered by the crawler's own browser fetcher); every `sites.yaml` selector matches a saved page | done |
 
 ## M3 — Crawl core (Task 2, 20 pts)
 
@@ -109,9 +109,9 @@ After F3: push `main`, then create and push `phase-1`.
 
 | ID | Task | Done when | Status |
 | --- | --- | --- | --- |
-| H1 | Crawl all three real sites within their limits | 100+ valid documents per site. books.toscrape 300 and Standard Ebooks 700 stored, no failures; Inventaire 59: inventaire.io went down twice (connections refused from two networks), and both crawls were cancelled. 7 author pages have two versions. 59 < 100 is the site's availability, documented in the report (1.3) | done |
-| H2 | Export script and committed sample: 100+ documents per site, one with several versions | `exports/` sample checked in: 120 documents each from books.toscrape, Standard Ebooks and the test site (its pricing page with 3 versions); all 59 from Inventaire (7 with two versions); `manifest.json` records the counts | done |
+| H1 | Crawl all three real sites within their limits | 100+ valid documents per site. Anime News Network 150, AniChart 164 (every season), aniSearch 1,234 (537 index pages and 697 show pages), no page failed; report 1.1 | done |
+| H2 | Export script and committed sample: 100+ documents per site, one with several versions | `exports/` sample checked in: 120 documents each from ANN, AniChart, aniSearch and the test site; AniChart's current seasons, aniSearch index pages and the test site's pricing page have several versions; `manifest.json` records the counts | done |
 | H3 | README: one-command start, scaling, demo scripts, API and UI tour | A clean clone follows it without help. Done for real: a fresh clone in another directory, no `.env`, other ports; `docker compose up -d --build` first failed (RabbitMQ slower than its healthcheck on a cold start; fixed with `start_period`), then the README's steps worked: login, crawl 630/630 in 56 s on 4 workers, search, UI | done |
-| H4 | Report PDF: theme and sites, architecture diagram, URL-life flowchart, crash sequence diagram, data model, choices, fault tolerance and benchmark, compliance | Every one of the 7 sections present: `REPORT.md` rendered to an 8-page `REPORT.pdf` by `scripts/build_report.py` (Chromium, Mermaid diagrams: architecture, URL life with retries, crash sequence, data model); rebuilt with the final Inventaire numbers | done |
-| H5 | Video script and recording (≤10 min, narrated) | Covers every item in the spec's video list. Script done: `docs/phase1/VIDEO.md`, two parts in ~9 min mapped to every item, live steps dry-run (incremental re-crawl: unchanged pages 304, edited page a new version). Recording and its link: yours | doing |
-| H6 | Final rubric check, pull request `phase-1` → `main`, tag `v1.0-phase1` | Merged with green CI. Rubric checked against SPEC.md: every definition-of-done item and graded area is met and demonstrable, except Inventaire at 59 documents (two site outages, report 1.3) and the video (H5). CI green on `phase-1`; PR opened, merge and tag pending | doing |
+| H4 | Report PDF: theme and sites, architecture diagram, URL-life flowchart, crash sequence diagram, data model, choices, fault tolerance and benchmark, compliance | Every one of the 7 sections present: `REPORT.md` rendered to an 8-page `REPORT.pdf` by `scripts/build_report.py` (Chromium, Mermaid diagrams: architecture, URL life with retries, crash sequence, data model); rebuilt with the final anime-crawl numbers | done |
+| H5 | Video script and recording (≤10 min, narrated) | Covers every item in the spec's video list. Script done: `docs/phase1/VIDEO.md`, two parts in ~9 min mapped to every item, live steps dry-run (incremental re-crawl: unchanged pages 304, edited page a new version). Recording moved to Phase 2 by the mentor (Phase 1 submits the repository link and the report only) | deferred |
+| H6 | Final rubric check, pull request `phase-1` → `main`, tag `v1.0-phase1` | Merged with green CI. Rubric checked against SPEC.md: every definition-of-done item and graded area is met and demonstrable; the video is due with Phase 2 (H5). PR #1 merged; later commits merged into `main` before submission | done |
