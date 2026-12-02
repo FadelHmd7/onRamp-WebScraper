@@ -85,16 +85,16 @@ Finally, open the avatar menu at the top right and point at the role.
 ```
 
 - **Terminal:**
-  1. A worker is fetching a slow page (`/slow/1`, 15 s).
-  2. Its container is killed with `docker kill`.
-  3. `worker <container id> took the job over … s after the kill` (8 s in the dry run).
+  1. The script starts the crawl itself and watches for the worker that picks up the slow page (`/slow/1`, 15 s).
+  2. `worker <container id> was fetching the page; killed its container`: killed with `docker kill` mid-fetch.
+  3. `worker <container id> took the job over … s after the kill`: usually under a second.
   4. The crawl completes with the page stored once.
   5. The killed worker's heartbeat expires, and the script starts the container again.
 - **UI:**
   - In the yard, the robot at the test-site building vanishes, and another robot walks over and finishes the page.
   - The **Workers** card drops by one, then returns when the container restarts.
   - The crawl in **Recent crawls** finishes with 1 page and 0 errors.
-- **Say:** "A worker is killed mid-page. RabbitMQ never got an acknowledgement for that job, so it hands it to another worker within seconds. The page is stored once, because every write is idempotent."
+
 
 ### 2. A request that times out
 
@@ -106,8 +106,8 @@ Finally, open the avatar menu at the top right and point at the role.
   1. The page `/slow/2` answers after 40 s the first time only.
   2. The worker's log shows the timeout at 30 s and a retry after a backoff.
   3. The crawl completes, and the retry stores the page.
-- **UI:** a robot waits at the test-site building for about 30 s, then the page is retried and lands in the finished lane. The crawl ends with 1 page and 0 errors. Cut the wait in editing.
-- **Say:** "This page takes 40 seconds. The fetcher gives up at 30 and retries after a backoff, and the retry succeeds."
+- **UI:** a robot waits at the test-site building for about 30 s, then the page is retried and lands in the finished lane. The crawl ends with 1 page and 0 errors. 
+
 
 ### 3. 429 Too Many Requests
 
@@ -120,7 +120,7 @@ Finally, open the avatar menu at the top right and point at the role.
   2. The log line shows `retry in 10.0s`.
   3. The crawl completes after about 10 s.
 - **UI:** the crawl stays running for about ten seconds, then finishes with 1 page.
-- **Say:** "The site answers 429 with Retry-After: 10. The retry waits exactly ten seconds, and the whole site is paused for every worker meanwhile, not just this one."
+
 
 ### 4. A page that always fails
 
@@ -135,7 +135,7 @@ Finally, open the avatar menu at the top right and point at the role.
 - **UI:**
   - Click this crawl in **Recent crawls**. In the yard, the violet **Dead-letter queue** lane shows a robot holding an envelope.
   - Scroll to the **Dead-letter queue** panel. The row shows the URL `/broken/4`, HTTP 503 and the attempt count. Click **Retry**: the row changes to running, then back to dead, because this page always fails.
-- **Say:** "Five attempts with growing, randomised delays, then the page moves to the dead-letter queue with its URL, its last error and its attempt count. An admin can send it again, and the panel follows the job."
+
 
 ### 5. Incremental re-crawl and versions
 
@@ -156,7 +156,7 @@ The test site has five editable pages. One of them is **Pricing**, a made-up pag
   - In the **Versions** sidebar, click the version just below the current one: it shows **$10**. The first run gives 2 versions. Each later run adds 2 more, because the reset puts $10 back first.
   - To show the "Changed since" box (old sentence removed, new one added), click any older version except Version 1. Version 1 has nothing before it to compare with. A dry run before recording gives you such a version.
   - The Pricing page appears in search only after this script has run once. If you did not see it before, that is why.
-- **Say:** "An incremental crawl sends each page's stored ETag back. The four unchanged pages answer 304 Not Modified and nothing is downloaded. Only the edited page is fetched, and it gets a new version. Every version is kept, and pages that disappear are marked removed, never deleted. The code, the report and a sample export are linked from the README. Thank you."
+
 
 ## After recording
 
