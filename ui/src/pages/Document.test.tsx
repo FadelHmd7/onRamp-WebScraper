@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +41,7 @@ const DOC = {
   fields: { price: 15, authors: ["Ada", "Vic"], info: { UPC: "a897" } },
   links: [{ url: "http://testsite:8000/catalog?page=1", text: "Catalog", nofollow: false }],
   raw: "/pages/5/raw",
+  cover_url: null as string | null,
 };
 
 function api(overrides: Record<string, unknown> = {}) {
@@ -83,6 +84,27 @@ function renderDoc(path = "/documents/5") {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Document page", () => {
+  it("shows the cover behind the title, credited, and drops it if it fails to load", async () => {
+    const cover = "https://cdn.example.test/cover.webp";
+    api({ "/documents/5": { ...DOC, cover_url: cover } });
+    renderDoc();
+    const poster = await screen.findByRole("img", { name: "Cover of Pricing" });
+    expect(poster).toHaveAttribute("src", cover);
+    expect(poster).toHaveAttribute("referrerpolicy", "no-referrer");
+    expect(screen.getByText("Cover from testsite:8000")).toBeInTheDocument();
+
+    fireEvent.error(poster);
+    expect(screen.queryByRole("img", { name: "Cover of Pricing" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Pricing" })).toBeInTheDocument();
+  });
+
+  it("has a plain header without a cover", async () => {
+    api();
+    renderDoc();
+    await screen.findByRole("heading", { level: 1, name: "Pricing" });
+    expect(screen.queryByRole("img", { name: /Cover of/ })).toBeNull();
+  });
+
   it("shows the current content, source URL and fields", async () => {
     api();
     renderDoc();

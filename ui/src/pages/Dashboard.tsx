@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 
 import { api, type Site } from "../api";
-import { AdminOnly, useAuth } from "../auth";
+import { AdminOnly } from "../auth";
 import { isActive } from "../components/yard/helpers";
 import { RobotYard } from "../components/yard/RobotYard";
 import { usePolling } from "../usePolling";
@@ -17,7 +17,6 @@ import { SystemStats } from "./dashboard/SystemStats";
 import { WorkersPanel } from "./dashboard/WorkersPanel";
 
 export function Dashboard() {
-  const { user } = useAuth();
   const health = usePolling(api.health, REFRESH_MS);
   const loadCrawls = useCallback(() => api.crawls({ limit: 10 }), []);
   const crawls = usePolling(loadCrawls, REFRESH_MS);
@@ -38,27 +37,27 @@ export function Dashboard() {
         <p className="live">Live: refreshed every {REFRESH_MS / 1000} seconds.</p>
       </div>
       <SystemStats health={health.data} error={health.error} />
-      <div className={`dash-main ${user?.role === "admin" ? "with-side" : ""}`}>
-        <AdminOnly>
-          <StartCrawl
-            sites={sites.data}
-            health={health.data}
-            crawls={crawls.data ? list : null}
-            onStarted={(crawl) => {
-              if (crawl) setPicked(crawl.id);
-              crawls.refresh();
-              health.refresh();
-            }}
-          />
-        </AdminOnly>
-        <RobotYard
-          health={health.data}
-          sites={sites.data ?? []}
-          crawls={list}
-          watchId={watchId}
-          onWatch={setPicked}
-        />
-      </div>
+      <RobotYard
+        health={health.data}
+        sites={sites.data ?? []}
+        crawls={list}
+        watchId={watchId}
+        onWatch={setPicked}
+        controls={
+          <AdminOnly>
+            <StartCrawl
+              sites={sites.data}
+              health={health.data}
+              crawls={crawls.data ? list : null}
+              onStarted={(crawl) => {
+                if (crawl) setPicked(crawl.id);
+                crawls.refresh();
+                health.refresh();
+              }}
+            />
+          </AdminOnly>
+        }
+      />
       <CrawlsPanel
         crawls={crawls.data ? list : null}
         error={crawls.error}

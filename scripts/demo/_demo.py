@@ -17,6 +17,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 TESTSITE_HOST = "http://127.0.0.1:9050"  # published port of the test site
 TESTSITE = "http://testsite:8000"  # the same site as workers see it
+API = "http://127.0.0.1:9060"  # published port of the API
 CLI = ["python", "-m", "onramp_scraper.worker.cli"]
 
 
@@ -63,7 +64,16 @@ def sql(query: str, **params: str) -> list[list[str]]:
 
 
 def workers() -> list[dict[str, Any]]:
-    return [json.loads(line) for line in cli("workers").splitlines() if line]
+    """Workers with a live heartbeat, from the API's public /health route.
+
+    Not through ``cli("workers")``: each CLI call starts Python inside a
+    container, which takes 5 to 25 s on a busy Docker Desktop, longer than the
+    slow page the kill demo has to catch in flight. /health answers in well
+    under a second from the same Redis heartbeats.
+    """
+    with urllib.request.urlopen(f"{API}/health", timeout=10) as response:  # noqa: S310
+        health = json.load(response)
+    return list((health.get("workers") or {}).get("list") or [])
 
 
 def reset_testsite() -> None:
@@ -79,7 +89,9 @@ def ensure_workers(minimum: int) -> int:
     if running < minimum:
         step(f"scaling workers from {running} to {minimum}")
         compose("up", "-d", "--scale", f"worker={minimum}", "--no-recreate", "worker")
-        wait_for(lambda: len(workers()) >= minimum, 60, "workers to report a heartbeat")
+    # Every container must be beating before a demo counts workers: one that a
+    # previous demo just restarted needs a few seconds to send its first beat.
+    wait_for(lambda: len(workers()) >= max(running, minimum), 60, "every worker's heartbeat")
     return running
 
 

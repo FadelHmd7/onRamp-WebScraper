@@ -140,6 +140,9 @@ class Page(Base):
     content_hash: Mapped[str | None] = mapped_column(String(64))
     etag: Mapped[str | None] = mapped_column(Text)
     last_modified: Mapped[str | None] = mapped_column(Text)
+    # The show's cover image on the site, from the last fetched copy. Page
+    # metadata like the ETag: not part of the versioned content.
+    cover_url: Mapped[str | None] = mapped_column(Text)
     first_seen_at: Mapped[datetime] = _now()
     last_seen_at: Mapped[datetime] = _now()
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

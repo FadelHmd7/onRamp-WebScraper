@@ -79,13 +79,16 @@ def store_page(
     cleaned: CleanedPage,
     fields: dict[str, Any],
     links: list[FoundLink],
+    cover_url: str | None = None,
 ) -> Saved:
     """A fetched page: raw fetch, version if the content changed, and that version's links.
 
     Links belong to a version, so an unchanged page keeps its current
-    version's links (they come from the same content).
+    version's links (they come from the same content). The cover image is
+    the one on this copy of the page, whether or not the content changed.
     """
     page = lock_page(session, site.key, fetch.url, fetch.fetched_at)
+    page.cover_url = cover_url
     fetch_id = save_fetch(session, crawl_id, page.id, fetch)
     saved = save_page(
         session,

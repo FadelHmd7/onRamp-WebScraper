@@ -12,6 +12,7 @@ How the crawler follows each site's `robots.txt`, terms of service and rate limi
 - **No logins, paywalls or CAPTCHAs, and no bot-detection bypass.** A 401 or 403 response, or a CAPTCHA page, is treated as a permanent failure: the URL is not retried.
 - **Page-level `nofollow`** (`<meta name="robots" content="nofollow">`) and link-level `rel="nofollow"` are honoured: such links are stored but never crawled. On aniSearch this keeps us off the per-star rating links.
 - **Conditional requests** (`If-None-Match`, `If-Modified-Since`) on re-crawls where a site supports them. None of the three anime sites sends `ETag` or `Last-Modified` on its pages, so their re-crawls compare content hashes instead; the local test site uses both.
+- **Cover images are never downloaded by the crawler.** A worker records only the cover's URL, read from the page it already fetched (`cover` in `sites.yaml`; ANN and aniSearch). The document page shows that image straight from the site's own image server, loaded by the viewer's browser with no referrer, and credits the site under it. No image is copied, stored or sent to anyone else.
 
 ## Per site
 

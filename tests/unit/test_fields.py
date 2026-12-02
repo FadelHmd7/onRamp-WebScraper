@@ -10,8 +10,8 @@ from pydantic import ValidationError
 from onramp_scraper.parsing import parse_html
 from onramp_scraper.processing.clean import clean_html
 from onramp_scraper.processing.document import build_document
-from onramp_scraper.processing.fields import extract_field, extract_fields
-from onramp_scraper.sites import FieldRule, load_sites
+from onramp_scraper.processing.fields import extract_cover, extract_field, extract_fields
+from onramp_scraper.sites import CoverRule, FieldRule, load_sites
 from onramp_testsite import content
 
 ROOT = Path(__file__).parents[2]
@@ -231,3 +231,53 @@ def test_pattern_and_type(text: str, rule: dict[str, Any], expected: Any) -> Non
 def test_bad_rules_are_refused_at_startup(rule: dict[str, Any], error: str) -> None:
     with pytest.raises(ValidationError, match=error):
         FieldRule(selector="p", **rule)
+
+
+# ---------------------------------------------------------------- cover images
+
+
+def cover_of(site: str, name: str, url: str) -> str | None:
+    soup = parse_html((FIXTURES / site / name).read_text("utf-8"))
+    return extract_cover(soup, SITES[site].cover, url)
+
+
+def test_ann_cover_is_the_picture_box_made_absolute() -> None:
+    url = "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454"
+    assert cover_of("ann", "anime-detective-conan.html", url) == (
+        "https://cdn.animenewsnetwork.com/thumbnails/fit200x200/encyc/A454-1482.jpg"
+    )
+
+
+def test_ann_entry_without_a_picture_has_no_cover() -> None:
+    assert cover_of("ann", "anime-one-piece.html", ANN_ONE_PIECE) is None
+
+
+def test_anisearch_show_cover_but_not_the_index_logo() -> None:
+    show = "https://www.anisearch.com/anime/2227,one-piece"
+    assert cover_of("anisearch", "anime-one-piece.html", show) == (
+        "https://cdn.anisearch.com/images/anime/cover/2/2227_600.webp"
+    )
+    index = "https://www.anisearch.com/anime/index/page-1"
+    assert cover_of("anisearch", "index-page-1.html", index) is None
+
+
+def test_sites_without_covers() -> None:
+    assert SITES["anichart"].cover is None  # a season page shows many shows
+    assert extract_cover(parse_html("<img src='/a.jpg'>"), None, "https://x.test/") is None
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        ("/img/a.jpg", "https://x.test/img/a.jpg"),
+        ("//cdn.x.test/a.jpg", "https://cdn.x.test/a.jpg"),
+        ("  https://cdn.x.test/b.webp ", "https://cdn.x.test/b.webp"),
+        ("data:image/png;base64,AAAA", None),
+        ("javascript:alert(1)", None),
+        ("", None),
+        ("https://x.test/" + "a" * 2000, None),
+    ],
+)
+def test_cover_url_is_absolute_http_or_nothing(src: str, expected: str | None) -> None:
+    soup = parse_html(f'<div class="c"><img src="{src}"></div>')
+    assert extract_cover(soup, CoverRule(selector=".c img"), "https://x.test/show/1") == expected

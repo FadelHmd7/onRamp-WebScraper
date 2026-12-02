@@ -62,3 +62,10 @@ CLEANING_CASES = [
 def test_cleaning_selector_matches_a_saved_page(site: str, selector: str) -> None:
     """Every remove / title selector does something on a real page; none is dead config."""
     assert any(soup.select(selector) for soup in pages(site)), f"{site}: {selector}"
+
+
+@pytest.mark.parametrize("site", [key for key, site in SITES.items() if site.cover])
+def test_cover_selector_matches_a_saved_page(site: str) -> None:
+    rule = SITES[site].cover
+    assert rule is not None
+    assert any(soup.select_one(rule.selector) for soup in pages(site)), f"{site}: {rule.selector}"

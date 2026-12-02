@@ -152,6 +152,8 @@ export interface DocumentDetail extends DocumentSummary {
   fields: Record<string, unknown>;
   links: { url: string; text: string; nofollow: boolean }[];
   raw: string;
+  /** The show's cover image on the source site; not versioned. */
+  cover_url: string | null;
 }
 
 export interface VersionSummary {

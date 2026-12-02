@@ -7,7 +7,7 @@
 //
 // The lanes below show the watched crawl's pages (Lanes.tsx).
 
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import type { Crawl, Health, Site } from "../../api";
 import { ago } from "../../format";
@@ -24,12 +24,15 @@ export function RobotYard({
   crawls,
   watchId,
   onWatch,
+  controls,
 }: {
   health: Health | null;
   sites: Site[];
   crawls: Crawl[];
   watchId: string | null;
   onWatch: (id: string) => void;
+  /** Shown between the heading and the city: the admin's start-a-crawl bar. */
+  controls?: ReactNode;
 }) {
   const workers = health?.workers?.list ?? [];
   const names = nicknames(workers);
@@ -75,6 +78,8 @@ export function RobotYard({
           </label>
         )}
       </div>
+
+      {controls}
 
       <div className="yard-scene">
         <div className="yard-sky" aria-hidden="true">

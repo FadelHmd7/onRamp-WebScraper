@@ -15,6 +15,7 @@ The killed container is started again at the end.
 """
 
 import sys
+import threading
 import time
 
 import _demo as demo
@@ -37,8 +38,12 @@ def run() -> int:
     alive_before = len(demo.workers())
     demo.step(f"{alive_before} workers have a live heartbeat")
 
-    crawl_id = demo.start_crawl(URL)
-    demo.step(f"started crawl {crawl_id} of {URL}")
+    # The crawl is started in the background: the CLI call can take longer to
+    # return than the page takes to fetch, and the worker must be caught while
+    # it is still fetching.
+    started: dict[str, str] = {}
+    starter = threading.Thread(target=lambda: started.update(id=demo.start_crawl(URL)))
+    starter.start()
 
     def holder(other_than: str = "") -> dict[str, str] | None:
         """A worker whose heartbeat says it is fetching URL.
@@ -51,13 +56,24 @@ def run() -> int:
             None,
         )
 
-    demo.wait_for(lambda: holder() is not None, 30, "a worker to take the job")
-    victim = holder()
-    if victim is None:
-        sys.exit("the job finished before it could be killed; run the demo again")
-    demo.step(f"worker {victim['name']} is fetching the page; killing its container now")
+    found: dict[str, dict[str, str]] = {}
+
+    def caught() -> bool:
+        worker = holder()
+        if worker is not None:
+            found["victim"] = worker
+        return worker is not None
+
+    demo.wait_for(caught, 60, "a worker to take the job")
+    victim = found["victim"]
     demo.docker("kill", victim["name"])  # the hostname is the container id
     killed_at = time.monotonic()
+    demo.step(f"worker {victim['name']} was fetching the page; killed its container")
+    starter.join()
+    if "id" not in started:
+        sys.exit("the crawl could not be started; see the error above")
+    crawl_id = started["id"]
+    demo.step(f"(crawl {crawl_id} of {URL})")
 
     demo.wait_for(
         lambda: holder(other_than=victim["name"]) is not None,

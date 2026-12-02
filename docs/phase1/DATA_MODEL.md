@@ -50,6 +50,7 @@ erDiagram
         char content_hash "of the current version"
         text etag
         text last_modified
+        text cover_url "not versioned"
         timestamptz first_seen_at
         timestamptz last_seen_at
         timestamptz removed_at
@@ -132,6 +133,8 @@ erDiagram
 **Conditional requests first.** `pages.etag` and `pages.last_modified` come from the last successful fetch. An incremental crawl sends them back; a `304 Not Modified` means `unchanged` without downloading or hashing anything (the local test site). Sites without these headers fall back to the content hash: none of the three anime sites sends them on its pages.
 
 **Removed pages stay.** A page that answers 404 or 410, or that a finished full crawl did not reach, gets `status = removed` and `removed_at`. Its versions remain readable, and it becomes `active` again if it reappears. "Did not reach" is only trusted when the crawl started from the site's configured seeds (`crawls.seeds` is NULL; a demo crawl of chosen URLs records them there) and did not run out of page budget. A page that was reached but failed (a 503, the dead-letter queue) stays active: it may only be down for a while.
+
+**Cover images are page metadata.** `pages.cover_url` is the show's cover on the site (ANN's picture box, aniSearch's `og:image`), taken from the latest fetch like the ETag. It is not part of the hashed content, so a new or moved cover never makes a new version. Pages stored before it existed are filled from their saved HTML by `python -m onramp_scraper.storage.covers`.
 
 **Links belong to a version.** A page's links change with its content. The links of the current version are "what this page links to now"; Phase 2 can follow `links.target_url` to `pages.url` to walk the graph.
 

@@ -66,6 +66,19 @@ class FieldRule(BaseModel):
         return self
 
 
+class CoverRule(BaseModel):
+    """Where a page's cover image is: an attribute of the first CSS match.
+
+    Stored on the page row, not in its versioned content, so it never makes a
+    new version. Extraction is ``processing/fields.py:extract_cover``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    selector: str = Field(min_length=1)
+    attr: str = "src"
+
+
 class SiteConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -93,6 +106,7 @@ class SiteConfig(BaseModel):
     max_pages: int = Field(ge=1)
     requests_per_second: float = Field(gt=0)
     fields: dict[str, FieldRule] = {}
+    cover: CoverRule | None = None  # the show's cover image, if the site has one
     # Cleaning (processing/clean.py). All optional; the generic rules cover most pages.
     title_selector: str | None = None  # where the page title is, if not the first <h1>
     remove: list[str] = []  # extra clutter to drop, as CSS selectors

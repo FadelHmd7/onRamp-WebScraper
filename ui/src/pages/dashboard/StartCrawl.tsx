@@ -1,4 +1,4 @@
-// Admin only: start a full or incremental crawl of one site. The API refuses a
+// Admin only: start a full or incremental crawl of one site, from a bar in the yard. The API refuses a
 // second whole-site crawl of a busy site and a crawl when the queue is down;
 // this panel says why before anyone clicks, and explains a refusal after.
 
@@ -62,10 +62,10 @@ export function StartCrawl({
   }
 
   return (
-    <div className="panel start">
-      <h2>
+    <div className="yard-start">
+      <h3>
         <Icon name="star" /> Start a crawl <span className="chip">admin only</span>
-      </h2>
+      </h3>
       <form onSubmit={submit}>
         <label>
           Site

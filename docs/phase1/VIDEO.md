@@ -1,142 +1,164 @@
 # Video guide (Phase 1, at most 10 minutes)
 
-A shot-by-shot plan for the narrated demo: what to have on screen, what to do, and what to say. Every item the spec asks to show is covered. The times add up to about 9½ minutes. Say the narration in your own words; it is written out so nothing important is forgotten.
+The plan for the narrated demo, in two parts, about 9½ minutes in all. Say the narration in your own words; it is written out so nothing important is forgotten.
 
-| The spec asks to show | Scene |
+| The spec asks to show | Where |
 | --- | --- |
-| the system starting with one command | 1 |
-| crawls of all three sites | 3 |
-| scaling workers up | 4 |
-| each failure scenario (killed worker, timeout, 429, always fails) | 5 |
-| an incremental re-crawl with a page's version history | 6 |
-| the UI | 2, 3, 5, 6 (throughout) |
-
-## How to record
-
-- **Tool:** OBS Studio, or Windows' own recorder (`Win + Alt + R` records the active window; `Win + G` opens it). Record at 1920×1080 with your microphone on. Do a 10-second test first and play it back to check the sound.
-- **Layout:** two windows side by side for scenes 4 and 5 (terminal on the left, the dashboard on the right); otherwise one window, full screen.
-- **Readable:** terminal font at 16 pt or more; browser zoom at 110–125%. Close other tabs and turn notifications off.
-- **Theme:** pick light or dark with the sun/moon button in the navbar and keep it for the whole video.
-- **Takes:** record scene by scene and join them. In scene 5, cut or speed up the waits (the timeout demo waits 30 seconds on purpose). Keep the total under 10:00.
+| the system starting with one command | part 1, step 1 |
+| crawls of all three sites | part 1, steps 2 and 4 |
+| scaling workers up | part 1, step 3 |
+| each failure scenario (killed worker, timeout, 429, always fails) | part 2 |
+| an incremental re-crawl with a page's version history | part 2 |
+| the UI | throughout |
 
 ## Before recording
 
-1. **Keep the data.** Stop the app with `docker compose down` and **never** with `-v`: `-v` deletes every crawled page, and scene 3 needs them.
-2. **Build once** so scene 1 is quick: `docker compose up -d --build`, then `docker compose down`.
-3. **Commands use the project's Python.** The demo scripts need Python 3.11 or newer. If `python --version` shows less, use `.venv\Scripts\python.exe` as written below (after `uv sync`), not `python`.
-4. **Terminal** opened in the repository folder. **Browser tabs:** http://localhost:9070 (the UI) and http://localhost:9060/docs (the API).
-5. **Real sites take 10 to 45 minutes each**, too long for a video. Show their finished crawls and start one for a few seconds; say that in the narration.
-6. **Dry run** scenes 5 and 6 once before recording: `.venv\Scripts\python.exe scripts\demo\run_all.py` should end with four PASS lines.
-7. **Reset the test site** right before recording, so scene 6 starts clean: `curl.exe -X POST localhost:9050/_admin/reset`.
+- **Recorder:** OBS Studio, or Windows' `Win + Alt + R`. Use 1920×1080 with the microphone on, and do a 10-second test take. Set the terminal font to 16 pt or more and the browser zoom to 110–125%. Turn notifications off. Pick light or dark mode once (the sun/moon button) and keep it.
+- **Keep the data.** Stop the app only with `docker compose down`, **never** with `-v`. `-v` deletes the crawled pages that part 1 shows.
+- **Build once** so the first command is quick: `docker compose up -d --build`, then `docker compose down`.
+- **Open** a terminal in the repository folder and a browser tab at http://localhost:9070. The demo scripts need Python 3.11 or newer, so use `.venv\Scripts\python.exe` as written below.
+- **Dry run** part 2 once: the command there should end with five PASS lines.
 
-## 1. One command (0:00–0:50)
+## Part 1: the project, one command, a crawl, more workers (0:00–5:00)
 
-**Screen:** the terminal, full screen.
+**1. Start everything.** The terminal is full screen.
 
 ```
 docker compose up -d --scale worker=4
-docker compose ps
 ```
 
-**Say:** "This is a distributed web crawler. Everything starts with one command: PostgreSQL, Redis, RabbitMQ, a migration step that creates the schema and the two users, the API, four workers, the web UI and a local test site. Each is its own container. The workers are stateless: they share only the queue, the database and the cache." Point at the `docker compose ps` list and the four `worker` lines.
+**Say:** "This is a distributed, fault-tolerant web crawler. It crawls three anime websites, Anime News Network, AniChart and aniSearch, cleans each page into structured documents, keeps every version, and serves them through an API and this web UI. One command starts every container."
 
-## 2. The UI, and a first crawl (0:50–2:20)
+Then introduce the stack, pointing at the `docker compose` output:
 
-**Screen:** http://localhost:9070.
+**Say:** "The stack, and why:
+- **Python**, because fetching, parsing and cleaning HTML is what its libraries do best: httpx, BeautifulSoup and Playwright for JavaScript pages.
+- **Celery workers on RabbitMQ**, because RabbitMQ hands a killed worker's job to another worker at once. Each worker is a stateless container, so I can add more at any time.
+- **Redis** for the state the workers share: the URLs already seen and each site's rate limit, updated in single atomic steps.
+- **PostgreSQL** for pages, versions and links. Its upserts make every write safe to repeat, and its built-in full-text index powers search, with no separate search engine.
+- **FastAPI** for the API, which documents itself with OpenAPI.
+- **React** for this UI, which uses only that public API.
+- **A local test site**, so I can cause failures without stressing anyone's real server."
 
-1. **The login page.** Pause two seconds on it. Sign in as `admin` / `admin-dev-password`.
-2. **The dashboard, top row.** Point at the four cards: queue length, workers, running crawls, and the three services.
-3. **Start a crawl.** In the yellow panel choose **Local test site**, **Full**, and click **Start crawl**. A confirmation appears, and the note "already being crawled" replaces the button's availability.
-4. **The yard.** Let it run 15 seconds.
+**2. Start a crawl.** Go to http://localhost:9070 and sign in as `admin` / `admin-dev-password`. In the yellow bar at the top of the yard choose **Local test site**, **Full**, and click **Start crawl**. Go straight on to step 3: this crawl takes only about a minute, and new workers need about 25 seconds to start.
 
-**Say:** "This is the dashboard, refreshed every three seconds from the API. I start a crawl of our local test site, 630 pages. Each yellow robot is one worker container. They wait at the dock, where the queued jobs are stacked as parcels, and walk to the building of the site they are reading. Below, the crawl's pages line up as they finish. Hovering a robot shows which worker it is and the page it is fetching. Notice the start button: while a site is being crawled, a second crawl of it is refused, by the page and by the API."
+**Say:** "Each robot is one worker. They wait at the dock, where queued jobs are stacked as parcels, and walk to the building of the site they are fetching. Finished pages line up below. A second crawl of the same site is refused while this one runs."
 
-5. **A viewer.** Sign out, sign in as `viewer` / `viewer-dev-password`. Point out that the start panel and the dead-letter queue are gone. Sign back in as admin.
-
-**Say:** "A viewer sees the same live dashboard but none of the admin actions. The API enforces that too, as I will show at the end."
-
-## 3. The three real sites (2:20–3:50)
-
-**Screen:** the dashboard, scrolled to **Recent crawls**; then Search; then three documents.
-
-1. Point at the finished crawls of **Anime News Network**, **AniChart** and **aniSearch** in the list: pages, errors, time.
-2. Start a crawl of **Anime News Network** (incremental) and show a robot standing in the ANN doorway for a few seconds.
-3. **Search** → type `one piece tv`, choose site **Anime News Network** → open the first result, **One Piece (TV 1999)**: the Fields (genres, themes, episodes, rating, staff) and, further down, the **releases table**. (Plain `one piece` lists the movies first.)
-4. Back to Search → `one piece fall 1999`, site **aniSearch** → the first result, **One Piece (1999)**: studio, season *Fall 1999*, rating.
-5. Back to Search → `fall 1999`, site **AniChart** → the first result, the **Fall 1999** season page: the same show, studio and season.
-
-**Say:** "The theme is anime. Every crawl starts from the same four franchises: Dragon Ball, One Piece, Naruto and Detective Conan. Site A, Anime News Network's encyclopedia, is static HTML. Site B, AniChart, is a JavaScript application: its raw page is an empty shell, so it is rendered in headless Chromium, scrolled to the end to load every card, and allowed to contact only its own data API, not the ad networks. Site C, aniSearch, has an index of 537 pages that the crawler walks page by page. Each site has its own rate limit shared by all workers: one request every two seconds, as ANN's robots.txt asks, one AniChart page every ten seconds, and one aniSearch page a second. So the full crawls take up to 45 minutes: these are the ones I ran earlier, with no failed page. The same show appears on all three sites with matching facts, which is what Phase 2 will combine. Pages keep their structure: headings, lists and tables, not one blob of text."
-
-## 4. Scaling workers (3:50–4:40)
-
-**Screen:** terminal on the left, the dashboard's yard on the right. Start a **Local test site** crawl first (Full), so the robots are busy.
+**3. Add workers while it runs.** Put the terminal on the left and the yard on the right, and run this within a few seconds of starting the crawl:
 
 ```
-docker compose up -d --scale worker=6
+docker compose up -d --scale worker=6 --no-deps worker
 ```
 
-**Say:** "Workers can be added while a crawl runs." Point at the yard: two more robots appear, and the Workers card goes from 4 to 6. "They share one queue. Redis hands each URL to exactly one worker and keeps each site's rate limit across all of them, so six workers never send a site more requests than one would. Measured on the test site: 396 pages a minute with one worker, 1,083 with four and 1,273 with eight. The speedup flattens because parsing is CPU work and this machine has four CPUs." Optionally show the chart in `docs/phase1/BENCHMARK.md`.
+`--no-deps` skips re-checking the database and queue containers, which are already running, so the new workers start sooner. About 25 seconds later two more robots appear and start fetching. Speak over the wait.
 
-## 5. The four failure scenarios (4:40–7:30)
+**Say:** "Two more robots join the same crawl, and the Workers card goes from 4 to 6. They share one queue, and Redis keeps each site's rate limit across all of them. Measured on the test site: 396 pages a minute with one worker, 1,083 with four."
 
-**Screen:** terminal on the left, dashboard on the right. Each script causes one failure on the test site, watches the system recover, and prints PASS with the evidence.
+**4. The three real sites.** Scroll to **Recent crawls** and point at the finished crawls of the three sites. Then open **Search**:
+
+- `one piece fall 1999`, site **aniSearch**: open **One Piece (1999)**. Pause on the header: the show's cover sits behind the title, with a credit line. Then show the fields: studio, season, rating.
+- `fall 1999`, site **AniChart**: open the **Fall 1999** season page. It lists the same show.
+
+Finally, open the avatar menu at the top right and point at the role.
+
+**Say:** "These are the full crawls I ran earlier, with no failed page. They take up to 45 minutes because each site's rate limit is respected. ANN's encyclopedia is static HTML. AniChart is a JavaScript app, so it is rendered in headless Chromium. aniSearch is crawled through its 537-page index. Pages keep their structure: headings, lists and tables. The cover is not downloaded; your browser loads it from the site. A viewer account sees all of this, but not the admin actions."
+
+## Part 2: failures and versioning, in one go (5:00–9:30)
+
+### Where and how to run the demos
+
+- **Where:** a terminal (PowerShell) opened in the repository folder, `onRamp-WebScraper`. The stack must be running with at least 4 workers, as in part 1. Put the terminal on the left and the dashboard (http://localhost:9070, signed in as admin) on the right.
+- **What they do:** each script causes one problem on the **local test site** (port 9050), never on the real sites. It watches the system recover, prints numbered steps with `ok` checks, and ends with **PASS**. Each script resets the test site itself, so nothing needs preparing.
+- **What to watch in the UI:** each demo starts a small crawl of the test site. It appears at the top of **Recent crawls**. Click it to watch it in the yard.
+- **All in one go:** this runs all five, one after another, in about 5 minutes:
+
+```
+.venv\Scripts\python.exe scripts\demo\run_all.py; .venv\Scripts\python.exe scripts\demo\versions.py
+```
+
+`run_all.py` ends with a summary of four `PASS` lines (one per failure), and `versions.py` ends with its own `PASS`. If you would rather pause between demos while recording, run them one at a time with the commands below. They run in the same order.
+
+### 1. A worker killed mid-page
 
 ```
 .venv\Scripts\python.exe scripts\demo\kill_worker.py
 ```
 
-**Say:** "First, I kill a worker container in the middle of a page with docker kill. RabbitMQ never got an acknowledgement for that job, so it hands it to another worker, here within seconds. The page is stored once, not lost and not duplicated, because every write is idempotent." Read out the PASS line.
+- **Terminal:**
+  1. The script starts the crawl itself and watches for the worker that picks up the slow page (`/slow/1`, 15 s).
+  2. `worker <container id> was fetching the page; killed its container`: killed with `docker kill` mid-fetch.
+  3. `worker <container id> took the job over … s after the kill`: usually under a second.
+  4. The crawl completes with the page stored once.
+  5. The killed worker's heartbeat expires, and the script starts the container again.
+- **UI:**
+  - In the yard, the robot at the test-site building vanishes, and another robot walks over and finishes the page.
+  - The **Workers** card drops by one, then returns when the container restarts.
+  - The crawl in **Recent crawls** finishes with 1 page and 0 errors.
+
+
+### 2. A request that times out
 
 ```
 .venv\Scripts\python.exe scripts\demo\timeout.py
 ```
 
-**Say:** "Second, a page that takes 40 seconds to answer. The fetcher gives up at 30 and retries after a backoff; the second attempt succeeds." (Cut the 30-second wait.)
+- **Terminal:**
+  1. The page `/slow/2` answers after 40 s the first time only.
+  2. The worker's log shows the timeout at 30 s and a retry after a backoff.
+  3. The crawl completes, and the retry stores the page.
+- **UI:** a robot waits at the test-site building for about 30 s, then the page is retried and lands in the finished lane. The crawl ends with 1 page and 0 errors. 
+
+
+### 3. 429 Too Many Requests
 
 ```
 .venv\Scripts\python.exe scripts\demo\rate_limited.py
 ```
 
-**Say:** "Third, the site answers 429 with Retry-After: 10. The retry waits exactly ten seconds, and the whole site is paused for every worker meanwhile, not just this one."
+- **Terminal:**
+  1. The page `/throttle/3` answers `429` with `Retry-After: 10`.
+  2. The log line shows `retry in 10.0s`.
+  3. The crawl completes after about 10 s.
+- **UI:** the crawl stays running for about ten seconds, then finishes with 1 page.
+
+
+### 4. A page that always fails
 
 ```
 .venv\Scripts\python.exe scripts\demo\always_fail.py
 ```
 
-**Say:** "Fourth, a page that always fails: five attempts with growing, randomised delays, then it moves to the dead-letter queue with its URL, its last error and its attempt count."
+- **Terminal:**
+  1. `/broken/4` answers `503` on every attempt: 5 attempts with growing delays.
+  2. The dead-letter row is printed with `status: dead`, `last_error: HTTP 503` and the attempt count.
+  3. An admin retry is sent from the CLI. It fails again, and the page is back in the queue. It takes about a minute.
+- **UI:**
+  - Click this crawl in **Recent crawls**. In the yard, the violet **Dead-letter queue** lane shows a robot holding an envelope.
+  - Scroll to the **Dead-letter queue** panel. The row shows the URL `/broken/4`, HTTP 503 and the attempt count. Click **Retry**: the row changes to running, then back to dead, because this page always fails.
 
-**Screen:** the dashboard → select that crawl under **Watching** → the violet **Dead-letter queue** lane shows a robot holding an envelope. Scroll to the **Dead-letter queue** panel → click **Retry**.
 
-**Say:** "An admin can send it again. The button cannot be pressed twice, and the panel follows the job: running again, then recovered, or back in the queue if it fails again."
-
-## 6. Incremental re-crawl and version history (7:30–8:50)
-
-**Screen:** the terminal, then the UI.
+### 5. Incremental re-crawl and versions
 
 ```
 .venv\Scripts\python.exe scripts\demo\versions.py
 ```
 
-The script crawls the test site's five editable pages, changes the price on the Pricing page, runs an incremental crawl, and prints what happened to each page.
+The test site has five editable pages. One of them is **Pricing**, a made-up page whose text is *"The basic plan costs $10 per month."* The anime sites have no prices. This page exists only so there is something to edit between two crawls.
 
-**Say:** "Now versioning. This script crawls a few test-site pages, changes one of them, and runs an incremental crawl. An incremental crawl sends each page's stored ETag back: the four unchanged pages answer 304 Not Modified and nothing is downloaded. Only the edited page is fetched, and it gets a new version." Read out the line `incremental crawl finished: fetched 1, unchanged 4` and the PASS.
+- **Terminal:**
+  1. The five pages are crawled, and the number of Pricing versions so far is printed.
+  2. Pricing is edited to *"The basic plan now costs $19 per month."*
+  3. An incremental crawl runs: `incremental crawl finished: …` shows 1 fetched and 4 unchanged.
+  4. `Pricing: fetched, now N version(s)`, one more than before, then PASS.
+- **UI:**
+  - **Recent crawls:** the last crawl shows 1 stored and 4 unchanged.
+  - **Search → `pricing`:** open **Pricing**. The current version shows **$19**.
+  - In the **Versions** sidebar, click the version just below the current one: it shows **$10**. The first run gives 2 versions. Each later run adds 2 more, because the reset puts $10 back first.
+  - To show the "Changed since" box (old sentence removed, new one added), click any older version except Version 1. Version 1 has nothing before it to compare with. A dry run before recording gives you such a version.
+  - The Pricing page appears in search only after this script has run once. If you did not see it before, that is why.
 
-**Screen:** dashboard → **Recent crawls**: the last crawl shows 1 stored, 4 unchanged. Then Search → `pricing` → open **Pricing** → the **Versions** sidebar → click **Version 1**.
-
-**Say:** "Every version is kept. Here is the older one, and what changed since: the old price removed, the new one added. On the real sites the same thing happened by itself: AniChart's current seasons got a second version an hour later, because their episode countdowns had moved. Pages that disappear are marked removed, never deleted."
-
-## 7. The API, and close (8:50–9:40)
-
-**Screen:** http://localhost:9060/docs.
-
-1. Scroll the list of endpoints.
-2. **Authorize** as `viewer` → `GET /search` with `q=naruto` → **Execute**: results with highlighted snippets.
-3. `POST /crawls` as the viewer → **403**.
-4. `GET /health` without logging in → queue length and active workers.
-
-**Say:** "Everything the UI does goes through this API, documented with OpenAPI. Every route needs a login except the health check, and roles are enforced: a viewer can search, but cannot start a crawl. Search uses a PostgreSQL full-text index, not a LIKE query. The code, the report with the architecture and the benchmark, and a sample export of 120 documents per site are linked from the README. Thank you."
 
 ## After recording
 
-1. Check the length (under 10:00) and that the sound is clear on every scene.
-2. Upload it (YouTube unlisted, or Google Drive with "anyone with the link") and add the link to the README's Documents section and to the report, then commit and push.
+1. Check that it is under 10:00 and the sound is clear.
+2. Upload it (YouTube unlisted, or Google Drive with "anyone with the link"). Add the link to the README and the report, then commit and push.

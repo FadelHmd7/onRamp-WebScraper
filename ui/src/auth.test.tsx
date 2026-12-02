@@ -44,6 +44,8 @@ describe("login", () => {
     fakeApi({ "/auth/me": { username: "ada", role: "admin" }, "/health": HEALTH });
     renderAt("/", <App />);
     expect(await screen.findByText("ada")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull(); // in the account menu
+    await userEvent.click(screen.getByRole("button", { name: /account menu/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     expect(sessionStorage.getItem("onramp.token")).toBeNull();
