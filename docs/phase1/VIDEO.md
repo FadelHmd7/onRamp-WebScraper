@@ -40,15 +40,17 @@ Then introduce the stack, pointing at the `docker compose` output:
 - **React** for this UI, which uses only that public API.
 - **A local test site**, so I can cause failures without stressing anyone's real server."
 
-**2. Start a crawl.** Go to http://localhost:9070 and sign in as `admin` / `admin-dev-password`. In the yellow bar at the top of the yard choose **Local test site**, **Full**, and click **Start crawl**. Let it run for 10 seconds.
+**2. Start a crawl.** Go to http://localhost:9070 and sign in as `admin` / `admin-dev-password`. In the yellow bar at the top of the yard choose **Local test site**, **Full**, and click **Start crawl**. Go straight on to step 3: this crawl takes only about a minute, and new workers need about 25 seconds to start.
 
 **Say:** "Each robot is one worker. They wait at the dock, where queued jobs are stacked as parcels, and walk to the building of the site they are fetching. Finished pages line up below. A second crawl of the same site is refused while this one runs."
 
-**3. Add workers while it runs.** Put the terminal on the left and the yard on the right.
+**3. Add workers while it runs.** Put the terminal on the left and the yard on the right, and run this within a few seconds of starting the crawl:
 
 ```
-docker compose up -d --scale worker=6
+docker compose up -d --scale worker=6 --no-deps worker
 ```
+
+`--no-deps` skips re-checking the database and queue containers, which are already running, so the new workers start sooner. About 25 seconds later two more robots appear and start fetching. Speak over the wait.
 
 **Say:** "Two more robots join the same crawl, and the Workers card goes from 4 to 6. They share one queue, and Redis keeps each site's rate limit across all of them. Measured on the test site: 396 pages a minute with one worker, 1,083 with four."
 
@@ -85,7 +87,7 @@ Finally, open the avatar menu at the top right and point at the role.
 - **Terminal:**
   1. A worker is fetching a slow page (`/slow/1`, 15 s).
   2. Its container is killed with `docker kill`.
-  3. `worker Robo-… took the job over … s after the kill`.
+  3. `worker <container id> took the job over … s after the kill` (8 s in the dry run).
   4. The crawl completes with the page stored once.
   5. The killed worker's heartbeat expires, and the script starts the container again.
 - **UI:**
