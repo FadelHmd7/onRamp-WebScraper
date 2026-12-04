@@ -181,3 +181,24 @@ def test_concurrent_workers_never_duplicate_a_version(
     numbers = [v for v, _ in versions(sessions)]
     assert numbers == ([1] if same_content else list(range(1, 9)))
     assert stored(sessions).current_version == numbers[-1]
+
+
+def test_a_304_follows_the_same_links_as_the_stored_version(
+    sessions: sessionmaker[Session],
+) -> None:
+    """Links outside a site's `follow` area stay unfollowed on a 304 re-crawl."""
+    from onramp_scraper.crawler.frontier import Link
+    from onramp_scraper.storage.versions import stored_links
+    from onramp_scraper.storage.writes import save_links
+
+    saved = save(sessions, page("links"))
+    links = [
+        Link("http://testsite:8000/items/2", "related", followable=True),
+        Link("http://testsite:8000/items/3", "recommended", followable=False),
+        Link("http://testsite:8000/items/4", "sponsored", nofollow=True),
+    ]
+    with sessions.begin() as session:
+        assert saved.version_id is not None
+        save_links(session, saved.version_id, links)
+    with sessions.begin() as session:
+        assert stored_links(session, URL) == links

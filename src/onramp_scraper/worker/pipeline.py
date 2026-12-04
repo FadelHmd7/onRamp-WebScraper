@@ -36,7 +36,7 @@ from onramp_scraper.processing.changes import (
     conditional_headers,
     unchanged_by_headers,
 )
-from onramp_scraper.processing.clean import clean_html
+from onramp_scraper.processing.clean import clean_site_page
 from onramp_scraper.processing.document import InvalidDocument
 from onramp_scraper.processing.fields import extract_cover, extract_fields
 from onramp_scraper.sites import SiteConfig
@@ -274,11 +274,11 @@ def _not_modified(
 def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) -> Handled:
     html = fetch.body or ""
     soup = parse_html(html)  # links and fields read the page as fetched
-    links = extract_links(soup, job.url)  # stored as found, nofollow ones included
+    links = extract_links(soup, job.url, site.follow)  # all stored; some not followable
     follow = not page_nofollow(soup)
     candidates = Frontier.candidates(site, links, job.depth, follow)
     fields = extract_fields(soup, site.fields)
-    cleaned = clean_html(html, site.title_selector, site.remove)
+    cleaned = clean_site_page(html, site)
     try:
         with ctx.sessions.begin() as session:
             saved = store_page(

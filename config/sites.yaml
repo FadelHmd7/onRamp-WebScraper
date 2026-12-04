@@ -51,6 +51,11 @@ sites:
       # Per-episode staff and cast: 2.2M characters for One Piece, over the
       # document size limit. The main staff are kept in the "staff" field.
       - "#credits"
+      # The vote count per rating and language; the rating summary line is kept.
+      - "#ratingbox"
+    # "Related anime" is one related title per line, separated by <br>: a list.
+    line_lists:
+      - "#infotype-related"
     # Each info block has a stable id: #infotype-30 is Genres, -31 Themes, ...
     fields:
       alternative_titles: {selector: "#infotype-2 > div", many: true}
@@ -305,6 +310,11 @@ sites:
       - .highlighter
       - .filters                # the "TV Share Search Country Filter Sort" toolbar
       - .loading                # "Loading" placeholder at the end of the list
+    # Each show card's title becomes a heading under its format (TV, Movie, ...), so
+    # the card's studio, dates, score and genres sit under the show's name instead
+    # of running into the next card (Phase 2 chunks and extracts by heading).
+    headings:
+      ".media-card .overlay .title": 3
     # One page is one season; each list has one entry per show card.
     fields:
       season: {selector: title, pattern: 'AniChart: (.+?) Seasonal Chart'}
@@ -325,17 +335,24 @@ sites:
       - https://www.anisearch.com/anime/2227,one-piece
       - https://www.anisearch.com/anime/2788,naruto
       - https://www.anisearch.com/anime/1721,meitantei-conan
-    # The whole index, through its pagination, and the four franchises' pages.
-    # Not every show the index links to: each show page links to a dozen related
-    # shows, and the first crawl spent its whole 700-page budget on those after
-    # only 3 index pages. Each index entry already has the show's type, episodes,
-    # year and studio.
+    # The whole index, through its pagination, and the four franchises' families
+    # of shows: their sequels, movies and specials, through each show page's
+    # "Relations" box, at most 2 relations away from a franchise. Not every show
+    # the index links to (about 21,000), and not a show page's
+    # "recommendations": in Phase 1 those spent the whole 700-page budget after
+    # only 3 index pages. Phase 2 needs the show pages of the same works ANN
+    # covers, to answer questions from both sites.
     include:
       - ^/anime/index/page-\d+$          # 537 index pages, about 40 shows each
-      - ^/anime/(468|2227|2788|1721),[a-z0-9-]+$   # the four franchises (not sub-pages)
+      - ^/anime/\d+,[a-z0-9-]+$          # show pages (not their sub-pages)
     exclude: []
     max_depth: 540         # index pages chain through rel="next"
-    max_pages: 560
+    depth_limits:
+      ^/anime/\d+,[a-z0-9-]+$: 2         # franchise -> related show -> its related shows
+    follow:
+      - "#relations"                     # a show's sequels, movies, specials
+      - a[rel~="next"]                   # the index's next page
+    max_pages: 1500
     requests_per_second: 1
     remove:
       - "#rating-stats"         # rating histogram bars
@@ -345,6 +362,25 @@ sites:
       - "#trailers"
       - "#images"
       - "#contributors"         # member names in the sidebar
+      # The synopsis in German, Spanish, French and Italian; the English one is kept.
+      - '#description .textblock:not([lang="en"])'
+      # Other shows and member activity, not this show: recommendations, forum
+      # threads, reviews and comments, member statistics, and the site-wide
+      # newest reviews, polls and lists.
+      - "#recommendations"
+      - "#forum"
+      - "#reviews"
+      - "#comments"
+      - "#lastest"
+      - "#newestpolls"
+      - "#lists"
+      - "#quotes"
+      - "#share-buttons"
+      - "#page-action"                      # Rate / Bookmark / Favourite buttons
+      - "#content-sidebar > section:not([id])"   # site-wide boxes; #ratings has an id
+      # Index pages: the collapsed search-filter panel, about 300 genre and tag
+      # names repeated on all 537 pages (most of the site's text before this rule).
+      - "#search-container"
     fields:
       # Index pages: which page, and the shows and studios it lists.
       index_page: {selector: "main", pattern: 'Page (\d+) of \d+', type: int}

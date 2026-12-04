@@ -206,6 +206,8 @@ class Link(Base):
     target_url: Mapped[str] = mapped_column(Text)
     text: Mapped[str] = mapped_column(Text, server_default="")
     nofollow: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # Inside the site's `follow` selectors: a 304 re-crawl follows the same links.
+    followable: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class DeadLetter(Base):

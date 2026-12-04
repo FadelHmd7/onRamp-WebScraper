@@ -61,7 +61,7 @@ def test_every_site_starts_from_the_four_franchises(sites: dict[str, Any]) -> No
         ("anichart", "https://anichart.net/archive", False),
         ("anisearch", "https://www.anisearch.com/anime/index/page-12", True),
         ("anisearch", "https://www.anisearch.com/anime/2227,one-piece", True),
-        ("anisearch", "https://www.anisearch.com/anime/3733,summer", False),  # only the four
+        ("anisearch", "https://www.anisearch.com/anime/3733,summer", True),  # depth limits it
         ("anisearch", "https://www.anisearch.com/anime/2227,one-piece/screenshots", False),
         ("anisearch", "https://www.anisearch.com/anime/index/page-1/?page=2", False),
         ("anisearch", "https://www.anisearch.com/manga/1,one-piece", False),
@@ -108,6 +108,9 @@ def _minimal_site(**overrides: Any) -> dict[str, Any]:
         {"include": ["(unclosed"]},  # broken regex
         {"requests_per_second": 0},
         {"unknown_option": True},  # typo in a key
+        {"depth_limits": {"(unclosed": 1}},  # broken regex in a depth limit
+        {"depth_limits": {"^/x": -1}},  # negative depth
+        {"follow": ["#relations >>> a"]},  # broken CSS selector
     ],
 )
 def test_invalid_site_is_rejected(overrides: dict[str, Any]) -> None:
@@ -132,3 +135,11 @@ def test_duplicate_keys_are_rejected() -> None:
 def test_invalid_field_rule_is_rejected(field: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         SitesFile.model_validate({"sites": [_minimal_site(fields={"f": field})]})
+
+
+def test_depth_limits_lower_the_depth_for_matching_urls() -> None:
+    site = SitesFile.model_validate(
+        {"sites": [_minimal_site(max_depth=10, depth_limits={"^/shows/": 2})]}
+    ).sites[0]
+    assert site.depth_limit("https://demo.example/shows/1") == 2
+    assert site.depth_limit("https://demo.example/index/7") == 10

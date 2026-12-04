@@ -5,16 +5,20 @@ its links with their text. The same list is stored for the page (task D7).
 
 ``Frontier`` decides what to enqueue. A URL is crawled only if it:
 
-1. is in the site's scope: allowed host, include/exclude patterns, depth;
-2. has not been seen in this crawl by any worker;
-3. fits in the crawl's page budget (``max_pages``).
+1. is in the site's scope: allowed host, include/exclude patterns, depth
+   (``max_depth``, lowered for some URLs by ``depth_limits``);
+2. sits where the site lets us follow links (``follow`` selectors, if any),
+   and is not marked ``rel="nofollow"``;
+3. has not been seen in this crawl by any worker;
+4. fits in the crawl's page budget (``max_pages``).
 
-Steps 2 and 3 run as one Lua script in Redis, for a whole page's links at
+Steps 3 and 4 run as one Lua script in Redis, for a whole page's links at
 once. Redis runs a script atomically, so two workers that find the same link
 can never both enqueue it, and the page budget holds exactly however many
 workers race for it. The state is per crawl: a re-crawl visits every page again.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from bs4 import BeautifulSoup, Tag
@@ -52,6 +56,8 @@ class Link:
     url: str  # absolute, normalized
     text: str  # whitespace-collapsed anchor text, or the title/aria-label
     nofollow: bool = False
+    # Inside the site's ``follow`` selectors (always true for a site without them).
+    followable: bool = True
 
 
 def _anchor_text(anchor: Tag) -> str:
@@ -78,9 +84,17 @@ def page_nofollow(soup: BeautifulSoup) -> bool:
     return False
 
 
-def extract_links(html: str | BeautifulSoup, page_url: str) -> list[Link]:
-    """Every crawlable link on the page, in document order, without duplicates."""
+def extract_links(
+    html: str | BeautifulSoup, page_url: str, follow: Sequence[str] = ()
+) -> list[Link]:
+    """Every crawlable link on the page, in document order, without duplicates.
+
+    ``follow``: CSS selectors of the parts of the page whose links may be
+    followed. A link elsewhere is still returned (and stored), with
+    ``followable=False``.
+    """
     soup = html if isinstance(html, BeautifulSoup) else parse_html(html)
+    followable = _followable_anchors(soup, follow) if follow else None
     base = page_url
     base_tag = soup.select_one("base[href]")
     if base_tag is not None:
@@ -101,13 +115,30 @@ def extract_links(html: str | BeautifulSoup, page_url: str) -> list[Link]:
         seen.add((url, text))
         # bs4 gives rel as a list of values (it is a multi-valued attribute).
         rel_values = [str(value).lower() for value in anchor.get_attribute_list("rel")]
-        links.append(Link(url=url, text=text, nofollow="nofollow" in rel_values))
+        links.append(
+            Link(
+                url=url,
+                text=text,
+                nofollow="nofollow" in rel_values,
+                followable=followable is None or id(anchor) in followable,
+            )
+        )
     return links
+
+
+def _followable_anchors(soup: BeautifulSoup, selectors: Sequence[str]) -> set[int]:
+    """The anchors that match a selector or sit inside an element that does."""
+    found: set[int] = set()
+    for element in soup.select(", ".join(selectors)):
+        if element.name == "a":
+            found.add(id(element))
+        found.update(id(anchor) for anchor in element.select("a[href]"))
+    return found
 
 
 def in_scope(site: SiteConfig, url: str, depth: int) -> bool:
     """Allowed host, include/exclude patterns, and depth. robots.txt is checked at fetch time."""
-    return depth <= site.max_depth and site.allows_path(url)
+    return depth <= site.max_depth and site.allows_path(url) and depth <= site.depth_limit(url)
 
 
 class Frontier:
@@ -143,7 +174,12 @@ class Frontier:
             return []
         found: list[str] = []
         for link in links:
-            if not link.nofollow and link.url not in found and in_scope(site, link.url, depth + 1):
+            if (
+                link.followable
+                and not link.nofollow
+                and link.url not in found
+                and in_scope(site, link.url, depth + 1)
+            ):
                 found.append(link.url)
         return found
 

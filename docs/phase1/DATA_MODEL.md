@@ -87,6 +87,7 @@ erDiagram
         text target_url
         text text
         bool nofollow
+        bool followable
     }
     dead_letters {
         bigint id PK
@@ -136,7 +137,7 @@ erDiagram
 
 **Cover images are page metadata.** `pages.cover_url` is the show's cover on the site (ANN's picture box, aniSearch's `og:image`), taken from the latest fetch like the ETag. It is not part of the hashed content, so a new or moved cover never makes a new version. Pages stored before it existed are filled from their saved HTML by `python -m onramp_scraper.storage.covers`.
 
-**Links belong to a version.** A page's links change with its content. The links of the current version are "what this page links to now"; Phase 2 can follow `links.target_url` to `pages.url` to walk the graph.
+**Links belong to a version.** A page's links change with its content. The links of the current version are "what this page links to now"; Phase 2 can follow `links.target_url` to `pages.url` to walk the graph. `links.followable` is false for a link outside the site's `follow` selectors (for example an aniSearch show's recommendations): stored, but not crawled. Re-processing saved HTML (`python -m onramp_scraper.storage.reprocess`) reapplies the same rule, so a 304 and a re-process follow exactly what the crawl followed.
 
 **Search.** `document_versions.search` is a generated column: `setweight(to_tsvector('english', title), 'A') || setweight(to_tsvector('english', text_content), 'B')`, with a GIN index. PostgreSQL keeps it in sync automatically, and `ts_headline` builds highlighted snippets from `text_content`. This is a real inverted index, not `LIKE '%term%'`.
 

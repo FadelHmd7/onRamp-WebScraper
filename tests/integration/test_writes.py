@@ -278,3 +278,40 @@ def test_backfill_reads_the_saved_html_once(sessions: sessionmaker[Session]) -> 
     assert snapshot(sessions)["document_versions"] == versions  # no version changed
     with sessions.begin() as session:
         assert backfill(session, sites) == (0, 0)  # pages with a cover are skipped
+
+
+# ---------------------------------------------------------------- reprocessing (Phase 2)
+
+
+def test_reprocessing_applies_new_cleaning_rules_once(sessions: sessionmaker[Session]) -> None:
+    """A changed cleaning rule gives one new version from the saved HTML, then none."""
+    from onramp_scraper.storage.reprocess import reprocess
+
+    crawl = new_crawl(sessions)
+    store(sessions, crawl, fetched(item_html()))
+    engine = sessions.kw["bind"]
+    # This file's store() cleans without the site's rules; the first pass applies them.
+    reprocess(engine, {"testsite": SITE}, ["testsite"])
+
+    # Same rules again: nothing changes.
+    same = reprocess(engine, {"testsite": SITE}, ["testsite"])
+    assert (same.checked, same.new_versions, same.unchanged) == (1, 0, 1)
+
+    # A new rule (the item's <h1> read as a level-2 heading) changes the blocks, once.
+    changed_site = SITE.model_copy(update={"headings": {"h1": 2}})
+    first = reprocess(engine, {"testsite": changed_site}, ["testsite"])
+    again = reprocess(engine, {"testsite": changed_site}, ["testsite"])
+    assert first.new_versions == 1 and again.new_versions == 0 and again.unchanged == 1
+
+    with sessions() as session:
+        rows = session.execute(
+            text(
+                "SELECT v.blocks->0->>'level', v.fetch_id IS NOT NULL,"
+                " (SELECT count(*) FROM links l WHERE l.version_id = v.id)"
+                " FROM document_versions v ORDER BY v.version DESC LIMIT 2"
+            )
+        ).all()
+    newest, before = rows
+    assert (newest[0], before[0]) == ("2", "1")
+    assert newest[1] is True  # still points at the fetch it came from
+    assert newest[2] == before[2] > 0  # the new version has its links too

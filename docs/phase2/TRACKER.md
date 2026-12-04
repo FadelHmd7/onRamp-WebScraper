@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M0 — Q3 (Phase 1 gap audit: the aniSearch show pages are missing from the database).
+**Now:** M1 — R1 (pgvector and the `chunks` table).
 
 ---
 
@@ -20,8 +20,14 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 - [x] **Q2 — Models and the model interface.** Free only (see SPEC, "How this maps"). Measure the corpus first (chunks and tokens per site) to size the free quotas. Local embeddings with fastembed in the worker image; LLM through one OpenAI-compatible client (Gemini free tier first, Groq / OpenRouter / Ollama by configuration), each with one rejected alternative in `docs/DECISIONS.md`. One `ModelClient` interface (`embed`, `complete_json`, `complete`) with a fake for tests; model calls go through the shared Redis rate limiter and turn 429 / spent quota into retryable errors; keys in `.env.example` (never in git); a `model_calls` ledger table (provider, model, purpose, tokens in/out, cost) so the total cost is a query.
   *Done when:* a smoke script embeds a sentence locally and gets validated JSON from the free LLM through the interface; unit tests use the fake; the ledger records both calls; switching to a second provider is only an `.env` change.
   *Result:* `python -m onramp_scraper.ai.smoke` in the worker: local `bge-small-en-v1.5` (384 dimensions, built into the image), valid JSON from `gemini-3.5-flash` (answer), `gemini-3.5-flash-lite` (extract) and Groq `gpt-oss-120b` (judge); 4 rows in `model_calls`, $0. `EXTRACT_MODEL=groq:qwen/qwen3.8-27b` switched provider with no code change. Corpus: 9.3 M characters (≈2.3 M tokens), AniChart 4.7 M, aniSearch 4.1 M, ANN 0.55 M. Found on the way: Lite wrapped its object in a list until the schema went into the prompt; Gemini answers 503 "high demand" now and then (retryable); Gemini 2.5 models are closed to new keys.
-- [ ] **Q3 — Phase 1 gap audit and fixes.** **First: the database holds only 4 of aniSearch's ~697 show pages** (537 index pages + the four franchises); re-crawl them politely. Then check the stored blocks of each site for what chunking and extraction need: AniChart season pages (is each show card its own block?), ANN's long "Related anime" paragraph (should be a list), aniSearch show pages. Fix the cleaner where needed and re-process saved HTML (no re-crawl if the raw HTML is enough). Check that franchise chains close (sequels and adaptations reachable as pages); plan a small polite re-crawl only if they do not.
+- [x] **Q3 — Phase 1 gap audit and fixes.** **First: the database holds only 4 of aniSearch's ~697 show pages** (537 index pages + the four franchises); re-crawl them politely. Then check the stored blocks of each site for what chunking and extraction need: AniChart season pages (is each show card its own block?), ANN's long "Related anime" paragraph (should be a list), aniSearch show pages. Fix the cleaner where needed and re-process saved HTML (no re-crawl if the raw HTML is enough). Check that franchise chains close (sequels and adaptations reachable as pages); plan a small polite re-crawl only if they do not.
   *Done when:* findings and fixes written down for the report; re-processed documents are new versions; `test_site_selectors.py` still passes.
+  *Result:* Findings, each with its fix:
+  - **aniSearch show pages missing (4 stored).** The Nov 30 rebuild followed the index-only scope. New config rules: `follow` (crawl only links inside the show's `#relations` box and the index's `rel=next`; other links are stored with `links.followable = false`, migration 0007) and `depth_limits` (show pages at most 2 links from a seed). Re-crawl on 4 workers: 783 URLs in 43 min, 0 failed: all 537 index pages and 246 show pages. 532 of the 872 followed relation links land on stored pages; the rest are deeper than 2 by design.
+  - **AniChart cards flattened into loose paragraphs.** New `headings` rule: each card's title becomes a level-3 heading, so its facts sit under the show's name.
+  - **ANN "Related anime" was one paragraph; the vote breakdown was noise.** New `line_lists` rule (one item per `<br>` line); `#ratingbox` removed.
+  - **aniSearch noise.** List-item words ran together (a space now separates block-level children). Non-English synopses, the site-wide boxes and the search-filter panel (about 300 genre names, most of each index page's text) removed: index page 1 went from about 7,700 to 3,057 characters.
+  - **Re-processing.** `python -m onramp_scraper.storage.reprocess [--site X]` cleans the saved HTML again with no download: 1,099 new versions (every AniChart, aniSearch and ANN page), 637 test-site pages unchanged, 0 invalid; a second run gives 0 new versions. Text now: AniChart 4.66 M characters, aniSearch 2.16 M (783 pages), ANN 0.42 M.
 
 ## M1 — Part A: RAG core (25 pts)
 
