@@ -6,6 +6,7 @@ Every table has a natural unique key, so workers can write with
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -18,6 +19,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -227,3 +229,27 @@ class DeadLetter(Base):
     status: Mapped[str] = mapped_column(String(16), server_default="dead")
     failed_at: Mapped[datetime] = _now()
     retried_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ModelCall(Base):
+    """One call to a language or embedding model, for the cost report (ai/ledger.py).
+
+    Append-only: a call is a fact that happened, failed or not, so a job that
+    runs twice records two calls. That is the truth about quota and cost.
+    """
+
+    __tablename__ = "model_calls"
+    __table_args__ = (Index("ix_model_calls_purpose_called_at", "purpose", "called_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    called_at: Mapped[datetime] = _now()
+    provider: Mapped[str] = mapped_column(String(32))  # gemini, groq, local, ...
+    model: Mapped[str] = mapped_column(Text)
+    purpose: Mapped[str] = mapped_column(String(64))  # embed:chunks, extract, answer, ...
+    items: Mapped[int] = mapped_column(Integer, server_default="1")
+    tokens_in: Mapped[int] = mapped_column(Integer, server_default="0")
+    tokens_out: Mapped[int] = mapped_column(Integer, server_default="0")
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6), server_default="0")
+    elapsed_ms: Mapped[int] = mapped_column(Integer)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[str | None] = mapped_column(Text)

@@ -32,6 +32,21 @@ x-app-env: &app-env
   VIEWER_USERNAME: ${VIEWER_USERNAME:-viewer}
   VIEWER_PASSWORD: ${VIEWER_PASSWORD:-viewer-dev-password}
 
+# Phase 2 model settings, for the workers only: all model work runs on workers,
+# so the API never holds a model key. Empty values fall back to the defaults
+# in config.py. Keys come from .env (never committed).
+x-model-env: &model-env
+  ANSWER_MODEL: ${ANSWER_MODEL:-gemini:gemini-3.5-flash}
+  EXTRACT_MODEL: ${EXTRACT_MODEL:-gemini:gemini-3.5-flash-lite}
+  JUDGE_MODEL: ${JUDGE_MODEL:-groq:openai/gpt-oss-120b}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  MODEL_TIMEOUT: ${MODEL_TIMEOUT:-90}
+  MODEL_RPM: ${MODEL_RPM:-}
+  MODEL_PRICES: ${MODEL_PRICES:-}
+
 x-backing-services: &backing-services
   postgres:
     condition: service_healthy
@@ -122,7 +137,11 @@ services:
     build:
       context: .
       target: worker
-    environment: *app-env
+    environment:
+      <<: [*app-env, *model-env]
+    # Lets a worker reach an Ollama on the host (OLLAMA_BASE_URL), also on Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       <<: *backing-services
       migrate:

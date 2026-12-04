@@ -8,6 +8,10 @@
 ARG PYTHON_VERSION=3.12
 # Must match the playwright pin in pyproject.toml (a unit test checks this).
 ARG PLAYWRIGHT_VERSION=1.65.1
+# Must match the fastembed pin in pyproject.toml (a unit test checks this).
+ARG FASTEMBED_VERSION=0.9.1
+# The local embedding model, built into the worker image (Phase 2).
+ARG EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
 
 # ---------------------------------------------------------------- build
 FROM python:${PYTHON_VERSION}-slim-bookworm AS build
@@ -30,10 +34,22 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv sync --frozen --no-dev --no-editable
 
-# Same environment plus the "browser" extra (Playwright) for the worker.
+# Same environment plus the worker's extras: "browser" (Playwright) and "ai"
+# (fastembed, for local embeddings).
 FROM build AS build-browser
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
-    uv sync --frozen --no-dev --no-editable --extra browser
+    uv sync --frozen --no-dev --no-editable --extra browser --extra ai
+
+# ---------------------------------------------------------------- embedding model
+# Downloaded once at build time, so a worker never fetches it at runtime. This
+# stage depends only on the two ARGs, not on our code, so Docker caches it.
+FROM python:${PYTHON_VERSION}-slim-bookworm AS embedding-model
+ARG FASTEMBED_VERSION
+ARG EMBEDDING_MODEL
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install "fastembed==${FASTEMBED_VERSION}" \
+    && python -c "import sys; from fastembed import TextEmbedding; TextEmbedding(sys.argv[1], cache_dir='/models')" "${EMBEDDING_MODEL}" \
+    && chmod -R a+rX /models
 
 # ---------------------------------------------------------------- runtime base
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
@@ -71,6 +87,10 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9,source=/uv,target=/usr/local/bin/uv
     && rm -rf /var/lib/apt/lists/* \
     && chmod -R a+rX /ms-playwright
 COPY --from=build-browser --chown=app:app /app/.venv /app/.venv
+COPY --from=embedding-model /models /models
+ARG EMBEDDING_MODEL
+ENV EMBEDDING_CACHE_DIR=/models \
+    EMBEDDING_MODEL=${EMBEDDING_MODEL}
 COPY --chown=app:app config ./config
 USER app
 # %h is the container hostname, so every scaled worker has a unique name.

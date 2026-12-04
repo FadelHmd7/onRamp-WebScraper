@@ -31,6 +31,7 @@ TABLES = {
     "document_versions",
     "links",
     "dead_letters",
+    "model_calls",
 }
 
 

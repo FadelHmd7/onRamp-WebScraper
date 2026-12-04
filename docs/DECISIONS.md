@@ -44,6 +44,23 @@ Every box is its own container. Workers hold no state. They share only the queue
 | Failure and benchmark target | **Local `testsite` container** (FastAPI) | Real sites | Delays, 429s, always-failing URLs, editable pages and 500+ paginated pages on demand, without stressing anyone's server. |
 | Autoscaling (bonus) | **Small `autoscaler` container: reads queue depth from the RabbitMQ management API, scales `worker` through the Docker API** | Kubernetes + KEDA | Stays within Docker Compose, which the brief already uses. |
 
+## Phase 2: models
+
+The constraint: **no paid API key**. Every model is free to use, and the point is to show the system works and that the design does not depend on one vendor. All calls go through one interface (`ai/client.py: ModelClient`, with `complete`, `complete_json` and `embed`), and callers name a role (`answer`, `extract`, `judge`), never a model. Which model plays a role is a `provider:model` setting, so switching provider is a change of `.env`, never of code (`docs/phase2/SPEC.md`).
+
+Size of the job, measured on the Phase 1 data (current versions): about 9.3 million characters (≈2.3 million tokens), most of it AniChart's 164 season pages (4.7 M characters) and aniSearch's index (4.0 M). That is far beyond any free LLM quota if every chunk went to an LLM, which shaped the choices below.
+
+| Concern | Choice | Rejected | Why |
+| --- | --- | --- | --- |
+| Embeddings | **Local: `BAAI/bge-small-en-v1.5` (384 dimensions) with fastembed (ONNX on CPU), built into the worker image** | Gemini `gemini-embedding-001` through the free API | Embedding is the most frequent call (every chunk, every question). Locally it has no quota, no network and no cost, and the results never change because a provider updated a model. Measured on this laptop: about 9 chunks per second per process, so the whole corpus embeds in well under an hour on 4 workers. A hosted embedding model would be better at retrieval, but every chunk and every question would use free-tier quota, and the full corpus would take days at free-tier request rates. |
+| Answers (`answer`) | **Gemini `gemini-3.5-flash`, free tier (Google AI Studio key, no card)** | Groq `openai/gpt-oss-120b` | Strong at following "answer only from these sources, cite `[n]`", with a long context window for many chunks. Groq is much faster, but its free tier allows only 8,000 tokens per minute, about one answer with ten chunks. |
+| Graph extraction (`extract`) | **Gemini `gemini-3.5-flash-lite`, free tier** | Local model through Ollama | The cheapest Gemini model on quota, and fast (under a second for a small JSON answer). A local 7–8 B model would cost nothing and have no quota, but on this 4-CPU machine it generates a few tokens per second: hours for what Gemini does in minutes. Ollama stays available as a provider (`EXTRACT_MODEL=ollama:...`). |
+| Evaluation judge (`judge`) | **Groq `openai/gpt-oss-120b`, free tier** | The answer model judging itself | A different model family from the one being graded, so the judge does not favour its own phrasing. Judging needs few calls (30 questions per run), well within Groq's 1,000 requests a day. |
+| Model API | **One small OpenAI-compatible client over httpx** (`ai/chat.py`) | Each vendor's SDK (google-genai, groq) | Gemini, Groq, OpenRouter and Ollama all accept the same `/chat/completions` request, so a provider is a base URL and a key. No extra dependencies, and the error handling (429 → retry after `Retry-After`, 5xx → retry, 4xx → fail) is written once. |
+| Free-tier quotas | **The Phase 1 Redis rate limiter, keyed per provider** (`model:gemini`) | Each worker sleeping between calls | Same reason as for websites: N workers must stay under one shared requests-per-minute limit. A 429 pauses that provider for every worker; a spent daily quota makes jobs retry with backoff and finally wait in the dead-letter queue, to be retried the next day. |
+| OpenRouter | **Configured as a provider, not used by default** | — | Its `:free` models allow only 50 requests a day without a $10 credit purchase, too few for extraction. |
+| Cost | **Every call recorded in `model_calls`** (provider, model, purpose, tokens, cost, time, error) | Counting from provider dashboards | The total cost of indexing is one SQL query. On free tiers it is $0. `MODEL_PRICES` can hold list prices to show what the same run would cost on a paid model. |
+
 ## Branching
 
 - `main` holds released work only. It gets the planning docs and the project skeleton now, and the finished Phase 1 at the end.

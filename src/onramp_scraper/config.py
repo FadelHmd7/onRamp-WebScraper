@@ -7,7 +7,7 @@ from a clean checkout; `.env.example` lists every variable.
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Local-development defaults, so `docker compose up` works from a clean clone.
@@ -18,7 +18,8 @@ DEV_VIEWER_PASSWORD = "viewer-dev-password"  # noqa: S105
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # env_ignore_empty: compose passes unset variables as "", which means "use the default".
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     app_env: str = "development"  # anything else refuses the default secrets below
     log_level: str = "info"
@@ -67,6 +68,35 @@ class Settings(BaseSettings):
     autoscale_jobs_per_worker: int = Field(default=25, ge=1)
     autoscale_cooldown: float = Field(default=30.0, ge=0)
     autoscale_interval: float = Field(default=5.0, gt=0)
+
+    # Phase 2 models (ai/). Each role is "provider:model"; the providers are in
+    # ai/providers.py. Every provider is free to use: see docs/DECISIONS.md.
+    answer_model: str = "gemini:gemini-3.5-flash"
+    extract_model: str = "gemini:gemini-3.5-flash-lite"
+    judge_model: str = "groq:openai/gpt-oss-120b"
+    gemini_api_key: SecretStr | None = None
+    groq_api_key: SecretStr | None = None
+    openrouter_api_key: SecretStr | None = None
+    ollama_base_url: str = "http://host.docker.internal:11434"
+    model_timeout: float = Field(default=90.0, gt=0)
+    # Requests per minute per provider, shared by every worker (free-tier quotas).
+    model_rpm: dict[str, float] = Field(
+        default_factory=lambda: {"gemini": 10.0, "groq": 25.0, "openrouter": 15.0, "ollama": 600.0}
+    )
+    # Optional list prices in USD per million tokens, "provider:model" -> [in, out].
+    # Empty: the free tiers cost nothing. Used to report what a paid model would cost.
+    model_prices: dict[str, tuple[float, float]] = Field(default_factory=dict)
+    # Local embeddings (fastembed, ONNX on CPU). The worker image has the model built in.
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_cache_dir: Path | None = None
+
+    @field_validator("answer_model", "extract_model", "judge_model")
+    @classmethod
+    def model_spec_names_a_provider(cls, value: str) -> str:
+        from onramp_scraper.ai.providers import parse_model_spec
+
+        parse_model_spec(value)  # raises ValueError with the reason
+        return value
 
     @model_validator(mode="after")
     def no_dev_secrets_outside_development(self) -> "Settings":
