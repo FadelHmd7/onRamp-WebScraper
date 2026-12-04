@@ -23,6 +23,10 @@ flowchart LR
     W1 & W2 & WN -->|new links| MQ
 ```
 
+## Phase 2 (in progress)
+
+**Track: Track 1 — GraphRAG.** Phase 2 answers natural-language questions about the crawled pages with citations to their source URLs, using hybrid retrieval (keyword plus vector search) and a knowledge graph of anime, studios, people, genres and seasons stored in PostgreSQL. Plan and progress: [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md).
+
 ## Quick start
 
 Needs Docker with Compose v2. From a clean clone:

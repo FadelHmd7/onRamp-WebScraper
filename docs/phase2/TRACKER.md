@@ -1,0 +1,98 @@
+# Phase 2 tracker
+
+Rules (same as Phase 1):
+
+- One task = one commit on branch `phase-2`, after lint, types and tests pass. Tick the box in the same commit.
+- A task is finished only when its "done when" check passes. Work one task at a time; the next starts after you confirm.
+- Each feature task brings its own tests. Unit tests never call a real model: model calls go through one interface with a fake for tests.
+- Never push; the user pushes. `main` gets only the final merge.
+
+Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
+
+**Now:** M0 — Q2 (models; needs a free Gemini API key from Google AI Studio).
+
+---
+
+## M0 — Foundation and decisions
+
+- [x] **Q1 — Planning docs.** `docs/phase2/SPEC.md`, this tracker, branch `phase-2`, the track declared in the README (the PDF asks for it by the end of week 1).
+  *Done when:* approved and committed.
+- [ ] **Q2 — Models and the model interface.** Free only (see SPEC, "How this maps"). Measure the corpus first (chunks and tokens per site) to size the free quotas. Local embeddings with fastembed in the worker image; LLM through one OpenAI-compatible client (Gemini free tier first, Groq / OpenRouter / Ollama by configuration), each with one rejected alternative in `docs/DECISIONS.md`. One `ModelClient` interface (`embed`, `complete_json`, `complete`) with a fake for tests; model calls go through the shared Redis rate limiter and turn 429 / spent quota into retryable errors; keys in `.env.example` (never in git); a `model_calls` ledger table (provider, model, purpose, tokens in/out, cost) so the total cost is a query.
+  *Done when:* a smoke script embeds a sentence locally and gets validated JSON from the free LLM through the interface; unit tests use the fake; the ledger records both calls; switching to a second provider is only an `.env` change.
+- [ ] **Q3 — Phase 1 gap audit and fixes.** Check the stored blocks of each site for what chunking and extraction need: AniChart season pages (is each show card its own block?), ANN's long "Related anime" paragraph (should be a list), aniSearch show pages. Fix the cleaner where needed and re-process saved HTML (no re-crawl if the raw HTML is enough). Check that franchise chains close (sequels and adaptations reachable as pages); plan a small polite re-crawl only if they do not.
+  *Done when:* findings and fixes written down for the report; re-processed documents are new versions; `test_site_selectors.py` still passes.
+
+## M1 — Part A: RAG core (25 pts)
+
+- [ ] **R1 — Vector store.** pgvector in the existing PostgreSQL (image `pgvector/pgvector:pg16`, also in CI), justified against Qdrant. Migration: `chunks` (page, version id, version number, source URL, site, heading path, position, text, token count, content hash, chunking setting, `embedding vector(N)`, generated `tsvector` with GIN index) and `embedding_cache` keyed on `(model, content_hash)`. HNSW index on the embeddings.
+  *Done when:* migrations apply in compose and CI; `test_migrations.py` passes; a nearest-neighbour query uses the HNSW index (`EXPLAIN`).
+- [ ] **R2 — Chunker.** Structure-aware: splits on headings and blocks, carries the heading path, merges small blocks up to a token budget, splits long text on sentence boundaries with overlap, and splits tables only between rows with the header repeated. Two settings (for example ~250 and ~600 tokens).
+  *Done when:* unit tests on fixtures from every site: no table split mid-row, every chunk has document ID, version, URL and heading path, chunks never cross a top-level heading, both settings produce valid chunks.
+- [ ] **R3 — Indexing jobs.** A Celery `index` queue (separate from crawling): `index_version(version_id)` chunks, embeds and stores. Sent automatically when a worker stores a new version, plus a CLI backfill for existing data. Embeddings come from `embedding_cache` when the chunk text was seen before. Model errors retry with the Phase 1 backoff and land in the dead-letter queue after the last attempt.
+  *Done when:* backfill indexes the test site on 4 workers; running it twice makes no model calls the second time (ledger shows 0); a forced model failure ends in the dead-letter queue and retries from it.
+- [ ] **R4 — Re-indexing.** A new version re-chunks only that page; its old chunks are no longer retrieved (removed or marked not current, in the same transaction as the new ones).
+  *Done when:* integration test: edit a test-site page, re-crawl, only that page's chunks change and a search returns only the new text; other pages' chunks are untouched (same ids).
+- [ ] **R5 — Hybrid retrieval and `GET /search/hybrid`.** Keyword search on chunks (Phase 1 style `tsvector` and `websearch_to_tsquery`) plus vector search, combined with reciprocal rank fusion; `site` filter; returns each result's keyword, vector and fused scores. The query embedding is computed by a worker job the API waits for.
+  *Done when:* integration tests for fusion order and the site filter; route added to the role matrix; a keyword-only miss (synonym) is found by the vector side and an exact name by the keyword side.
+- [ ] **R6 — Cited answers and `POST /ask` (mode `rag`).** Runs as a worker job. Prompt templates in `prompts/`. The LLM answers only from numbered chunks and cites `[n]`; the server maps each `[n]` to its URL and a short snippet and removes citations to chunks that were not retrieved; when the chunks do not contain the answer the response says so (`refused: true`).
+  *Done when:* unit tests with the fake model: invented citation numbers dropped, a refusal returned as a refusal, every citation has URL and snippet; role matrix updated; a real question about One Piece answers with ANN and aniSearch URLs.
+- [ ] **R7 — Multi-source answers.** Retrieval keeps results from more than one site when several match (per-site quota inside the fused list), and the prompt asks to compare sources.
+  *Done when:* "Compare One Piece's rating on ANN and aniSearch" cites both sites; test for the per-site quota.
+- [ ] **R8 — Bonus: re-ranking.** A re-ranking step on the fused top-N (cross-encoder or LLM scoring) behind the model interface, switchable per request.
+  *Done when:* Part B run with and without it; Recall@5 and correctness compared in the report.
+
+## M2 — Part B: Evaluation (15 pts)
+
+- [ ] **B1 — Question set.** `eval/questions.json`: 30 questions (10 single fact, 6 multi-source, 8 multi-hop, 2 listing, 4 unanswerable), each with the expected answer and the source URL(s), all about our crawled pages.
+  *Done when:* every question checked by hand against the stored page (a `checked` note per question); a test validates the file (counts per category, URLs exist in `pages`).
+- [ ] **B2 — Evaluation runner.** `scripts/eval/run.py` calls the API for every question in a given mode and settings, and reports per category: Recall@5, answer correctness (LLM judge, prompt in `prompts/`), refusal rate. Results saved under `eval/results/` as JSON and a Markdown table.
+  *Done when:* one full run on the real data produces the table; re-running uses cached answers unless asked not to.
+- [ ] **B3 — Judge check.** Hand-grade 10 answers and compare with the judge.
+  *Done when:* agreement rate and the disagreements recorded in `eval/results/`.
+- [ ] **B4 — Chunking comparison.** Index with both R2 settings and run Part B on each.
+  *Done when:* per-category comparison table and the chosen setting, with the reason, ready for the report.
+
+## M3 — Part C, Track 1: GraphRAG (30 pts)
+
+- [ ] **G1 — Ontology (before any graph code).** `graph/ontology.md`: 4–8 node types with properties (likely Anime, Franchise, Studio, Person, Genre, Season), 5–10 edge types with allowed source and target (likely `PART_OF`, `RELATED_TO` with kind sequel/prequel/adaptation/spin-off, `PRODUCED_BY`, `WORKED_ON` with role, `HAS_GENRE`, `AIRED_IN`), and the identity rule for each node type.
+  *Done when:* approved, with three example multi-hop questions the graph can answer and one worked chunk.
+- [ ] **G2 — Graph tables.** Migration: `kg_node`, `kg_alias`, `kg_edge`, `kg_evidence` as in the PDF (unique `(type, key)`, unique edges, evidence pointing to chunk, version, URL and span; exactly one of node or edge), plus `kg_rejections` for invalid LLM output.
+  *Done when:* migration and model test pass; constraint tests (an evidence row with both or neither target is refused).
+- [ ] **G3 — Facts from Phase 1 selectors.** Nodes and edges straight from `fields` with no LLM: ANN staff (person, role), aniSearch type, studio, season, genres, AniChart shows and studios per season. Provenance points at the version and the field.
+  *Done when:* building it twice gives the same rows; One Piece has its studio, season and director edges with evidence.
+- [ ] **G4 — LLM extraction jobs.** Per chunk, on the `index` queue: the prompt (in `prompts/`) lists only the ontology types; the response is validated with Pydantic (types, allowed source/target, span present in the chunk text); invalid output is rejected and logged in `kg_rejections`; results cached by `(model, prompt version, chunk hash)`.
+  *Done when:* unit tests with the fake model for each rejection reason (unknown type, wrong direction, span not in text, bad JSON); a real run on the four franchises' pages; second run makes no model calls.
+- [ ] **G5 — Entity resolution.** Normalization (case, accents, punctuation, "(TV)"/"(movie)" suffixes, romanization like ō/ou) and the identity rules from G1, plus one looser rule (for example same title core and same year, or same surname and compatible initial on the same work); original names kept in `kg_alias`.
+  *Done when:* unit tests per rule; 20 merges hand-checked (looser-rule merges included) and the correct count recorded for the report.
+- [ ] **G6 — Graph updates.** A new version deletes the evidence of its old versions, re-extracts, then deletes edges (and nodes) no evidence supports.
+  *Done when:* integration test: a page edited to drop a relation loses that edge; an edge also supported by another page stays.
+- [ ] **G7 — Graph retrieval, `POST /ask` mode `graph`, `GET /graph/nodes/{id}/neighbors?depth=`.** Find the question's entities (alias match plus node-name embeddings), traverse at least 2 hops with `WITH RECURSIVE` along edges relevant to the question, give the LLM the facts plus their evidence chunks, answer with cited URLs, and return the subgraph used. A node search route for the UI.
+  *Done when:* integration tests for the recursive query (depth limit, no cycles); a real multi-hop question answered with the subgraph in the response; routes in the role matrix.
+- [ ] **G8 — RAG vs GraphRAG comparison.** Part B in both modes, per category; if GraphRAG does not win on multi-hop, explain why; three failures examined.
+  *Done when:* comparison table and the three failure write-ups ready for the report.
+- [ ] **G9 — Bonus: link-table edges.** Phase 1 `links` between stored pages become extra edges between the nodes of those pages, usable in traversal.
+  *Done when:* Part B multi-hop run with and without them, result in the report.
+
+## M4 — API and UI (10 pts)
+
+- [ ] **U1 — Ask page.** Question box, RAG / GraphRAG toggle, site filter, answer with numbered citations that open the source page (and our document page), a clear "not in the sources" state, waiting state while the worker answers.
+  *Done when:* Vitest tests with `fakeApi` (citations, refusal, toggle); checked in Chromium on desktop and phone width, light and dark.
+- [ ] **U2 — Graph view.** Search a node, draw its neighbourhood (Cytoscape.js), depth control, click a node to re-centre, click an edge to see its source URLs and supporting text.
+  *Done when:* Vitest tests for search and the edge panel; checked in Chromium.
+- [ ] **U3 — Indexing on the dashboard.** Index-queue length, chunks and graph size, and the running model cost.
+  *Done when:* numbers move during a backfill.
+
+## M5 — Real indexing and deliverables (15 pts + engineering 5)
+
+- [ ] **H1 — Index all data.** Backfill chunks, embeddings and graph for the three sites on 4 workers.
+  *Done when:* every current version indexed; total cost and time from the ledger recorded.
+- [ ] **H2 — Changed page updates the answer.** A script edits a test-site page, re-crawls it and asks the same question before and after (also a video scene).
+  *Done when:* the answer and its citation change, and the old chunks and edges are gone.
+- [ ] **H3 — Database dump.** `scripts/dump_db.py` (pg_dump of the compose database) and instructions to restore it.
+  *Done when:* the dump restores into an empty container and the API answers from it.
+- [ ] **H4 — Report.** Phase 2 sections in `docs/phase1/REPORT.md` (or a Phase 2 report built the same way): updated architecture diagram, sequence diagram URL → cited answer, chunking comparison, models with alternatives and cost, ontology and merge check, evaluation per category, RAG vs GraphRAG, three failures, the Phase 1 fixes from Q3.
+  *Done when:* every section present and the PDF rebuilt by `scripts/build_report.py`.
+- [ ] **H5 — README and video script.** README: Phase 2 setup (model keys), indexing, Ask and graph pages. A shot list for the video (at most 10 minutes) covering every required scene.
+  *Done when:* a clean clone follows the README; the shot list covers every scene in the spec.
+- [ ] **H6 — Final check and merge.** Rubric checked against `SPEC.md`, pull request `phase-2` → `main`, tag `v2.0-phase2`.
+  *Done when:* merged with green CI.
