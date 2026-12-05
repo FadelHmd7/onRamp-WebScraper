@@ -98,7 +98,7 @@ def test_unexpected_error_counts_as_a_failed_attempt(
     def broken_cleaner(*args: object, **kwargs: object) -> None:
         raise RuntimeError("cleaner bug")
 
-    monkeypatch.setattr(pipeline, "clean_html", broken_cleaner)
+    monkeypatch.setattr(pipeline, "clean_site_page", broken_cleaner)
     crawl, crawl_id = crawl_one(pg_engine, redis_client, live_testsite, "/items/3")
     assert statuses(crawl) == ["retrying", "retrying", "dead"]
     assert row(sessions, crawl_id) == ("dead", 3, "RuntimeError: cleaner bug")
