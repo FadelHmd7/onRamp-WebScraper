@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M1 — R4 (re-indexing).
+**Now:** M1 — R5 (hybrid retrieval and `GET /search/hybrid`).
 
 ---
 
@@ -40,8 +40,9 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 - [x] **R3 — Indexing jobs.** A Celery `index` queue (separate from crawling): `index_version(version_id)` chunks, embeds and stores. Sent automatically when a worker stores a new version, plus a CLI backfill for existing data. Embeddings come from `embedding_cache` when the chunk text was seen before. Model errors retry with the Phase 1 backoff and land in the dead-letter queue after the last attempt.
   *Done when:* backfill indexes the test site on 4 workers; running it twice makes no model calls the second time (ledger shows 0); a forced model failure ends in the dead-letter queue and retries from it.
   *Result:* `index.version` jobs on a new `index` queue (workers take `crawl,index`), sent by the pipeline after each new version and by `python -m onramp_scraper.rag.cli index [--site X] [--wait]`. In compose on 4 workers: all 637 test-site pages indexed in 4 min (3,653 small + 3,652 large chunks, 634 embedding calls; jobs split 314/314/336/310 across the workers). Run again: 0 jobs sent. All chunks deleted and re-indexed: 30 s and 0 new embedding calls, every text came from `embedding_cache`. A failing embedder: retry with backoff, then a dead letter with `kind = 'index'` (migration 0009), listed by `GET /dlq` and the dashboard ("indexing" badge); the admin retry sends the job again and the row becomes resolved (`tests/integration/test_indexing.py`).
-- [ ] **R4 — Re-indexing.** A new version re-chunks only that page; its old chunks are no longer retrieved (removed or marked not current, in the same transaction as the new ones).
+- [x] **R4 — Re-indexing.** A new version re-chunks only that page; its old chunks are no longer retrieved (removed or marked not current, in the same transaction as the new ones).
   *Done when:* integration test: edit a test-site page, re-crawl, only that page's chunks change and a search returns only the new text; other pages' chunks are untouched (same ids).
+  *Result:* built into R3's write (`storage/chunks.py: replace_chunks`): the page row is locked, the version is checked to still be current, the page's older chunks are deleted and the new ones inserted, all in one transaction. `tests/integration/test_indexing.py`: after editing the pricing page and an incremental re-crawl, only that page has a new version and new chunks (version 2), the other pages' chunk rows are identical (same ids and text), the new text is found and the old price no longer is; an indexing job for the old version that arrives late is skipped as stale and changes nothing.
 - [ ] **R5 — Hybrid retrieval and `GET /search/hybrid`.** Keyword search on chunks (Phase 1 style `tsvector` and `websearch_to_tsquery`) plus vector search, combined with reciprocal rank fusion; `site` filter; returns each result's keyword, vector and fused scores. The query embedding is computed by a worker job the API waits for.
   *Done when:* integration tests for fusion order and the site filter; route added to the role matrix; a keyword-only miss (synonym) is found by the vector side and an exact name by the keyword side.
 - [ ] **R6 — Cited answers and `POST /ask` (mode `rag`).** Runs as a worker job. Prompt templates in `prompts/`. The LLM answers only from numbered chunks and cites `[n]`; the server maps each `[n]` to its URL and a short snippet and removes citations to chunks that were not retrieved; when the chunks do not contain the answer the response says so (`refused: true`).

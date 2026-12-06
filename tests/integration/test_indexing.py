@@ -7,6 +7,7 @@ calls are collected and then run through ``process_index_job`` with a fake
 
 from collections.abc import Sequence
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import HttpUrl
@@ -203,3 +204,84 @@ def test_a_failing_model_ends_in_the_dead_letter_queue_and_retries_from_it(
     with sessions() as session:
         status = session.scalar(text("SELECT status FROM dead_letters"))
     assert status == "resolved"
+
+
+# ---------------------------------------------------------------- R4
+
+
+def edit(base: str, slug: str, *paragraphs: str) -> None:
+    body = {"title": slug.capitalize(), "paragraphs": list(paragraphs)}
+    httpx.put(f"{base}/_admin/editable/{slug}", json=body).raise_for_status()
+
+
+def keyword_search(sessions: sessionmaker[Session], words: str) -> list[str]:
+    """URLs of the chunks that match, through the chunks' own full-text index."""
+    with sessions() as session:
+        rows = session.scalars(
+            text(
+                "SELECT DISTINCT url FROM chunks "
+                "WHERE search @@ websearch_to_tsquery('english', :q)"
+            ),
+            {"q": words},
+        )
+        return sorted(rows)
+
+
+def test_a_new_version_replaces_only_that_pages_chunks(
+    editable: IndexingCrawl,
+    indexer: IndexContext,
+    sessions: sessionmaker[Session],
+    live_testsite: str,
+) -> None:
+    crawl(editable, "full")
+    index_all(indexer, editable.sent)
+    before = chunk_rows(sessions)
+    pricing = f"{live_testsite}/editable/pricing"
+    old_text = {t for _, url, _, _, t in before if url == pricing}
+    assert old_text
+
+    edit(live_testsite, "pricing", "The basic plan now costs twelve doubloons per month.")
+    editable.sent.clear()
+    crawl(editable, "incremental")
+    assert len(editable.sent) == 1  # only the edited page has a new version
+    assert index_all(indexer, editable.sent) == ["indexed"]
+
+    after = chunk_rows(sessions)
+    others_before = [row for row in before if row[1] != pricing]
+    others_after = [row for row in after if row[1] != pricing]
+    assert others_after == others_before  # same ids, same text: untouched
+    new = [row for row in after if row[1] == pricing]
+    assert new and {version for _, _, version, _, _ in new} == {2}
+    assert not old_text & {t for _, _, _, _, t in new}
+    assert keyword_search(sessions, "doubloons") == [pricing]
+    # The old price ("$10") no longer finds the page: its old chunks are gone.
+    assert any("$10" in t for t in old_text)
+    assert pricing not in keyword_search(sessions, "10")
+
+
+def test_a_late_job_for_an_old_version_changes_nothing(
+    editable: IndexingCrawl,
+    indexer: IndexContext,
+    sessions: sessionmaker[Session],
+    live_testsite: str,
+) -> None:
+    crawl(editable, "full")
+    old_versions = list(editable.sent)
+    edit(live_testsite, "team", "A new team page.")
+    editable.sent.clear()
+    crawl(editable, "incremental")
+    index_all(indexer, editable.sent)  # the new version first
+    rows = chunk_rows(sessions)
+
+    team = f"{live_testsite}/editable/team"
+    with sessions() as session:
+        old_team = session.scalar(
+            text(
+                "SELECT v.id FROM document_versions v JOIN pages p ON p.id = v.page_id "
+                "WHERE p.url = :url AND v.version = 1"
+            ),
+            {"url": team},
+        )
+    assert old_team in old_versions
+    assert process_index_job(IndexJob(old_team), indexer).status == "stale"
+    assert chunk_rows(sessions) == rows
