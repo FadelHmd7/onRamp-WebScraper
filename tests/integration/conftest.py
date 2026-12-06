@@ -21,12 +21,17 @@ from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
+from onramp_scraper.ai.client import ModelClient
+from onramp_scraper.ai.fake import FakeEmbedder
+from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.api.app import create_app
-from onramp_scraper.api.deps import get_sessions
+from onramp_scraper.api.deps import get_query_runner, get_sessions
 from onramp_scraper.api.routes.health import get_queue_probe
 from onramp_scraper.queue_stats import QueueDepth
+from onramp_scraper.rag.service import LocalQueryRunner
 from onramp_scraper.storage.db import sqlalchemy_url
 from onramp_scraper.storage.migrate import alembic_config, sync_sites
+from onramp_scraper.storage.models import EMBEDDING_DIMENSIONS
 from onramp_scraper.storage.users import SeedUser, seed_users
 from onramp_testsite import app as testsite
 
@@ -120,6 +125,9 @@ def api(sessions: sessionmaker[Session]) -> Iterator[TestClient]:
     app.dependency_overrides[get_sessions] = lambda: sessions
     # No RabbitMQ management API in tests: an empty queue (test_api_health swaps it).
     app.dependency_overrides[get_queue_probe] = lambda: lambda: QueueDepth(0, 0, 0)
+    # No workers in tests: model work runs here, with fake models (tests may swap it).
+    models = ModelClient({}, FakeEmbedder(dim=EMBEDDING_DIMENSIONS), MemoryLedger())
+    app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(sessions, models)
     with TestClient(app) as client:
         yield client
 

@@ -20,7 +20,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ValidationError
 
 from onramp_scraper.ai.chat import ChatModel, ChatResult, Message
-from onramp_scraper.ai.embed import Embedder
+from onramp_scraper.ai.embed import QUERY_INSTRUCTIONS, Embedder
 from onramp_scraper.ai.errors import InvalidModelOutput, ModelError, ModelRateLimited
 from onramp_scraper.ai.ledger import CallRecord, Ledger
 
@@ -121,6 +121,11 @@ class ModelClient:
     @property
     def embedding_dim(self) -> int:
         return self._embedder.dim
+
+    def embed_query(self, query: str, *, purpose: str = "embed:query") -> list[float]:
+        """A search query's vector, with the model's query instruction in front."""
+        prefix = QUERY_INSTRUCTIONS.get(self._embedder.model, "")
+        return self.embed([prefix + query], purpose=purpose)[0]
 
     def embed(self, texts: Sequence[str], *, purpose: str) -> list[list[float]]:
         if not texts:

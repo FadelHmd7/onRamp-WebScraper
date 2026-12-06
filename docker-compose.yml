@@ -157,6 +157,27 @@ services:
     # `docker kill` skips this, which is the crash demo.
     stop_grace_period: 30s
 
+  # Phase 2: answers what the API waits for (query embeddings, cited answers)
+  # from the `query` queue only, so a search never waits behind a crawl or an
+  # indexing job. Same image as `worker`; `--scale query-worker=2` for more.
+  query-worker:
+    build:
+      context: .
+      target: worker
+    command: ["celery", "--app", "onramp_scraper.worker.app", "worker",
+              "--hostname", "query@%h", "--queues", "query",
+              "--concurrency", "1", "--prefetch-multiplier", "1", "--loglevel", "INFO"]
+    environment:
+      <<: [*app-env, *model-env]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      <<: *backing-services
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    stop_grace_period: 30s
+
   # Bonus: scales `worker` from the queue backlog (autoscaler/policy.py).
   # Off by default; start it with: docker compose --profile autoscale up -d
   # It needs the Docker socket, which gives full control of Docker on this

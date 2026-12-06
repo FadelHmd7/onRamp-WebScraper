@@ -25,6 +25,7 @@ from onramp_scraper.storage.models import User
 from onramp_scraper.storage.users import get_user
 
 if TYPE_CHECKING:
+    from onramp_scraper.rag.service import QueryRunner
     from onramp_scraper.worker.pipeline import CrawlContext
 
 # tokenUrl makes Swagger's "Authorize" button log in through POST /auth/token.
@@ -86,6 +87,16 @@ def crawl_context() -> "CrawlContext":
     from onramp_scraper.worker.app import context
 
     return context()
+
+
+def get_query_runner(settings: SettingsDep) -> "QueryRunner":
+    """Model work for a request (Phase 2) runs on a worker; the API waits for it.
+
+    Tests replace this with ``rag.service.LocalQueryRunner`` and fake models.
+    """
+    from onramp_scraper.rag.service import CeleryQueryRunner
+
+    return CeleryQueryRunner(settings.query_timeout)
 
 
 CurrentUser = Annotated[User, Depends(current_user)]

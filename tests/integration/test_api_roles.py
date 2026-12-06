@@ -35,6 +35,7 @@ MATRIX: dict[tuple[str, str], Access] = {
     ("GET", "/documents/{document_id}/versions"): "viewer",
     ("GET", "/documents/{document_id}/versions/{version}"): "viewer",
     ("GET", "/search"): "viewer",
+    ("GET", "/search/hybrid"): "viewer",
     ("GET", "/dlq"): "admin",
     ("POST", "/dlq/{dead_letter_id}/retry"): "admin",
 }
@@ -49,7 +50,7 @@ PATH_VALUES = {
     "dead_letter_id": "999999",
 }
 BODIES = {("POST", "/crawls"): {"site": "no-such-site"}}
-QUERIES = {("GET", "/search"): {"q": "anything"}}
+QUERIES = {("GET", "/search"): {"q": "anything"}, ("GET", "/search/hybrid"): {"q": "anything"}}
 
 
 def app_routes() -> set[tuple[str, str]]:

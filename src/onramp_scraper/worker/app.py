@@ -15,12 +15,17 @@ The settings below are what make a killed worker safe:
   5 s it is back in the queue within about 10-15 s.
 
 The crawl work itself is in ``worker/pipeline.py``; this module only adapts
-it to Celery. Phase 2 adds the ``index`` queue (``rag/indexing.py``): each
-new document version is chunked and embedded there, apart from crawling.
+it to Celery. Phase 2 adds two queues:
+
+- ``index`` (``rag/indexing.py``): each new document version is chunked and
+  embedded there, apart from crawling;
+- ``query``: work the API waits for (embedding a search query, writing an
+  answer). These tasks return a result, kept in Redis for the API to collect;
+  every other task's result is ignored, as in Phase 1.
 """
 
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from celery import Celery, Task
 from celery.signals import (
@@ -40,8 +45,12 @@ from onramp_scraper.worker.heartbeat import Heartbeat
 from onramp_scraper.worker.pipeline import CrawlContext, Job, process
 from onramp_scraper.worker.runtime import build_context
 
+if TYPE_CHECKING:
+    from onramp_scraper.rag.service import LocalQueryRunner
+
 CRAWL_QUEUE = "crawl"
 INDEX_QUEUE = "index"
+QUERY_QUEUE = "query"
 
 settings = get_settings()
 app = Celery("onramp_scraper", broker=settings.broker_url)
@@ -59,7 +68,10 @@ app.conf.update(
     # A job that hangs is interrupted (counts as a failed attempt), then killed.
     task_soft_time_limit=settings.task_soft_time_limit,
     task_time_limit=settings.task_soft_time_limit + 30,
-    task_routes={"index.version": {"queue": INDEX_QUEUE}},
+    task_routes={"index.version": {"queue": INDEX_QUEUE}, "rag.*": {"queue": QUERY_QUEUE}},
+    # Only the query tasks keep a result: the API is waiting for it.
+    result_backend=settings.redis_url,
+    result_expires=600,
 )
 
 # Errors of our own infrastructure, not of the page: PostgreSQL or Redis is
@@ -146,6 +158,20 @@ def index_version(job: dict[str, Any]) -> dict[str, Any]:
     """Chunk and embed one document version (rag/indexing.py)."""
     result = process_index_job(IndexJob.from_message(job), index_context())
     return {"status": result.status, "chunks": result.chunks, "embedded": result.embedded}
+
+
+@lru_cache
+def query_runner() -> "LocalQueryRunner":
+    from onramp_scraper.rag.service import LocalQueryRunner
+
+    ctx = index_context()
+    return LocalQueryRunner(ctx.sessions, ctx.models, settings.retrieval_setting)
+
+
+@app.task(name="rag.embed_query", ignore_result=False)
+def embed_query(query: str) -> dict[str, Any]:
+    """A search query's vector, for GET /search/hybrid (the API waits for it)."""
+    return {"vector": query_runner().embed_query(query)}
 
 
 # ---------------------------------------------------------------- heartbeat

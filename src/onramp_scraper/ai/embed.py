@@ -11,6 +11,13 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
+# Text put before a search query (not before passages), as each model's
+# authors recommend for retrieval; fastembed does not add it itself.
+QUERY_INSTRUCTIONS = {
+    "BAAI/bge-small-en-v1.5": "Represent this sentence for searching relevant passages: ",
+    "BAAI/bge-base-en-v1.5": "Represent this sentence for searching relevant passages: ",
+}
+
 
 class Embedder(Protocol):
     @property
