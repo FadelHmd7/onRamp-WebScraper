@@ -74,7 +74,11 @@ def build_client(
     ledger: Ledger = DbLedger(engine) if engine is not None else MemoryLedger()
     return ModelClient(
         chats,
-        FastEmbedEmbedder(settings.embedding_model, settings.embedding_cache_dir),
+        FastEmbedEmbedder(
+            settings.embedding_model,
+            settings.embedding_cache_dir,
+            threads=settings.embedding_threads,
+        ),
         ledger,
         limiter=RateLimiter(redis) if redis is not None else None,
         rpm=settings.model_rpm,

@@ -285,3 +285,19 @@ def test_a_late_job_for_an_old_version_changes_nothing(
     assert old_team in old_versions
     assert process_index_job(IndexJob(old_team), indexer).status == "stale"
     assert chunk_rows(sessions) == rows
+
+
+def test_a_dead_letter_is_resolved_when_a_later_job_indexes_its_version(
+    editable: IndexingCrawl,
+    indexer: IndexContext,
+    embedder: FlakyEmbedder,
+    sessions: sessionmaker[Session],
+) -> None:
+    crawl(editable, "full")
+    version_id = editable.sent[0]
+    embedder.broken = True
+    assert process_index_job(IndexJob(version_id, attempt=2), indexer).status == "dead"
+    embedder.broken = False
+    assert process_index_job(IndexJob(version_id), indexer).status == "indexed"  # a backfill
+    with sessions() as session:
+        assert session.scalar(text("SELECT status FROM dead_letters")) == "resolved"

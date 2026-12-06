@@ -195,3 +195,26 @@ def test_fake_embedder_puts_related_texts_closer() -> None:
         return sum(p * q for p, q in zip(x, y, strict=True))
 
     assert dot(a, b) > dot(a, c)
+
+
+def test_local_embedder_batches_by_length_and_keeps_the_input_order() -> None:
+    from typing import ClassVar
+
+    from onramp_scraper.ai.embed import FastEmbedEmbedder
+
+    class Model:
+        seen: ClassVar[list[str]] = []
+
+        def embed(self, texts: list[str], batch_size: int) -> list[list[float]]:
+            Model.seen = list(texts)
+            return [[float(len(t))] for t in texts]
+
+    embedder = FastEmbedEmbedder("BAAI/bge-small-en-v1.5", threads=1)
+    embedder._model = Model()
+    assert embedder.embed(["ccc", "a", "bb"]) == [[3.0], [1.0], [2.0]]
+    assert Model.seen == ["a", "bb", "ccc"]  # shortest first, for less padding
+
+
+def test_the_factory_gives_the_embedder_its_thread_count() -> None:
+    client = build_client(Settings(_env_file=None, embedding_threads=2))
+    assert client._embedder._threads == 2  # type: ignore[attr-defined]

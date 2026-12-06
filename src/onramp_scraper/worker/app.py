@@ -134,6 +134,8 @@ def crawl_page(self: Task[Any, Any], job: dict[str, Any]) -> dict[str, Any]:
 
 @app.task(
     name="index.version",
+    soft_time_limit=settings.index_time_limit,
+    time_limit=settings.index_time_limit + 30,
     autoretry_for=INFRASTRUCTURE_ERRORS,
     retry_backoff=5,
     retry_backoff_max=300,

@@ -23,10 +23,17 @@ class Embedder(Protocol):
 
 
 class FastEmbedEmbedder:
-    def __init__(self, model: str, cache_dir: Path | None = None, batch_size: int = 32) -> None:
+    def __init__(
+        self,
+        model: str,
+        cache_dir: Path | None = None,
+        batch_size: int = 32,
+        threads: int | None = None,
+    ) -> None:
         self._model_name = model
         self._cache_dir = cache_dir
         self._batch_size = batch_size
+        self._threads = threads
         self._model: Any = None  # loaded on first use: a few seconds, and only workers need it
 
     @property
@@ -49,6 +56,12 @@ class FastEmbedEmbedder:
             from fastembed import TextEmbedding
 
             cache = str(self._cache_dir) if self._cache_dir else None
-            self._model = TextEmbedding(self._model_name, cache_dir=cache)
-        vectors = self._model.embed(list(texts), batch_size=self._batch_size)
-        return [[float(x) for x in vector] for vector in vectors]
+            self._model = TextEmbedding(self._model_name, cache_dir=cache, threads=self._threads)
+        # Shortest first: a batch is padded to its longest text, and the model's
+        # cost grows with length, so similar lengths together waste less work.
+        order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
+        vectors = self._model.embed([texts[i] for i in order], batch_size=self._batch_size)
+        result: list[list[float]] = [[] for _ in texts]
+        for i, vector in zip(order, vectors, strict=True):
+            result[i] = [float(x) for x in vector]
+        return result

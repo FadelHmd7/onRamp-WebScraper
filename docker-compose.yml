@@ -31,6 +31,10 @@ x-app-env: &app-env
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-dev-password}
   VIEWER_USERNAME: ${VIEWER_USERNAME:-viewer}
   VIEWER_PASSWORD: ${VIEWER_PASSWORD:-viewer-dev-password}
+  # Phase 2 retrieval (no secrets): the API needs the setting and its wait time too.
+  CHUNK_SETTINGS: ${CHUNK_SETTINGS:-}
+  RETRIEVAL_SETTING: ${RETRIEVAL_SETTING:-}
+  QUERY_TIMEOUT: ${QUERY_TIMEOUT:-}
 
 # Phase 2 model settings, for the workers only: all model work runs on workers,
 # so the API never holds a model key. Empty values fall back to the defaults
@@ -46,6 +50,8 @@ x-model-env: &model-env
   MODEL_TIMEOUT: ${MODEL_TIMEOUT:-90}
   MODEL_RPM: ${MODEL_RPM:-}
   MODEL_PRICES: ${MODEL_PRICES:-}
+  EMBEDDING_THREADS: ${EMBEDDING_THREADS:-}
+  INDEX_TIME_LIMIT: ${INDEX_TIME_LIMIT:-}
 
 x-backing-services: &backing-services
   postgres:

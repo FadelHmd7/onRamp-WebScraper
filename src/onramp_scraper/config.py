@@ -89,6 +89,13 @@ class Settings(BaseSettings):
     # Local embeddings (fastembed, ONNX on CPU). The worker image has the model built in.
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_cache_dir: Path | None = None
+    # CPU threads per worker for the embedding model. One: four workers on four
+    # cores each use one, instead of each starting a thread per core and the
+    # ONNX threads spinning against each other (measured: about 4x slower).
+    embedding_threads: int = Field(default=1, ge=1)
+    # Time limit for one indexing job, longer than a crawl job's: a large
+    # AniChart season page is ~100 chunks at about one per second on this CPU.
+    index_time_limit: int = Field(default=900, ge=60)
     # Retrieval (rag/). Every new version is chunked with each setting in
     # CHUNK_SETTINGS (rag/chunker.py: small, large); searches and answers use
     # RETRIEVAL_SETTING unless a request names another.

@@ -66,10 +66,10 @@ def bury_index(
 
 
 def resolve_index(session: Session, version_id: int) -> None:
-    """A retried indexing job succeeded: it leaves the queue."""
+    """The version is indexed (by a retry, or by a later backfill): it leaves the queue."""
     session.execute(
         update(DeadLetter)
-        .where(DeadLetter.version_id == version_id, DeadLetter.status == "retried")
+        .where(DeadLetter.version_id == version_id, DeadLetter.status.in_(("dead", "retried")))
         .values(status="resolved")
     )
 
