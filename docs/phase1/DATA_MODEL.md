@@ -141,4 +141,6 @@ erDiagram
 
 **Search.** `document_versions.search` is a generated column: `setweight(to_tsvector('english', title), 'A') || setweight(to_tsvector('english', text_content), 'B')`, with a GIN index. PostgreSQL keeps it in sync automatically, and `ts_headline` builds highlighted snippets from `text_content`. This is a real inverted index, not `LIKE '%term%'`.
 
+**Phase 2: chunks.** `chunks` holds the retrievable pieces of each document version: one row per `(version_id, setting, position)`, where `setting` names the chunking setting, so a version can be chunked two ways for the comparison. Each row copies its source (page, version number, site, URL, heading path) so a search result cites without a join, and carries its embedding (`vector(384)`, HNSW index, cosine) and a generated `tsvector` (GIN index) for hybrid search. Deleting a version deletes its chunks. `embedding_cache` keeps every vector computed, keyed on `(model, content_hash)`, so a text seen before is never embedded again. Needs the pgvector extension (image `pgvector/pgvector:0.8.7-pg16`; migration 0008 creates it).
+
 **Raw HTML size.** About 1,000 pages of 20–200 KB each. PostgreSQL compresses large text values (TOAST) automatically, so no separate file store is needed.

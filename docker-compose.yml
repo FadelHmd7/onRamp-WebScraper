@@ -57,7 +57,7 @@ x-backing-services: &backing-services
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.7-pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-scraper}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scraper}

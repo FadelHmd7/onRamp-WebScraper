@@ -184,7 +184,7 @@ uv run pytest                         # unit tests; integration tests are skippe
 Integration tests run against a real PostgreSQL and Redis. They **empty the tables**, so point them at throwaway containers, never at the compose database:
 
 ```
-docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper postgres:16-alpine
+docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper pgvector/pgvector:0.8.7-pg16
 docker run -d --rm --name test-redis -p 127.0.0.1:56379:6379 redis:7-alpine
 DATABASE_URL=postgresql://scraper:scraper@127.0.0.1:55432/scraper REDIS_URL=redis://127.0.0.1:56379/0 uv run pytest
 ```

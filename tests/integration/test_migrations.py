@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 
 from onramp_scraper.storage.db import sqlalchemy_url
 from onramp_scraper.storage.migrate import alembic_config, sync_sites
-from onramp_scraper.storage.models import Base
+from onramp_scraper.storage.models import EMBEDDING_DIMENSIONS, Base
 
 pytestmark = pytest.mark.integration
 
@@ -32,6 +32,8 @@ TABLES = {
     "links",
     "dead_letters",
     "model_calls",
+    "chunks",
+    "embedding_cache",
 }
 
 
@@ -129,6 +131,82 @@ def test_full_text_search_uses_the_gin_index_and_highlights(engine: Engine) -> N
             )
         )
         assert "ix_document_versions_search" in plan
+
+
+def _vector(*values: float) -> str:
+    """A 384-dimension vector literal: the given leading values, then zeros."""
+    padded = [*values, *[0.0] * (EMBEDDING_DIMENSIONS - len(values))]
+    return "[" + ",".join(str(v) for v in padded) + "]"
+
+
+def test_nearest_chunks_use_the_hnsw_index(engine: Engine) -> None:
+    sync_sites(engine)
+    url = "http://testsite:8000/items/vec"
+    _insert_version(engine, url, "Vectors", "x")
+    with engine.begin() as connection:
+        for position, (text_, vector) in enumerate(
+            [("about whales", _vector(1, 0)), ("about ships", _vector(0, 1))]
+        ):
+            connection.execute(
+                text(
+                    "INSERT INTO chunks (version_id, page_id, version, site_key, url, setting, "
+                    "position, heading_path, text, token_count, content_hash, embedding_model, "
+                    "embedding) SELECT v.id, p.id, 1, 'testsite', p.url, 'small', :pos, "
+                    "ARRAY['Vectors'], :text, 2, :hash, 'test', CAST(:vec AS vector) "
+                    "FROM pages p JOIN document_versions v ON v.page_id = p.id WHERE p.url = :url"
+                ),
+                {
+                    "pos": position,
+                    "text": text_,
+                    "hash": str(position) * 64,
+                    "vec": vector,
+                    "url": url,
+                },
+            )
+    query = {"q": _vector(0.9, 0.1)}
+    nearest = "SELECT text FROM chunks ORDER BY embedding <=> CAST(:q AS vector) LIMIT 1"
+    with engine.connect() as connection:
+        assert connection.scalar(text(nearest), query) == "about whales"
+        assert (
+            connection.scalar(
+                text(
+                    "SELECT text FROM chunks "
+                    "WHERE search @@ websearch_to_tsquery('english', 'ship')"
+                )
+            )
+            == "about ships"
+        )
+        connection.execute(text("SET enable_seqscan = off"))  # tiny table: force the plan
+        plan = "\n".join(connection.scalars(text(f"EXPLAIN {nearest}"), query))
+        assert "ix_chunks_embedding" in plan
+
+
+def test_chunks_go_with_their_version(engine: Engine) -> None:
+    """Deleting a version deletes its chunks; the same position twice is refused."""
+    sync_sites(engine)
+    url = "http://testsite:8000/items/vec-cascade"
+    _insert_version(engine, url, "Cascade", "x")
+    insert = text(
+        "INSERT INTO chunks (version_id, page_id, version, site_key, url, setting, position, "
+        "text, token_count, content_hash, embedding_model, embedding) "
+        "SELECT v.id, p.id, 1, 'testsite', p.url, 'small', 0, 't', 1, :hash, 'test', "
+        "CAST(:vec AS vector) FROM pages p JOIN document_versions v ON v.page_id = p.id "
+        "WHERE p.url = :url"
+    )
+    params = {"hash": "c" * 64, "vec": _vector(1), "url": url}
+    with engine.begin() as connection:
+        connection.execute(insert, params)
+    with pytest.raises(IntegrityError), engine.begin() as connection:
+        connection.execute(insert, params)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "DELETE FROM document_versions WHERE page_id = "
+                "(SELECT id FROM pages WHERE url = :url)"
+            ),
+            {"url": url},
+        )
+        assert connection.scalar(text("SELECT count(*) FROM chunks WHERE url = :url"), params) == 0
 
 
 def test_title_matches_rank_above_body_matches(engine: Engine) -> None:

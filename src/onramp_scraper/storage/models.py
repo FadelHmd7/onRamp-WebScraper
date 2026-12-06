@@ -9,6 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -25,7 +26,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Predictable constraint names, so migrations can refer to them.
@@ -43,6 +44,11 @@ URL_STATUSES = ("queued", "fetched", "unchanged", "skipped", "failed", "dead")
 PAGE_STATUSES = ("active", "removed")
 DEAD_LETTER_STATUSES = ("dead", "retried", "resolved")
 ROLES = ("admin", "viewer")
+
+# The embedding model's output size: BAAI/bge-small-en-v1.5 (config.embedding_model).
+# A model of another size needs a migration, since the HNSW index needs fixed dimensions.
+EMBEDDING_DIMENSIONS = 384
+CHUNK_SEARCH_VECTOR = "to_tsvector('english'::regconfig, text)"
 
 SEARCH_VECTOR = (
     "setweight(to_tsvector('english'::regconfig, coalesce(title, '')), 'A') || "
@@ -255,3 +261,62 @@ class ModelCall(Base):
     elapsed_ms: Mapped[int] = mapped_column(Integer)
     ok: Mapped[bool] = mapped_column(Boolean)
     error: Mapped[str | None] = mapped_column(Text)
+
+
+class Chunk(Base):
+    """One retrievable piece of one document version, with its embedding (Phase 2).
+
+    A version is chunked once per chunking setting; ``(version_id, setting,
+    position)`` is the natural key, so an indexing job that runs twice writes
+    nothing new. Source details are copied in so a search result can cite its
+    page without a join: URL, site, version number and heading path.
+    """
+
+    __tablename__ = "chunks"
+    __table_args__ = (
+        UniqueConstraint(
+            "version_id", "setting", "position", name="uq_chunks_version_id_setting_position"
+        ),
+        CheckConstraint("char_length(content_hash) = 64", name="content_hash"),
+        CheckConstraint("position >= 0", name="position"),
+        Index("ix_chunks_page_id", "page_id"),
+        Index("ix_chunks_search", "search", postgresql_using="gin"),
+        Index(
+            "ix_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    version_id: Mapped[int] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"))
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
+    version: Mapped[int] = mapped_column(Integer)
+    site_key: Mapped[str] = mapped_column(ForeignKey("sites.key"))
+    url: Mapped[str] = mapped_column(Text)
+    setting: Mapped[str] = mapped_column(String(32))  # the chunking setting, e.g. small, large
+    position: Mapped[int] = mapped_column(Integer)  # order within the version
+    heading_path: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    text: Mapped[str] = mapped_column(Text)
+    token_count: Mapped[int] = mapped_column(Integer)
+    content_hash: Mapped[str] = mapped_column(String(64))  # of the text; the embedding cache key
+    embedding_model: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[Any] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    search: Mapped[Any] = mapped_column(TSVECTOR, Computed(CHUNK_SEARCH_VECTOR, persisted=True))
+    created_at: Mapped[datetime] = _now()
+
+
+class EmbeddingCache(Base):
+    """An embedding already computed for a text, so the same text is never embedded twice.
+
+    Keyed on the model and the text's hash: a chunk that comes out the same in
+    a new version reuses its vector. No fixed size, since it is keyed by model.
+    """
+
+    __tablename__ = "embedding_cache"
+
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    embedding: Mapped[Any] = mapped_column(Vector())
+    created_at: Mapped[datetime] = _now()

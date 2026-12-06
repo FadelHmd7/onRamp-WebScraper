@@ -61,6 +61,15 @@ Size of the job, measured on the Phase 1 data (current versions): about 9.3 mill
 | OpenRouter | **Configured as a provider, not used by default** | — | Its `:free` models allow only 50 requests a day without a $10 credit purchase, too few for extraction. |
 | Cost | **Every call recorded in `model_calls`** (provider, model, purpose, tokens, cost, time, error) | Counting from provider dashboards | The total cost of indexing is one SQL query. On free tiers it is $0. `MODEL_PRICES` can hold list prices to show what the same run would cost on a paid model. |
 
+## Phase 2: vector store
+
+| Concern | Choice | Rejected | Why |
+| --- | --- | --- | --- |
+| Vector store | **pgvector in the existing PostgreSQL** (image `pgvector/pgvector:0.8.7-pg16`, also in CI) | Qdrant as a separate service | Chunks live next to the versions they come from: a new version's chunks replace the old ones in the same transaction as any other write, and a deleted version takes its chunks with it (`ON DELETE CASCADE`). Hybrid search is two queries on one table: the generated `tsvector` (GIN) for keywords and the embedding (HNSW) for meaning. The corpus is a few tens of thousands of chunks of 384 dimensions, well within what pgvector's HNSW handles on one server. Qdrant is faster at millions of vectors and filters during the search, but it would be a fourth stateful service to run, back up and keep in step with PostgreSQL. |
+| Index | **HNSW, cosine distance** (`vector_cosine_ops`) | IVFFlat | HNSW needs no training data and keeps its quality as rows are added, which suits a corpus that grows with each crawl. bge-small vectors are compared by cosine. |
+| Embedding cache | **Table `embedding_cache`, keyed on `(model, content_hash)`** | Re-embedding every chunk of a new version | A page that changed in one paragraph keeps most of its chunks word for word; only the new texts are embedded. Keyed by model, so switching model never mixes vectors. |
+| Image change | **Existing data kept: the database was dumped, then reindexed under the new image** | Dump and restore into a new volume | The old image was Alpine (musl) and the new one Debian (glibc); the data files are compatible, but `en_US.utf8` sorts differently, so every index on text is rebuilt once with `REINDEX DATABASE`. |
+
 ## Branching
 
 - `main` holds released work only. It gets the planning docs and the project skeleton now, and the finished Phase 1 at the end.
