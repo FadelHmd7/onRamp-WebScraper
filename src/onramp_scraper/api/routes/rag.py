@@ -33,7 +33,7 @@ class HybridHit(BaseModel):
     fused_score: float = Field(description="Reciprocal rank fusion: sum of 1 / (60 + rank)")
     keyword_rank: int | None = Field(description="Rank in the keyword list; null if absent")
     keyword_score: float | None = Field(
-        description="Question words matched, plus cover density in [0, 1)"
+        description="Question words matched, plus (title share + density) / 2"
     )
     vector_rank: int | None = Field(description="Rank in the vector list; null if absent")
     vector_score: float | None = Field(description="Cosine similarity to the query")
@@ -62,6 +62,10 @@ def search_hybrid(
         str | None, Query(description=f"Chunking setting: {', '.join(SETTINGS)}")
     ] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    max_per_site: Annotated[
+        int | None,
+        Query(ge=1, description="At most this many results per site while other sites match"),
+    ] = None,
 ) -> HybridResults:
     """Keyword and vector search over chunks, fused by rank; each side's score is shown."""
     site = site or None  # "?site=" (a cleared filter) means every site
@@ -72,7 +76,9 @@ def search_hybrid(
         vector = runner.embed_query(q)
     except QueryUnavailable as exc:
         raise unavailable(exc) from None
-    results = hybrid_search(session, q, vector, setting=chosen, site=site, limit=limit)
+    results = hybrid_search(
+        session, q, vector, setting=chosen, site=site, limit=limit, max_per_site=max_per_site
+    )
     items = [
         HybridHit(
             chunk_id=r.chunk_id,

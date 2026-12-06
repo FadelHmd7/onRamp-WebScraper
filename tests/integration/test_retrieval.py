@@ -149,11 +149,40 @@ def test_more_question_words_beat_one_word_repeated(
     assert [r[0] for r in results if r[1] is not None][:2] == ["info", "list"]
 
 
+def test_a_page_titled_by_the_question_ranks_first_among_equals(
+    sessions: sessionmaker[Session], models: ModelClient
+) -> None:
+    add_docs(sessions, models, {
+        "special": ("ann", "Merry Go Special: The Recap Episode", "Merry Go rating: 6.1."),
+        "series": ("ann", "Merry Go", "Merry Go rating: 7.9."),
+    })  # fmt: skip
+    results = search(sessions, models, "Merry Go rating")
+    assert [r[0] for r in results if r[1] is not None][:2] == ["series", "special"]
+
+
 def test_the_site_filter_keeps_one_site(
     sessions: sessionmaker[Session], models: ModelClient, indexed: dict[str, int]
 ) -> None:
     results = search(sessions, models, "crew pirates ship", site="ann")
     assert {r[0] for r in results} == {"luffy", "ship"}
+
+
+def test_the_site_quota_keeps_other_sites_in_the_results(
+    sessions: sessionmaker[Session], models: ModelClient, indexed: dict[str, int]
+) -> None:
+    add_docs(sessions, models, {
+        f"crew{n}": ("ann", f"Crew {n}", f"The pirates crew number {n} sails with pirates.")
+        for n in range(4)
+    })  # fmt: skip
+    query = "pirates crew"
+    with sessions.begin() as session:
+        vector = models.embed_query(query)
+        plain = hybrid_search(session, query, vector, setting="small", limit=4)
+        capped = hybrid_search(session, query, vector, setting="small", limit=4, max_per_site=2)
+    assert {r.site_key for r in plain} == {"ann"}
+    assert [r.site_key for r in capped].count("ann") == 2
+    assert len(capped) == 4 and len({r.site_key for r in capped}) >= 2
+    assert [r.fused_score for r in capped] == sorted((r.fused_score for r in capped), reverse=True)
 
 
 def test_removed_pages_are_not_retrieved(

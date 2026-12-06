@@ -8,9 +8,17 @@ Two queries on the ``chunks`` table, each taking the best ``candidates``:
   Chunks are ranked by how many *different* words of the question they
   contain, then by ``ts_rank_cd`` (cover density); ``ts_rank_cd`` alone put
   lists repeating "One Piece" forty times above the chunk that also had
-  "studio" and "TV series". The score is ``words + density``, density being
-  ``rank / (rank + 1)`` in [0, 1): 5.3 means five words matched. Quoted
-  phrases stay phrases.
+  "studio" and "TV series". Among chunks matching as many words, those whose
+  page title is mostly question words come first: "One Piece (TV 1999)" is
+  about One Piece more than "One Piece: Episode of Luffy - Hand Island no
+  Bōken (special)" is. The score is ``words + (title share + density) / 2``,
+  title share being the fraction of the title's words found in the question
+  and density ``rank / (rank + 1)``, both in [0, 1): 5.3 means five words
+  matched. Quoted phrases stay phrases. Words that frame the question rather
+  than name its content are left out of this side only (``content_words``):
+  task words ("compare", "explain") and our sites' names, which no page
+  text needs to contain ("Compare the rating on ANN and aniSearch" matched
+  ANN's "compare ratings" links before the rating itself).
 - **vector**: cosine distance between the question's embedding and the
   chunk's (HNSW index). With a site filter, pgvector's iterative scan keeps
   reading the index until enough chunks of that site are found.
@@ -20,10 +28,18 @@ each list it appears in (``k = 60``, the usual constant), so a chunk near
 the top of both lists beats one at the top of only one, and the two scales
 (``ts_rank_cd`` and cosine) never need to be compared.
 
+With ``max_per_site``, no site takes more than that many places while other
+sites still have candidates, so an answer can compare what several sites say
+(the fused list alone often fills every place from the one site whose pages
+repeat the question's words). Places a single site cannot share are filled
+from it anyway: a quota never shortens the list.
+
 Only the current version of active pages is searched: older versions' chunks
 are deleted when a new one is indexed, and removed pages are filtered out.
 """
 
+import re
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -32,6 +48,12 @@ from sqlalchemy.orm import Session
 
 RRF_K = 60
 CANDIDATES = 50
+
+# Words that say what to do with the answer, not what it is about.
+TASK_WORDS = frozenset({
+    "compare", "comparison", "compared", "versus", "vs", "difference", "differences",
+    "between", "tell", "explain", "describe", "list", "summarize", "summarise", "according",
+})  # fmt: skip
 
 # Current versions of active pages, one chunking setting, optionally one site.
 _FILTER = """
@@ -53,14 +75,18 @@ _KEYWORD = f"""
         SELECT c.id,
                cardinality(ARRAY(SELECT unnest(tsvector_to_array(c.search))
                                  INTERSECT SELECT unnest(q.words))) AS matched,
-               ts_rank_cd(c.search, q.query, 32) AS density
+               ts_rank_cd(c.search, q.query, 32) AS density,
+               to_tsvector('english', coalesce(c.heading_path[1], '')) AS title
         FROM chunks c
         CROSS JOIN q
         {_FILTER}
           AND c.search @@ q.query
     )
-    SELECT id, matched + density AS score
-    FROM hits
+    SELECT id,
+           matched + (density + cardinality(ARRAY(SELECT unnest(tsvector_to_array(title))
+                                                  INTERSECT SELECT unnest(q.words)))
+                                / greatest(length(title), 1)::float) / 2 AS score
+    FROM hits CROSS JOIN q
     ORDER BY score DESC, id
     LIMIT :n
 """  # noqa: S608
@@ -116,10 +142,21 @@ def vector_literal(vector: list[float]) -> str:
     return "[" + ",".join(f"{x:.7g}" for x in vector) + "]"
 
 
+def content_words(query: str, site_names: Iterable[str]) -> str:
+    """The query without task words and site names; the query itself if nothing is left."""
+    kept = query
+    for name in sorted(set(site_names), key=len, reverse=True):  # "Anime News Network" first
+        kept = re.sub(rf"(?i)\b{re.escape(name)}\b", " ", kept)
+    kept = re.sub(r"\w+", lambda m: " " if m.group(0).lower() in TASK_WORDS else m.group(0), kept)
+    kept = re.sub(r"\s+", " ", kept).strip()
+    return kept if re.search(r"\w", kept) else query
+
+
 def keyword_hits(
     session: Session, query: str, *, setting: str, site: str | None, n: int = CANDIDATES
 ) -> list[tuple[int, float]]:
-    params = {"q": query, "setting": setting, "site": site, "n": n}
+    names = [name for row in session.execute(text("SELECT key, name FROM sites")) for name in row]
+    params = {"q": content_words(query, names), "setting": setting, "site": site, "n": n}
     return [(row.id, float(row.score)) for row in session.execute(text(_KEYWORD), params)]
 
 
@@ -145,6 +182,24 @@ def fuse(
     return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
 
 
+def cap_per_site(items: list[Retrieved], limit: int, max_per_site: int | None) -> list[Retrieved]:
+    """The best ``limit`` items, at most ``max_per_site`` from each site while
+    other sites have items left; then the skipped ones, best first. Fused order is kept."""
+    if max_per_site is None:
+        return items[:limit]
+    taken: list[int] = []
+    per_site: dict[str, int] = {}
+    for i, item in enumerate(items):
+        if len(taken) == limit:
+            break
+        if per_site.get(item.site_key, 0) < max_per_site:
+            taken.append(i)
+            per_site[item.site_key] = per_site.get(item.site_key, 0) + 1
+    chosen = set(taken)
+    taken += [i for i in range(len(items)) if i not in chosen][: limit - len(taken)]
+    return [items[i] for i in sorted(taken)]
+
+
 def hybrid_search(
     session: Session,
     query: str,
@@ -154,10 +209,13 @@ def hybrid_search(
     site: str | None = None,
     limit: int = 10,
     candidates: int = CANDIDATES,
+    max_per_site: int | None = None,
 ) -> list[Retrieved]:
     keyword = keyword_hits(session, query, setting=setting, site=site, n=candidates)
     semantic = vector_hits(session, vector, setting=setting, site=site, n=candidates)
-    fused = fuse(keyword, semantic)[:limit]
+    fused = fuse(keyword, semantic)
+    if max_per_site is None:
+        fused = fused[:limit]  # only these need their details
     if not fused:
         return []
     k_rank = {cid: (rank, score) for rank, (cid, score) in enumerate(keyword, start=1)}
@@ -186,4 +244,4 @@ def hybrid_search(
         if chunk_id in v_rank:
             item = replace(item, vector_rank=v_rank[chunk_id][0], vector_score=v_rank[chunk_id][1])
         results.append(item)
-    return results
+    return cap_per_site(results, limit, max_per_site)
