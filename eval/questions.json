@@ -1,0 +1,328 @@
+{
+  "description": "Part B questions about the crawled pages (ANN, aniSearch, AniChart). Each was checked against the stored page version; 'checked' says where the fact is.",
+  "checked_on": "2026-12-06",
+  "questions": [
+    {
+      "id": "S01",
+      "category": "single_fact",
+      "question": "Who composed the music for Dragon Ball Z: Lord Slug?",
+      "expected_answer": "Shunsuke Kikuchi",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248"
+      ],
+      "checked": "ANN id=248 staff field Music: Shunsuke Kikuchi (shown in the Facts section)."
+    },
+    {
+      "id": "S02",
+      "category": "single_fact",
+      "question": "When did the Naruto TV series first air?",
+      "expected_answer": "3 October 2002",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.anisearch.com/anime/2788,naruto",
+        "https://anichart.net/Fall-2002"
+      ],
+      "checked": "ANN id=1825 first_aired 2002-10-03; aniSearch 2788 published 03.10.2002; AniChart Fall 2002: NARUTO, aired on October 3, 2002. All three agree."
+    },
+    {
+      "id": "S03",
+      "category": "single_fact",
+      "question": "Which studio animated the Case Closed (Detective Conan) TV series according to aniSearch?",
+      "expected_answer": "TMS Entertainment Co., Ltd.",
+      "sources": [
+        "https://www.anisearch.com/anime/1721,meitantei-conan"
+      ],
+      "checked": "aniSearch 1721 (title 'Case Closed (1996)') studio field: TMS Entertainment Co., Ltd."
+    },
+    {
+      "id": "S04",
+      "category": "single_fact",
+      "question": "How long is Case Closed: The Phantom of Baker Street (movie 6)?",
+      "expected_answer": "107 minutes",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680"
+      ],
+      "checked": "ANN id=2680 running_time_minutes: 107."
+    },
+    {
+      "id": "S05",
+      "category": "single_fact",
+      "question": "Who directed Dragon Ball Super: Broly?",
+      "expected_answer": "Tatsuya Nagamine",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750"
+      ],
+      "checked": "ANN id=20750 staff Director: Tatsuya Nagamine."
+    },
+    {
+      "id": "S06",
+      "category": "single_fact",
+      "question": "How many episodes does Dragon Ball GT have?",
+      "expected_answer": "64 episodes",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://anichart.net/Winter-1996"
+      ],
+      "checked": "ANN id=616 episodes 64; aniSearch 2748 episodes 64; AniChart Winter 1996: Dragon Ball GT, 64 Episodes. All agree."
+    },
+    {
+      "id": "S07",
+      "category": "single_fact",
+      "question": "What score does AniChart give Naruto: Shippuuden?",
+      "expected_answer": "82%",
+      "sources": [
+        "https://anichart.net/Winter-2007"
+      ],
+      "checked": "AniChart Winter 2007 entry NARUTO: Shippuuden, Studio Pierrot, 500 episodes, score 82%, rank #1."
+    },
+    {
+      "id": "S08",
+      "category": "single_fact",
+      "question": "Which genres does ANN list for Dragon Ball Z: Fusion Reborn?",
+      "expected_answer": "Action, science fiction and supernatural",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990"
+      ],
+      "checked": "ANN id=990 genres: action, science fiction, supernatural."
+    },
+    {
+      "id": "S09",
+      "category": "single_fact",
+      "question": "Who wrote the screenplay of One Piece Film Z?",
+      "expected_answer": "Osamu Suzuki",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258"
+      ],
+      "checked": "ANN id=14258 (One Piece Film Z (movie 12)) staff Screenplay: Osamu Suzuki."
+    },
+    {
+      "id": "S10",
+      "category": "single_fact",
+      "question": "In which season did Dragon Ball Daima start airing?",
+      "expected_answer": "Fall 2024 (first aired 11 October 2024)",
+      "sources": [
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://anichart.net/Fall-2024"
+      ],
+      "checked": "aniSearch 18752 season Fall 2024, published 11.10.2024; ANN id=30298 first_aired 2024-10-11; AniChart Fall 2024 lists Dragon Ball DAIMA, aired on October 11, 2024."
+    },
+    {
+      "id": "M01",
+      "category": "multi_source",
+      "question": "Compare One Piece's rating on ANN and aniSearch.",
+      "expected_answer": "ANN rates the One Piece TV series 7.925; aniSearch's community rating is 4.18 / 5 (84 / 100).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.anisearch.com/anime/2227,one-piece"
+      ],
+      "checked": "ANN id=836 rating 7.925; aniSearch 2227 Ratings section: Community 4.18 / 5, 84 / 100."
+    },
+    {
+      "id": "M02",
+      "category": "multi_source",
+      "question": "How many episodes of Detective Conan (Case Closed) do ANN and aniSearch list?",
+      "expected_answer": "ANN lists 1206 episodes; aniSearch lists 1300 (and marks it ongoing).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454",
+        "https://www.anisearch.com/anime/1721,meitantei-conan"
+      ],
+      "checked": "ANN id=454 episodes 1206; aniSearch 1721 episodes 1300, status Ongoing."
+    },
+    {
+      "id": "M03",
+      "category": "multi_source",
+      "question": "When did Dragon Ball Z first air according to ANN, aniSearch and AniChart?",
+      "expected_answer": "ANN gives 19 April 1989; aniSearch and AniChart give 26 April 1989.",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://anichart.net/Spring-1989"
+      ],
+      "checked": "ANN id=244 first_aired 1989-04-19; aniSearch 2938 published 26.04.1989; AniChart Spring 1989: Dragon Ball Z, aired on April 26, 1989. The sites disagree."
+    },
+    {
+      "id": "M04",
+      "category": "multi_source",
+      "question": "How do ANN and aniSearch differ on the number of episodes of Boruto: Naruto Next Generations?",
+      "expected_answer": "ANN lists 67 episodes; aniSearch lists 293 (AniChart also says 293).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations"
+      ],
+      "checked": "ANN id=18934 episodes 67; aniSearch 12103 episodes 293; AniChart Spring 2017 also 293 Episodes."
+    },
+    {
+      "id": "M05",
+      "category": "multi_source",
+      "question": "Compare Naruto Shippuden's ratings on ANN, aniSearch and AniChart.",
+      "expected_answer": "ANN 7.791; aniSearch 3.80 / 5 (76 / 100); AniChart 82%.",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://anichart.net/Winter-2007"
+      ],
+      "checked": "ANN id=7293 rating 7.791; aniSearch 3972 Community 3.80 / 5, 76 / 100; AniChart Winter 2007 NARUTO: Shippuuden 82%."
+    },
+    {
+      "id": "M06",
+      "category": "multi_source",
+      "question": "Compare the number of One Piece TV episodes on ANN and on aniSearch.",
+      "expected_answer": "ANN lists 1179 episodes; aniSearch lists 1200.",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.anisearch.com/anime/2227,one-piece"
+      ],
+      "checked": "ANN id=836 episodes 1179; aniSearch 2227 episodes 1200 (TV-Series, 1200 in the Information block too)."
+    },
+    {
+      "id": "H01",
+      "category": "multi_hop",
+      "question": "Dragon Ball GT is a sequel to which series, and who was that series' series director according to ANN?",
+      "expected_answer": "Dragon Ball Z; its series director is Daisuke Nishio.",
+      "sources": [
+        "https://anichart.net/Winter-1996",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244"
+      ],
+      "checked": "AniChart Winter 1996: Dragon Ball GT 'Sequel to Dragon Ball Z'; ANN id=244 staff Series Director: Daisuke Nishio."
+    },
+    {
+      "id": "H02",
+      "category": "multi_hop",
+      "question": "Boruto: Naruto Next Generations is the sequel to which series, and how many episodes does that series have on aniSearch?",
+      "expected_answer": "Naruto: Shippuuden, which has 500 episodes.",
+      "sources": [
+        "https://anichart.net/Spring-2017",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden"
+      ],
+      "checked": "AniChart Spring 2017: BORUTO 'Sequel to NARUTO: Shippuuden'; aniSearch 3972 episodes 500."
+    },
+    {
+      "id": "H03",
+      "category": "multi_hop",
+      "question": "Dragon Ball Daima is a sequel to which series according to AniChart, and when did that series first air according to ANN?",
+      "expected_answer": "Dragon Ball Z, first aired 19 April 1989 (ANN).",
+      "sources": [
+        "https://anichart.net/Fall-2024",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244"
+      ],
+      "checked": "AniChart Fall 2024: Dragon Ball DAIMA 'Sequel to Dragon Ball Z'; ANN id=244 first_aired 1989-04-19."
+    },
+    {
+      "id": "H04",
+      "category": "multi_hop",
+      "question": "Which studio made the series that Naruto: Shippuuden is a sequel to, according to aniSearch?",
+      "expected_answer": "The sequel is to Naruto, made by Pierrot Co., Ltd.",
+      "sources": [
+        "https://anichart.net/Winter-2007",
+        "https://www.anisearch.com/anime/2788,naruto"
+      ],
+      "checked": "AniChart Winter 2007: NARUTO: Shippuuden 'Sequel to NARUTO'; aniSearch 2788 (Naruto (2002)) studio Pierrot Co., Ltd."
+    },
+    {
+      "id": "H05",
+      "category": "multi_hop",
+      "question": "Who is the series director of Dragon Ball Daima on ANN, and which other series in our data did that person direct?",
+      "expected_answer": "Aya Komaki, who is also the director of the One Piece TV series (1999).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
+      ],
+      "checked": "ANN id=30298 Series Director: Aya Komaki; ANN id=836 Director and Series Director: Aya Komaki. No other ANN page lists Aya Komaki (searched all ANN staff fields)."
+    },
+    {
+      "id": "H06",
+      "category": "multi_hop",
+      "question": "The director of Dragon Ball Super: Broly also directed which One Piece movie?",
+      "expected_answer": "One Piece Film Z (Tatsuya Nagamine directed both).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258"
+      ],
+      "checked": "ANN id=20750 Director: Tatsuya Nagamine; ANN id=14258 One Piece Film Z (movie 12) Director: Tatsuya Nagamine. Only these two ANN pages list him."
+    },
+    {
+      "id": "H07",
+      "category": "multi_hop",
+      "question": "Who directed the series that Boruto: Naruto Next Generations is a sequel to, according to ANN?",
+      "expected_answer": "The sequel is to Naruto: Shippuuden; ANN lists Yasuaki Kurotsu as series director (and Chiaki Kon as director).",
+      "sources": [
+        "https://anichart.net/Spring-2017",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293"
+      ],
+      "checked": "AniChart Spring 2017: BORUTO 'Sequel to NARUTO: Shippuuden'; ANN id=7293 staff Series Director: Yasuaki Kurotsu, Director: Chiaki Kon. Either name counts as correct."
+    },
+    {
+      "id": "H08",
+      "category": "multi_hop",
+      "question": "Dragon Ball Z is a sequel to which series according to AniChart, and what is that series' rating on aniSearch?",
+      "expected_answer": "Dragon Ball, rated 3.62 / 5 (72 / 100) on aniSearch.",
+      "sources": [
+        "https://anichart.net/Spring-1989",
+        "https://www.anisearch.com/anime/468,dragon-ball"
+      ],
+      "checked": "AniChart Spring 1989: Dragon Ball Z 'Sequel to Dragon Ball'; aniSearch 468 (Dragon Ball (1986)) Community 3.62 / 5, 72 / 100."
+    },
+    {
+      "id": "L01",
+      "category": "listing",
+      "question": "List the Detective Conan (Case Closed) movies directed by Kenji Kodama according to ANN.",
+      "expected_answer": "Movies 1 to 7: The Time Bombed Skyscraper, The Fourteenth Target, The Last Wizard of the Century, Captured in Her Eyes, Countdown to Heaven, The Phantom of Baker Street, Crossroad in the Ancient Capital.",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2679",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=3757",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2683",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2682",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2681",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2678"
+      ],
+      "checked": "Searched every ANN page's staff Director field: Kenji Kodama on ids 2679, 3757, 2683, 2682, 2681, 2680, 2678 (movies 1-7) and on the TV series 454 (not a movie)."
+    },
+    {
+      "id": "L02",
+      "category": "listing",
+      "question": "List the Dragon Ball Z movies directed by Shigeyasu Yamauchi.",
+      "expected_answer": "Broly - The Legendary Super Saiyan (movie 8), Broly - Second Coming (movie 10) and Fusion Reborn (movie 12).",
+      "sources": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=988",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990"
+      ],
+      "checked": "Searched every ANN staff Director field: Shigeyasu Yamauchi on 986, 988, 990 (DBZ movies), 2871 (an OAV, not a movie) and 2400 (Dragon Ball Movie 4, not Dragon Ball Z)."
+    },
+    {
+      "id": "U01",
+      "category": "unanswerable",
+      "question": "What was the production budget of One Piece Film Z?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "sources": [],
+      "checked": "No page mentions a budget for any One Piece film (text search for 'budget' finds only unrelated AniChart synopses)."
+    },
+    {
+      "id": "U02",
+      "category": "unanswerable",
+      "question": "How much did Detective Conan: The Million-dollar Pentagram earn at the Japanese box office?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "sources": [],
+      "checked": "No page has box-office figures (search for box office, gross, tickets sold, million/billion yen finds only unrelated synopses)."
+    },
+    {
+      "id": "U03",
+      "category": "unanswerable",
+      "question": "When was Akira Toriyama born?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "sources": [],
+      "checked": "No person pages were crawled; no text mentions Toriyama with born or birth."
+    },
+    {
+      "id": "U04",
+      "category": "unanswerable",
+      "question": "How many copies has the One Piece manga sold?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "sources": [],
+      "checked": "No page gives manga sales (search for 'copies' finds one unrelated AniChart synopsis)."
+    }
+  ]
+}

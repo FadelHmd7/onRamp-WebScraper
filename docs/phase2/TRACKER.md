@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M1 — R8 (bonus: re-ranking).
+**Now:** M2 — B2 (evaluation runner); R8 moves here, after B2.
 
 ---
 
@@ -58,8 +58,9 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
 ## M2 — Part B: Evaluation (15 pts)
 
-- [ ] **B1 — Question set.** `eval/questions.json`: 30 questions (10 single fact, 6 multi-source, 8 multi-hop, 2 listing, 4 unanswerable), each with the expected answer and the source URL(s), all about our crawled pages.
+- [x] **B1 — Question set.** `eval/questions.json`: 30 questions (10 single fact, 6 multi-source, 8 multi-hop, 2 listing, 4 unanswerable), each with the expected answer and the source URL(s), all about our crawled pages.
   *Done when:* every question checked by hand against the stored page (a `checked` note per question); a test validates the file (counts per category, URLs exist in `pages`).
+  *Result:* `eval/questions.json`, 30 questions about the four franchises' pages on all three sites, 36 source URLs. Every expected answer was read from the stored page version (the extracted fields and the page text), and each question's `checked` note says where. The multi-source questions use real disagreements between the sites: One Piece has 1179 episodes on ANN and 1200 on aniSearch, Detective Conan 1206 and 1300, Boruto 67 and 293, and Dragon Ball Z's first air date is 19 or 26 April 1989. The multi-hop questions chain AniChart's "Sequel to" lines to the other sites' facts, or follow a person across two ANN pages (Aya Komaki directs Dragon Ball Daima and One Piece; Tatsuya Nagamine directs Dragon Ball Super: Broly and One Piece Film Z). Each "only these pages" claim was checked by searching every ANN staff field. The four unanswerable questions (a budget, box office, a birth date, manga sales) were checked by text search to have no answer in any page. `tests/unit/test_eval_questions.py` checks the counts per category, the shape, a `checked` note on every question, that sources are on our three sites, and that multi-source and multi-hop questions have at least two sources. With `EVAL_DATABASE_URL` (marker `eval`, read only), it also checks that every source URL is an active page: passed against the compose database.
 - [ ] **B2 — Evaluation runner.** `scripts/eval/run.py` calls the API for every question in a given mode and settings, and reports per category: Recall@5, answer correctness (LLM judge, prompt in `prompts/`), refusal rate. Results saved under `eval/results/` as JSON and a Markdown table.
   *Done when:* one full run on the real data produces the table; re-running uses cached answers unless asked not to.
 - [ ] **B3 — Judge check.** Hand-grade 10 answers and compare with the judge.

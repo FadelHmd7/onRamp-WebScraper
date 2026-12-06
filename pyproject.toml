@@ -81,6 +81,7 @@ addopts = "-ra --strict-markers"
 markers = [
     "integration: needs live Redis or Postgres (run in CI and compose)",
     "browser: needs Playwright and Chromium (run in CI)",
+    "eval: reads the real crawled data (EVAL_DATABASE_URL, read only)",
 ]
 filterwarnings = [
     # Some sites serve XHTML (it starts with <?xml ...?>) as text/html.
