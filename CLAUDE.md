@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1; a Phase 2 will build on this code and data). The graded requirements are in `docs/phase1/SPEC.md`; `docs/phase1/TRACKER.md` lists every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
+A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1) with RAG question answering over its data (Phase 2, Track 1: RAG and GraphRAG). The graded requirements are in `docs/phase1/SPEC.md` and `docs/phase2/SPEC.md`; each phase's `TRACKER.md` lists every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
 
 ## Commands
 
@@ -42,13 +42,13 @@ npx vitest run src/pages/Dashboard.test.tsx   # one file
 
 On Windows, run `npm test` from a path with a capital drive letter (`C:\...`); Vitest loads modules twice otherwise. On a slow machine add `-- --pool=threads --maxWorkers=1`.
 
-Other entry points: the crawl CLI `docker compose exec worker python -m onramp_scraper.worker.cli start|wait|workers|dead|retry ...`, migrations `python -m onramp_scraper.storage.migrate [downgrade base]`, failure demos `uv run python scripts/demo/run_all.py` (stack running with 4 workers), sample export `uv run python scripts/export.py`, report PDF `uv run python scripts/build_report.py`.
+Other entry points: the indexing CLI `docker compose exec worker python -m onramp_scraper.rag.cli index [--site ann] [--wait]|status` (backfills versions not yet chunked and embedded), the crawl CLI `docker compose exec worker python -m onramp_scraper.worker.cli start|wait|workers|dead|retry ...`, migrations `python -m onramp_scraper.storage.migrate [downgrade base]`, failure demos `uv run python scripts/demo/run_all.py` (stack running with 4 workers), sample export `uv run python scripts/export.py`, report PDF `uv run python scripts/build_report.py`.
 
 Ports: UI 9070, API 9060 (Swagger at `/docs`), local test site 9050, RabbitMQ console 15672. Dev logins: `admin`/`admin-dev-password`, `viewer`/`viewer-dev-password`.
 
 ## Architecture
 
-Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema, syncs `config/sites.yaml` into the `sites` table, seeds the two users; API and workers wait for it), `api` (FastAPI), `worker` (Celery, scaled), `ui` (nginx serving the React build, proxying `/api`), `testsite` (a local site we control), and the opt-in `autoscaler`.
+Compose services: `postgres` (with pgvector), `redis`, `rabbitmq`, a one-shot `migrate` (schema, syncs `config/sites.yaml` into the `sites` table, seeds the two users; API and workers wait for it), `api` (FastAPI), `worker` (Celery, scaled; queues `crawl` and `index`), `query-worker` (Celery, queue `query`: model work the API waits for), `ui` (nginx serving the React build, proxying `/api`), `testsite` (a local site we control), and the opt-in `autoscaler`.
 
 **A URL's life.** `POST /crawls` or the CLI calls `worker/runs.py:start_crawl`. It creates the crawl row, passes the seeds through the frontier and sends one Celery job per URL to RabbitMQ. A worker runs `worker/pipeline.py:process(job)`:
 
@@ -78,6 +78,12 @@ Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema,
 
 Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` and `COMPLIANCE.md`. Saved HTML for the unit tests is in `tests/fixtures/<site key>/`. `scripts/fetch_fixtures.py` re-fetches it and renders JavaScript pages through the crawler's own `BrowserFetcher`, so a fixture is exactly what a worker sees. `tests/unit/test_site_selectors.py` fails if any field, remove or title selector in `sites.yaml` matches nothing on a saved page.
 
+**Phase 2 (RAG)** (`rag/`, `ai/`, `prompts/`). Models are free only: chat through Gemini or Groq (keys in the git-ignored `.env`), embeddings local with fastembed (`BAAI/bge-small-en-v1.5`, 384 dimensions). Every model call goes through `ai/client.py: ModelClient`, which rate-limits and records calls in a ledger; tests use `ai/fake.py`.
+- **Indexing:** a crawl that stores a new version sends an `index.version` job to the `index` queue. `rag/indexing.py` chunks the version (`rag/chunker.py`, settings `small` and `large`, `CHUNK_SETTINGS`), embeds the chunks (with an `embedding_cache` keyed by text hash) and replaces that page's chunks in one transaction (`storage/chunks.py`). Failed jobs go to the same dead-letter table with `kind = 'index'`. Embedding is slow on CPU (about 1 small chunk a second per worker).
+- **Query path:** the API never loads a model. `/search/hybrid` and `/ask` send a job to the `query` queue, served by the separate `query-worker` service, and wait for the result through the Redis result backend (`rag/service.py: CeleryQueryRunner`); 503 when no worker answers. Tests swap in `LocalQueryRunner`.
+- **Retrieval** (`rag/retrieval.py`): a keyword side (OR of the question's words, ranked by distinct words matched, then title share and `ts_rank_cd`, ignoring task words and site names) and an HNSW vector side, fused by RRF. `/ask` caps each site at half the sources so that answers can compare sites.
+- **Answers** (`rag/answer.py`, prompt `prompts/answer_rag.md`): the model answers in JSON from numbered chunks; the server drops citations of chunks it did not retrieve and returns `refused: true` when nothing supports an answer.
+
 **API** (`api/`): JWT auth with two roles, `admin` and `viewer`. Only `/health` and the login are public. `tests/integration/test_api_roles.py` holds a matrix of every route and its role and fails when a route is missing, so add new routes there. Search uses a PostgreSQL GIN full-text index with `ts_headline` snippets.
 
 **UI** (`ui/src/`): every request goes through `api.ts`. Live data uses `usePolling` (3 s; pauses while the tab is hidden; reloads at once when its loader changes). `<AdminOnly>` hides admin actions from viewers, and the API enforces the roles anyway. UI tests replace `fetch` with `fakeApi` from `test-utils.tsx`.
@@ -94,6 +100,8 @@ Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` a
 - A crawl with status `failed` means it was cancelled by hand. Workers drop its jobs, and dead-letter retries for it are refused with 409.
 - `POST /crawls` refuses (409) a second whole-site crawl of a site while one is queued or running, using a per-site advisory lock. Crawls with custom seeds (demos, CLI) are exempt.
 - Schema changes need an Alembic migration in `storage/migrations/versions/`. `test_migrations.py` checks that the migrations match the models.
+- The HNSW index is used only while the vector search orders by distance alone on `chunks` (the materialised CTE in `rag/retrieval.py: _VECTOR`). Adding a tie-breaker or joining `pages` inside it makes PostgreSQL sort every chunk instead.
+- Model keys live only in `.env`: never commit, log or echo them.
 - Never bypass a site's bot protection or robots.txt: the assignment forbids it. Every request sends `USER_AGENT`, which must identify the project.
 - Probe a candidate site with the real `USER_AGENT`, not a browser one. Some sites serve different HTML to crawler-looking agents: AniList sends pre-rendered pages to any agent that names a contact, which is why it is not the JavaScript site.
 - `http_fetch_robots()` takes the robots.txt URL itself: pass it through `robots_url()` first, or it parses the home page as rules and allows everything.
@@ -103,6 +111,6 @@ Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` a
 
 ## Workflow
 
-- Work on branch `phase-1`, with one commit per finished tracker task, after lint, types and tests pass and the task's row is marked done.
+- Work on the phase's branch (`phase-2` now), with one commit per finished tracker task, after lint, types and tests pass and the task's row is marked done.
 - Do not push; the user pushes.
 - `main` gets only the final merge.
