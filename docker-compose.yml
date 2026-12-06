@@ -40,9 +40,9 @@ x-app-env: &app-env
 # so the API never holds a model key. Empty values fall back to the defaults
 # in config.py. Keys come from .env (never committed).
 x-model-env: &model-env
-  ANSWER_MODEL: ${ANSWER_MODEL:-gemini:gemini-3.5-flash}
+  ANSWER_MODEL: ${ANSWER_MODEL:-groq:openai/gpt-oss-120b}
   EXTRACT_MODEL: ${EXTRACT_MODEL:-gemini:gemini-3.5-flash-lite}
-  JUDGE_MODEL: ${JUDGE_MODEL:-groq:openai/gpt-oss-120b}
+  JUDGE_MODEL: ${JUDGE_MODEL:-groq:qwen/qwen3.8-27b}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

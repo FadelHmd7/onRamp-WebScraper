@@ -14,3 +14,6 @@ build/
 *.pdf
 !docs/**/*.pdf
 backups/
+
+# Evaluation cache (answers and judge verdicts); results themselves are committed
+eval/results/cache/

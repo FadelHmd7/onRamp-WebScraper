@@ -71,9 +71,9 @@ class Settings(BaseSettings):
 
     # Phase 2 models (ai/). Each role is "provider:model"; the providers are in
     # ai/providers.py. Every provider is free to use: see docs/DECISIONS.md.
-    answer_model: str = "gemini:gemini-3.5-flash"
+    answer_model: str = "groq:openai/gpt-oss-120b"
     extract_model: str = "gemini:gemini-3.5-flash-lite"
-    judge_model: str = "groq:openai/gpt-oss-120b"
+    judge_model: str = "groq:qwen/qwen3.8-27b"
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None

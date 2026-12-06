@@ -168,7 +168,7 @@ def test_switching_provider_is_only_configuration(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("EXTRACT_MODEL", "groq:qwen/qwen3.8-27b")
     client = build_client(Settings(_env_file=None))
     assert client.model_for("extract") == "groq:qwen/qwen3.8-27b"
-    assert client.model_for("answer") == "gemini:gemini-3.5-flash"
+    assert client.model_for("answer") == "groq:openai/gpt-oss-120b"
 
 
 def test_a_missing_key_fails_on_use_not_at_startup(monkeypatch: pytest.MonkeyPatch) -> None:
