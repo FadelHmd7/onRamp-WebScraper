@@ -15,7 +15,8 @@ The settings below are what make a killed worker safe:
   5 s it is back in the queue within about 10-15 s.
 
 The crawl work itself is in ``worker/pipeline.py``; this module only adapts
-it to Celery.
+it to Celery. Phase 2 adds the ``index`` queue (``rag/indexing.py``): each
+new document version is chunked and embedded there, apart from crawling.
 """
 
 from functools import lru_cache
@@ -32,6 +33,7 @@ from redis.exceptions import RedisError
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from onramp_scraper.config import get_settings
+from onramp_scraper.rag.indexing import IndexContext, IndexJob, process_index_job
 from onramp_scraper.sites import load_sites
 from onramp_scraper.storage.db import get_engine
 from onramp_scraper.worker.heartbeat import Heartbeat
@@ -39,6 +41,7 @@ from onramp_scraper.worker.pipeline import CrawlContext, Job, process
 from onramp_scraper.worker.runtime import build_context
 
 CRAWL_QUEUE = "crawl"
+INDEX_QUEUE = "index"
 
 settings = get_settings()
 app = Celery("onramp_scraper", broker=settings.broker_url)
@@ -56,6 +59,7 @@ app.conf.update(
     # A job that hangs is interrupted (counts as a failed attempt), then killed.
     task_soft_time_limit=settings.task_soft_time_limit,
     task_time_limit=settings.task_soft_time_limit + 30,
+    task_routes={"index.version": {"queue": INDEX_QUEUE}},
 )
 
 # Errors of our own infrastructure, not of the page: PostgreSQL or Redis is
@@ -81,6 +85,34 @@ def context() -> CrawlContext:
         get_engine(),
         Redis.from_url(settings.redis_url),
         send_jobs,
+        index_new_version,
+    )
+
+
+def send_index_job(job: IndexJob, delay: float = 0.0) -> None:
+    index_version.apply_async(kwargs={"job": job.to_message()}, countdown=max(delay, 0.0))
+
+
+def index_new_version(version_id: int) -> None:
+    send_index_job(IndexJob(version_id))
+
+
+@lru_cache
+def index_context() -> IndexContext:
+    """The embedding model loads on the first job that needs it (a few seconds)."""
+    from redis import Redis
+    from sqlalchemy.orm import sessionmaker
+
+    from onramp_scraper.ai.factory import build_client
+
+    engine = get_engine()
+    return IndexContext(
+        sessions=sessionmaker(bind=engine, expire_on_commit=False),
+        models=build_client(settings, engine=engine, redis=Redis.from_url(settings.redis_url)),
+        sites=load_sites(),
+        send=send_index_job,
+        settings=tuple(settings.chunk_settings),
+        retry=context().retry,
     )
 
 
@@ -98,6 +130,20 @@ def crawl_page(self: Task[Any, Any], job: dict[str, Any]) -> dict[str, Any]:
     redelivered = bool((self.request.delivery_info or {}).get("redelivered"))
     result = process(Job.from_message(job), context(), redelivered=redelivered)
     return {"status": result.status, "reason": result.reason, "children": len(result.children)}
+
+
+@app.task(
+    name="index.version",
+    autoretry_for=INFRASTRUCTURE_ERRORS,
+    retry_backoff=5,
+    retry_backoff_max=300,
+    retry_jitter=True,
+    max_retries=12,
+)
+def index_version(job: dict[str, Any]) -> dict[str, Any]:
+    """Chunk and embed one document version (rag/indexing.py)."""
+    result = process_index_job(IndexJob.from_message(job), index_context())
+    return {"status": result.status, "chunks": result.chunks, "embedded": result.embedded}
 
 
 # ---------------------------------------------------------------- heartbeat

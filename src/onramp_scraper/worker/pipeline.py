@@ -74,6 +74,8 @@ class Job:
 
 # Sends jobs to the queue, optionally after a delay in seconds.
 Enqueue = Callable[[list[Job], float], None]
+# Sends an indexing job for a new document version (Phase 2, rag/indexing.py).
+IndexVersion = Callable[[int], None]
 
 
 @dataclass
@@ -86,6 +88,7 @@ class CrawlContext:
     sites: dict[str, SiteConfig]
     enqueue: Enqueue
     retry: RetryPolicy = field(default_factory=RetryPolicy)
+    index: IndexVersion | None = None  # None: new versions are not indexed (Phase 1 tests)
 
 
 @dataclass
@@ -295,6 +298,13 @@ def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) ->
         # Not stored, but its links are still real links.
         return Handled("skipped", f"invalid document: {exc.reason}", candidates, job.depth + 1)
     status = "fetched" if saved.decision.is_new_version else "unchanged"
+    if saved.decision.is_new_version and saved.version_id is not None and ctx.index:
+        # After the commit, so the job finds the version. A lost send is not
+        # lost work: the backfill CLI indexes every version still without chunks.
+        try:
+            ctx.index(saved.version_id)
+        except Exception:
+            log.exception("could not send the indexing job for %s", job.url)
     return Handled(status, saved.decision.reason, candidates, job.depth + 1)
 
 

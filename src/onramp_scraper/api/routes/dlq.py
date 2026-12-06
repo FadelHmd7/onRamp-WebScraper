@@ -1,4 +1,4 @@
-"""The dead-letter queue: URLs that failed every attempt (admin only)."""
+"""The dead-letter queue: crawl and indexing jobs that failed every attempt (admin only)."""
 
 import uuid
 from datetime import datetime
@@ -21,11 +21,16 @@ from onramp_scraper.worker.runs import CrawlCancelled, retry_dead_letter
 router = APIRouter(prefix="/dlq", tags=["dead-letter queue"])
 
 Status = Literal["dead", "retried", "resolved"]
+Kind = Literal["crawl", "index"]
 
 
 class DeadLetter(BaseModel):
     id: int
-    crawl_id: uuid.UUID
+    kind: Kind = Field(
+        description="crawl: a URL in a crawl; index: chunking and embedding a document version"
+    )
+    crawl_id: uuid.UUID | None = Field(description="The crawl, for a crawl job")
+    version_id: int | None = Field(description="The document version, for an indexing job")
     site: str
     url: str
     depth: int
@@ -37,14 +42,18 @@ class DeadLetter(BaseModel):
     )
     failed_at: datetime
     retried_at: datetime | None
-    crawl_status: str = Field(description="Its crawl's status; a cancelled crawl is 'failed'")
-    retryable: bool = Field(description="dead, and its crawl was not cancelled")
+    crawl_status: str | None = Field(
+        description="Its crawl's status (a cancelled crawl is 'failed'); none for an indexing job"
+    )
+    retryable: bool = Field(description="dead, and its crawl (if any) was not cancelled")
 
 
-def _out(row: DeadLetterRow, crawl_status: str) -> DeadLetter:
+def _out(row: DeadLetterRow, crawl_status: str | None) -> DeadLetter:
     return DeadLetter(
         id=row.id,
+        kind=row.kind,  # type: ignore[arg-type]  # checked by a database constraint
         crawl_id=row.crawl_id,
+        version_id=row.version_id,
         site=row.site_key,
         url=row.url,
         depth=row.depth,
@@ -60,7 +69,7 @@ def _out(row: DeadLetterRow, crawl_status: str) -> DeadLetter:
 
 
 def _crawl_statuses(session: Session, rows: list[DeadLetterRow]) -> dict[uuid.UUID, str]:
-    ids = {r.crawl_id for r in rows}
+    ids = {r.crawl_id for r in rows if r.crawl_id is not None}
     if not ids:
         return {}
     found = session.execute(select(Crawl.id, Crawl.status).where(Crawl.id.in_(ids)))
@@ -78,7 +87,7 @@ def list_dead_letters(
     """Failed jobs, most recent first. By default only those waiting for a retry."""
     rows, total = store.list_dead(session, dlq_status, limit, offset)
     statuses = _crawl_statuses(session, rows)
-    items = [_out(r, statuses[r.crawl_id]) for r in rows]
+    items = [_out(r, statuses.get(r.crawl_id) if r.crawl_id else None) for r in rows]
     return Page(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -91,7 +100,8 @@ def retry(
     session: SessionDep,
     ctx: Annotated[CrawlContext, Depends(crawl_context)],
 ) -> DeadLetter:
-    """Send a failed job again. It runs with fresh attempts in its original crawl.
+    """Send a failed job again, with fresh attempts: a crawl job in its original
+    crawl, an indexing job for its document version.
 
     On success its status becomes "resolved"; if it fails every attempt again,
     it returns to "dead". 409 if it is not waiting (already retried or resolved),
@@ -113,4 +123,7 @@ def retry(
     refreshed = session.get(DeadLetterRow, dead_letter_id)
     if refreshed is None:  # cannot happen: rows are never deleted
         raise HTTPException(status_code=404, detail="No such dead letter")
-    return _out(refreshed, _crawl_statuses(session, [refreshed])[refreshed.crawl_id])
+    crawl_id = refreshed.crawl_id
+    return _out(
+        refreshed, _crawl_statuses(session, [refreshed]).get(crawl_id) if crawl_id else None
+    )

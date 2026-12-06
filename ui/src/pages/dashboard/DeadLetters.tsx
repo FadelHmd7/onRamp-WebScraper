@@ -129,6 +129,7 @@ export function DeadLetters({
                 <tr key={d.id}>
                   <td className="url">
                     {d.url}
+                    {d.kind === "index" && <span className="badge">indexing</span>}
                     {sent.has(d.id) && <span className="badge bad">failed again</span>}
                     {d.retryable === false && <span className="badge">crawl cancelled</span>}
                   </td>

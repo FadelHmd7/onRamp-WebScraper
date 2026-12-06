@@ -1,8 +1,11 @@
-"""The dead-letter queue: URLs that failed every attempt, kept for an admin to retry.
+"""The dead-letter queue: jobs that failed every attempt, kept for an admin to retry.
 
 A row's status moves ``dead`` -> ``retried`` (an admin sent it again) ->
 ``resolved`` (the retry succeeded), or back to ``dead`` if it failed again.
-One row per ``(crawl_id, url)``, so a URL that dies twice updates its row.
+
+Two kinds of job land here. A crawl job (a URL in a crawl) has one row per
+``(crawl_id, url)``; an indexing job (chunk and embed one document version,
+Phase 2) has one row per ``version_id``. A job that dies twice updates its row.
 """
 
 import uuid
@@ -49,6 +52,28 @@ def bury(
     )
 
 
+def bury_index(
+    session: Session, *, version_id: int, site_key: str, url: str, attempts: int, error: str
+) -> None:
+    """An indexing job failed every attempt."""
+    values = {"attempts": attempts, "last_error": error, "status": "dead",
+              "failed_at": datetime.now(UTC)}  # fmt: skip
+    session.execute(
+        insert(DeadLetter)
+        .values(kind="index", version_id=version_id, site_key=site_key, url=url, depth=0, **values)
+        .on_conflict_do_update(constraint="uq_dead_letters_version_id", set_=values)
+    )
+
+
+def resolve_index(session: Session, version_id: int) -> None:
+    """A retried indexing job succeeded: it leaves the queue."""
+    session.execute(
+        update(DeadLetter)
+        .where(DeadLetter.version_id == version_id, DeadLetter.status == "retried")
+        .values(status="resolved")
+    )
+
+
 def resolve(session: Session, crawl_id: uuid.UUID, url: str) -> None:
     """A retried URL succeeded: it leaves the queue."""
     session.execute(
@@ -73,14 +98,15 @@ def take_for_retry(session: Session, dead_letter_id: int) -> DeadLetter | None:
     ).one_or_none()
     if row is None or row.status != "dead":
         return None
-    if crawls.is_cancelled(session, row.crawl_id):
+    if row.crawl_id is not None and crawls.is_cancelled(session, row.crawl_id):
         raise CrawlCancelled(row.crawl_id)
     row.status = "retried"
     row.retried_at = datetime.now(UTC)
-    crawls.set_url_status(
-        session, row.crawl_id, row.url, depth=row.depth, status="queued", attempts=0
-    )
-    crawls.reopen(session, row.crawl_id)
+    if row.crawl_id is not None:  # a crawl job: its URL is queued in its crawl again
+        crawls.set_url_status(
+            session, row.crawl_id, row.url, depth=row.depth, status="queued", attempts=0
+        )
+        crawls.reopen(session, row.crawl_id)
     return row
 
 
@@ -123,6 +149,8 @@ def _return_to_queue(session: Session, row: DeadLetter) -> bool:
         return False
     row.status = "dead"
     row.retried_at = None
+    if row.crawl_id is None:
+        return True
     crawls.set_url_status(
         session,
         row.crawl_id,

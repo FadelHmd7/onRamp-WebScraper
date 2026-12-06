@@ -78,7 +78,11 @@ export interface Health {
 
 export interface DeadLetter {
   id: number;
-  crawl_id: string;
+  /** crawl: a URL in a crawl; index: chunking and embedding a document version. */
+  kind?: "crawl" | "index";
+  /** Empty for an indexing job. */
+  crawl_id: string | null;
+  version_id?: number | null;
   site: string;
   url: string;
   attempts: number;

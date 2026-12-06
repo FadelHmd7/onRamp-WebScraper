@@ -83,7 +83,9 @@ def start_crawl(
 
 
 def retry_dead_letter(ctx: CrawlContext, dead_letter_id: int) -> bool:
-    """Send a dead URL again (admin action). False if it is not in the dead-letter queue.
+    """Send a dead job again (admin action). False if it is not in the dead-letter queue.
+
+    A crawl job goes back to its crawl; an indexing job is sent for its version.
 
     The row is committed as "retried" before the job is sent; otherwise a fast
     worker could pick the job up, still see "dead", and drop it. If sending
@@ -94,9 +96,15 @@ def retry_dead_letter(ctx: CrawlContext, dead_letter_id: int) -> bool:
         row = dead_letters.take_for_retry(session, dead_letter_id)
         if row is None:
             return False
+        version_id = row.version_id if row.kind == "index" else None
         job = Job(str(row.crawl_id), row.site_key, row.url, row.depth)
     try:
-        ctx.enqueue([job], 0.0)
+        if version_id is not None:  # an indexing job (Phase 2)
+            if ctx.index is None:
+                raise RuntimeError("indexing jobs cannot be sent from here")
+            ctx.index(version_id)
+        else:
+            ctx.enqueue([job], 0.0)
     except Exception:
         with ctx.sessions.begin() as session:
             dead_letters.put_back(session, dead_letter_id)

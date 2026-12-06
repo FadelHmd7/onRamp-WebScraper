@@ -43,6 +43,7 @@ CRAWL_STATUSES = ("queued", "running", "finished", "failed")
 URL_STATUSES = ("queued", "fetched", "unchanged", "skipped", "failed", "dead")
 PAGE_STATUSES = ("active", "removed")
 DEAD_LETTER_STATUSES = ("dead", "retried", "resolved")
+DEAD_LETTER_KINDS = ("crawl", "index")
 ROLES = ("admin", "viewer")
 
 # The embedding model's output size: BAAI/bge-small-en-v1.5 (config.embedding_model).
@@ -217,17 +218,33 @@ class Link(Base):
 
 
 class DeadLetter(Base):
-    """A URL that failed every attempt in a crawl. Admins can retry it."""
+    """A job that failed every attempt. Admins can retry it.
+
+    ``kind`` says which: ``crawl`` (a URL in a crawl, keyed on crawl and URL)
+    or ``index`` (chunking and embedding one document version, keyed on the
+    version; ``crawl_id`` is empty and ``url`` is the page's).
+    """
 
     __tablename__ = "dead_letters"
     __table_args__ = (
         UniqueConstraint("crawl_id", "url", name="uq_dead_letters_crawl_id_url"),
+        UniqueConstraint("version_id", name="uq_dead_letters_version_id"),
         CheckConstraint(_one_of("status", DEAD_LETTER_STATUSES), name="status"),
+        CheckConstraint(_one_of("kind", DEAD_LETTER_KINDS), name="kind"),
+        CheckConstraint(
+            "(kind = 'crawl' AND crawl_id IS NOT NULL) "
+            "OR (kind = 'index' AND version_id IS NOT NULL)",
+            name="kind_key",
+        ),
         Index("ix_dead_letters_status_failed_at", "status", "failed_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    crawl_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("crawls.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16), server_default="crawl")
+    crawl_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("crawls.id", ondelete="CASCADE"))
+    version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE")
+    )
     site_key: Mapped[str] = mapped_column(ForeignKey("sites.key"))
     url: Mapped[str] = mapped_column(Text)
     depth: Mapped[int] = mapped_column(Integer)

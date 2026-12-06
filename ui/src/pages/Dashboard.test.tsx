@@ -226,6 +226,13 @@ describe("Dashboard", () => {
     expect(api.calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("marks an indexing job in the dead-letter queue and lets it be retried", async () => {
+    const indexing = { ...DEAD, kind: "index", crawl_id: null, version_id: 42, retryable: true };
+    dashboardAs("admin", { "/dlq": dlqBy({ dead: [indexing] }) });
+    expect(await retryButtonFor(DEAD.url)).toBeEnabled();
+    expect(screen.getByText("indexing")).toBeInTheDocument();
+  });
+
   it("explains a 409 when the crawl was cancelled after the page loaded", async () => {
     dashboardAs("admin", {
       "POST /dlq/7/retry": [409, { detail: "its crawl c1 was cancelled, so the job cannot run again" }],

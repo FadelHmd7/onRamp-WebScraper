@@ -95,7 +95,7 @@ COPY --chown=app:app config ./config
 USER app
 # %h is the container hostname, so every scaled worker has a unique name.
 CMD ["celery", "--app", "onramp_scraper.worker.app", "worker", \
-     "--hostname", "worker@%h", "--queues", "crawl", \
+     "--hostname", "worker@%h", "--queues", "crawl,index", \
      "--concurrency", "1", "--prefetch-multiplier", "1", "--loglevel", "INFO"]
 
 # ---------------------------------------------------------------- testsite

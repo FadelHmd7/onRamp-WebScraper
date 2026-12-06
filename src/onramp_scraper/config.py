@@ -89,6 +89,24 @@ class Settings(BaseSettings):
     # Local embeddings (fastembed, ONNX on CPU). The worker image has the model built in.
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_cache_dir: Path | None = None
+    # Retrieval (rag/). Every new version is chunked with each setting in
+    # CHUNK_SETTINGS (rag/chunker.py: small, large); searches and answers use
+    # RETRIEVAL_SETTING unless a request names another.
+    chunk_settings: list[str] = Field(default_factory=lambda: ["small", "large"])
+    retrieval_setting: str = "small"
+    # How long the API waits for a worker to embed a query or write an answer.
+    query_timeout: float = Field(default=180.0, gt=0)
+
+    @model_validator(mode="after")
+    def chunk_settings_exist(self) -> "Settings":
+        from onramp_scraper.rag.chunker import SETTINGS
+
+        unknown = set(self.chunk_settings) - set(SETTINGS)
+        if unknown or not self.chunk_settings:
+            raise ValueError(f"CHUNK_SETTINGS must name settings from {sorted(SETTINGS)}")
+        if self.retrieval_setting not in self.chunk_settings:
+            raise ValueError("RETRIEVAL_SETTING must be one of CHUNK_SETTINGS")
+        return self
 
     @field_validator("answer_model", "extract_model", "judge_model")
     @classmethod

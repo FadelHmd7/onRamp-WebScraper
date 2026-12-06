@@ -31,7 +31,10 @@ from onramp_scraper.storage.users import SeedUser, seed_users
 from onramp_testsite import app as testsite
 
 # Everything that crawls write; sites and users are kept.
-CRAWL_TABLES = "links, document_versions, fetches, crawl_urls, dead_letters, pages, crawls"
+CRAWL_TABLES = (
+    "chunks, embedding_cache, links, document_versions, fetches, crawl_urls, dead_letters, "
+    "pages, crawls"
+)
 
 
 @pytest.fixture(scope="module")
