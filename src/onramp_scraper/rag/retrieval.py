@@ -3,10 +3,14 @@
 Two queries on the ``chunks`` table, each taking the best ``candidates``:
 
 - **keyword**: the chunk's generated ``tsvector`` (GIN index) against the
-  question, ranked with ``ts_rank_cd``. The question's words are joined with
-  OR, not AND: a natural question ("who directed One Piece?") rarely has all
-  its words in one chunk, and ``ts_rank_cd`` still ranks chunks with more of
-  them first. Quoted phrases stay phrases.
+  question. The question's words are joined with OR, not AND: a natural
+  question ("who directed One Piece?") rarely has all its words in one chunk.
+  Chunks are ranked by how many *different* words of the question they
+  contain, then by ``ts_rank_cd`` (cover density); ``ts_rank_cd`` alone put
+  lists repeating "One Piece" forty times above the chunk that also had
+  "studio" and "TV series". The score is ``words + density``, density being
+  ``rank / (rank + 1)`` in [0, 1): 5.3 means five words matched. Quoted
+  phrases stay phrases.
 - **vector**: cosine distance between the question's embedding and the
   chunk's (HNSW index). With a site filter, pgvector's iterative scan keeps
   reading the index until enough chunks of that site are found.
@@ -40,14 +44,24 @@ _FILTER = """
 # websearch_to_tsquery parses the question (phrases, -exclusions); its ANDs are
 # turned into ORs (see the module docstring).
 _KEYWORD = f"""
-    SELECT c.id, ts_rank_cd(c.search, query) AS score
-    FROM chunks c
-    CROSS JOIN LATERAL to_tsquery(
-        'english', replace(CAST(websearch_to_tsquery('english', :q) AS text), ' & ', ' | ')
-    ) AS query
-    {_FILTER}
-      AND c.search @@ query
-    ORDER BY score DESC, c.id
+    WITH q AS (
+        SELECT to_tsquery('english', replace(
+                   CAST(websearch_to_tsquery('english', :q) AS text), ' & ', ' | ')) AS query,
+               tsvector_to_array(to_tsvector('english', :q)) AS words
+    ),
+    hits AS (
+        SELECT c.id,
+               cardinality(ARRAY(SELECT unnest(tsvector_to_array(c.search))
+                                 INTERSECT SELECT unnest(q.words))) AS matched,
+               ts_rank_cd(c.search, q.query, 32) AS density
+        FROM chunks c
+        CROSS JOIN q
+        {_FILTER}
+          AND c.search @@ q.query
+    )
+    SELECT id, matched + density AS score
+    FROM hits
+    ORDER BY score DESC, id
     LIMIT :n
 """  # noqa: S608
 

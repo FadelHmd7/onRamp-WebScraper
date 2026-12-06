@@ -50,6 +50,9 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"onramp_scraper.prompts" = ["*.md"]
+
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
 line-length = 100

@@ -1,11 +1,12 @@
-"""Phase 2 retrieval: hybrid search over chunks (and, from R6, cited answers).
+"""Phase 2 retrieval: hybrid search over chunks, and cited answers.
 
-The query's embedding is computed by a worker (the ``query`` queue); the API
-waits for it, then runs both searches in PostgreSQL. 503 when no worker
-answers in time.
+Model work runs on a worker (the ``query`` queue) and the API waits for it:
+for ``/search/hybrid`` only the query's embedding (both searches then run
+here, in PostgreSQL); for ``/ask`` the whole retrieve-and-answer. 503 when no
+worker answers in time or the model fails.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -31,7 +32,9 @@ class HybridHit(BaseModel):
     text: str = Field(description="The chunk, its heading path on the first line")
     fused_score: float = Field(description="Reciprocal rank fusion: sum of 1 / (60 + rank)")
     keyword_rank: int | None = Field(description="Rank in the keyword list; null if absent")
-    keyword_score: float | None = Field(description="ts_rank_cd of the keyword match")
+    keyword_score: float | None = Field(
+        description="Question words matched, plus cover density in [0, 1)"
+    )
     vector_rank: int | None = Field(description="Rank in the vector list; null if absent")
     vector_score: float | None = Field(description="Cosine similarity to the query")
 
@@ -89,3 +92,68 @@ def search_hybrid(
         for r in results
     ]
     return HybridResults(query=q, setting=chosen, site=site, items=items)
+
+
+# ---------------------------------------------------------------- /ask
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=500)
+    mode: Literal["rag"] = Field("rag", description="rag: hybrid retrieval over chunks")
+    site: str | None = Field(None, description="Only this site's pages")
+    setting: str | None = Field(None, description=f"Chunking setting: {', '.join(SETTINGS)}")
+    top_k: int = Field(8, ge=1, le=20, description="How many chunks the model is given")
+
+
+class AskCitation(BaseModel):
+    number: int = Field(description="The [n] in the answer")
+    chunk_id: int
+    document_id: int
+    url: str
+    title: str
+    site: str
+    heading_path: list[str]
+    snippet: str
+
+
+class AskSource(BaseModel):
+    number: int = Field(description="Its number in the prompt (not the answer's)")
+    chunk_id: int
+    document_id: int
+    version: int
+    url: str
+    title: str
+    site: str
+    heading_path: list[str]
+    text: str
+    fused_score: float
+    keyword_rank: int | None
+    keyword_score: float | None
+    vector_rank: int | None
+    vector_score: float | None
+
+
+class AskResponse(BaseModel):
+    question: str
+    mode: str
+    answer: str
+    refused: bool = Field(description="True when the sources do not contain the answer")
+    refusal_reason: Literal["no_sources", "not_in_sources", "uncited"] | None
+    citations: list[AskCitation]
+    sources: list[AskSource] = Field(description="Every chunk the model was given")
+    dropped_citations: list[int] = Field(description="Cited numbers that matched no source")
+    model: str
+    elapsed_ms: int
+
+
+@router.post("/ask", response_model=AskResponse)
+def ask(_: CurrentUser, runner: RunnerDep, body: AskRequest) -> AskResponse:
+    """Answer from the indexed pages only, citing each fact's source (URL and snippet)."""
+    if body.setting is not None and body.setting not in SETTINGS:
+        raise HTTPException(status_code=422, detail=f"unknown setting {body.setting!r}")
+    request = body.model_dump()
+    request["site"] = body.site or None
+    try:
+        return AskResponse.model_validate(runner.ask(request))
+    except QueryUnavailable as exc:
+        raise unavailable(exc) from None

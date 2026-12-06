@@ -22,7 +22,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from onramp_scraper.ai.client import ModelClient
-from onramp_scraper.ai.fake import FakeEmbedder
+from onramp_scraper.ai.fake import FakeChat, FakeEmbedder
 from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.api.app import create_app
 from onramp_scraper.api.deps import get_query_runner, get_sessions
@@ -126,7 +126,9 @@ def api(sessions: sessionmaker[Session]) -> Iterator[TestClient]:
     # No RabbitMQ management API in tests: an empty queue (test_api_health swaps it).
     app.dependency_overrides[get_queue_probe] = lambda: lambda: QueueDepth(0, 0, 0)
     # No workers in tests: model work runs here, with fake models (tests may swap it).
-    models = ModelClient({}, FakeEmbedder(dim=EMBEDDING_DIMENSIONS), MemoryLedger())
+    models = ModelClient(
+        {"answer": FakeChat()}, FakeEmbedder(dim=EMBEDDING_DIMENSIONS), MemoryLedger()
+    )
     app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(sessions, models)
     with TestClient(app) as client:
         yield client

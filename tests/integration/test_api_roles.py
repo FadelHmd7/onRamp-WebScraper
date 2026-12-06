@@ -36,6 +36,7 @@ MATRIX: dict[tuple[str, str], Access] = {
     ("GET", "/documents/{document_id}/versions/{version}"): "viewer",
     ("GET", "/search"): "viewer",
     ("GET", "/search/hybrid"): "viewer",
+    ("POST", "/ask"): "viewer",
     ("GET", "/dlq"): "admin",
     ("POST", "/dlq/{dead_letter_id}/retry"): "admin",
 }
@@ -49,7 +50,10 @@ PATH_VALUES = {
     "version": "1",
     "dead_letter_id": "999999",
 }
-BODIES = {("POST", "/crawls"): {"site": "no-such-site"}}
+BODIES = {
+    ("POST", "/crawls"): {"site": "no-such-site"},
+    ("POST", "/ask"): {"question": "anything?"},  # an empty index: refused, no model call
+}
 QUERIES = {("GET", "/search"): {"q": "anything"}, ("GET", "/search/hybrid"): {"q": "anything"}}
 
 

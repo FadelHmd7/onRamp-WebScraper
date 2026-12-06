@@ -174,6 +174,17 @@ def embed_query(query: str) -> dict[str, Any]:
     return {"vector": query_runner().embed_query(query)}
 
 
+@app.task(name="rag.ask", ignore_result=False)
+def ask(request: dict[str, Any]) -> dict[str, Any]:
+    """A cited answer, for POST /ask; a model failure is returned, not raised."""
+    from onramp_scraper.rag.service import QueryUnavailable
+
+    try:
+        return query_runner().ask(request)
+    except QueryUnavailable as exc:
+        return {"error": str(exc)}
+
+
 # ---------------------------------------------------------------- heartbeat
 # worker_process_init runs in the process that executes jobs, after the fork.
 

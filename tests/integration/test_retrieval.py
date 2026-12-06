@@ -1,4 +1,4 @@
-"""R5: hybrid retrieval over indexed chunks, and GET /search/hybrid.
+"""R5/R6: hybrid retrieval over indexed chunks, GET /search/hybrid and POST /ask.
 
 Documents are inserted directly, then indexed by the real indexing code with
 a fake embedder that knows one synonym ("buccaneer" means "pirate"), so the
@@ -15,7 +15,8 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from onramp_scraper.ai.client import ModelClient
-from onramp_scraper.ai.fake import FakeEmbedder
+from onramp_scraper.ai.errors import ModelUnavailable
+from onramp_scraper.ai.fake import FakeChat, FakeEmbedder
 from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.api.deps import get_query_runner
 from onramp_scraper.rag.indexing import IndexContext, index_version
@@ -54,12 +55,15 @@ def models() -> ModelClient:
     return ModelClient({}, SynonymEmbedder(), MemoryLedger())
 
 
-@pytest.fixture
-def indexed(sessions: sessionmaker[Session], models: ModelClient) -> dict[str, int]:
-    """The documents, indexed in the small setting. Returns page ids by suffix."""
+def add_docs(
+    sessions: sessionmaker[Session],
+    models: ModelClient,
+    docs: dict[str, tuple[str, str, str]],
+) -> dict[str, int]:
+    """Insert one-paragraph pages and index them in the small setting; page ids by suffix."""
     ids: dict[str, int] = {}
     with sessions.begin() as session:
-        for suffix, (site, title, paragraph) in DOCS.items():
+        for suffix, (site, title, paragraph) in docs.items():
             page_id = session.scalar(
                 text(
                     "INSERT INTO pages (site_key, url, current_version) "
@@ -69,28 +73,34 @@ def indexed(sessions: sessionmaker[Session], models: ModelClient) -> dict[str, i
             )
             blocks = [{"type": "heading", "level": 1, "text": title},
                       {"type": "paragraph", "text": paragraph}]  # fmt: skip
-            session.execute(
+            version_id = session.scalar(
                 text(
                     "INSERT INTO document_versions (page_id, version, content_hash, title, "
                     "blocks, text_content, crawled_at) VALUES (:page, 1, :hash, :title, "
-                    "CAST(:blocks AS jsonb), :text, now())"
+                    "CAST(:blocks AS jsonb), :text, now()) RETURNING id"
                 ),
                 {
                     "page": page_id,
-                    "hash": suffix[0] * 64,
+                    "hash": suffix.ljust(64, "x")[:64],
                     "title": title,
                     "blocks": json.dumps(blocks),
                     "text": paragraph,
                 },
             )
-            ids[suffix] = page_id
+            ids[suffix] = version_id
     ctx = IndexContext(sessions=sessions, models=models, sites={},
                        send=lambda job, delay: None, settings=("small",))  # fmt: skip
-    with sessions() as session:
-        versions = session.scalars(text("SELECT id FROM document_versions")).all()
-    for version_id in versions:
+    for version_id in ids.values():
         assert index_version(ctx, version_id).status == "indexed"
-    return ids
+    with sessions() as session:
+        pages = dict(session.execute(text("SELECT id, page_id FROM document_versions")).all())
+    return {suffix: pages[version_id] for suffix, version_id in ids.items()}
+
+
+@pytest.fixture
+def indexed(sessions: sessionmaker[Session], models: ModelClient) -> dict[str, int]:
+    """The documents, indexed in the small setting. Returns page ids by suffix."""
+    return add_docs(sessions, models, DOCS)
 
 
 def search(
@@ -125,6 +135,18 @@ def test_an_exact_name_is_found_by_the_keyword_side(
 ) -> None:
     results = search(sessions, models, "Roronoa")
     assert results[0][0] == "zoro" and results[0][1] == 1
+
+
+def test_more_question_words_beat_one_word_repeated(
+    sessions: sessionmaker[Session], models: ModelClient
+) -> None:
+    add_docs(sessions, models, {
+        "list": ("ann", "Related", "Pirates. Pirates movie. Pirates special. Pirates recap. "
+                                   "Pirates film. Pirates again and pirates once more."),
+        "info": ("anisearch", "Information", "Pirates, a TV series by Toei Animation studio."),
+    })  # fmt: skip
+    results = search(sessions, models, "which studio made the pirates TV series?")
+    assert [r[0] for r in results if r[1] is not None][:2] == ["info", "list"]
 
 
 def test_the_site_filter_keeps_one_site(
@@ -204,3 +226,57 @@ def test_a_blank_site_means_every_site(hybrid_api: TestClient, indexed: dict[str
     body = response.json()
     assert body["site"] is None
     assert len({item["site"] for item in body["items"]}) == 3
+
+
+# ---------------------------------------------------------------- /ask (R6)
+
+
+def ask_api(api: TestClient, sessions: sessionmaker[Session], chat: FakeChat) -> TestClient:
+    models = ModelClient({"answer": chat}, SynonymEmbedder(), MemoryLedger())
+    api.app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(sessions, models)  # type: ignore[attr-defined]
+    return api
+
+
+def test_ask_returns_a_cited_answer(
+    api: TestClient, sessions: sessionmaker[Session], indexed: dict[str, int]
+) -> None:
+    def answer(messages: Sequence[object], json_mode: bool) -> str:
+        prompt = str(messages[0]["content"])  # type: ignore[index]
+        luffy = re.search(r"\[(\d+)\] site: ann \| url: https://example/ann/luffy", prompt)
+        assert luffy, prompt
+        return json.dumps({"answer": f"Luffy is the captain [{luffy.group(1)}][42].",
+                           "refused": False})  # fmt: skip
+
+    client = ask_api(api, sessions, FakeChat(answer))
+    response = client.post(
+        "/ask", json={"question": "Who captains the pirates?"}, headers=login(client, VIEWER)
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mode"] == "rag" and body["refused"] is False
+    assert body["answer"] == "Luffy is the captain [1]."
+    assert body["dropped_citations"] == [42]
+    [citation] = body["citations"]
+    assert citation["url"] == "https://example/ann/luffy"
+    assert citation["snippet"] == "Monkey D. Luffy captains a crew of pirates at sea."
+    assert len(body["sources"]) == 4 and body["model"] == "fake:fake-chat"
+
+
+def test_ask_keeps_a_refusal_a_refusal(
+    api: TestClient, sessions: sessionmaker[Session], indexed: dict[str, int]
+) -> None:
+    reply = json.dumps({"answer": "The sources do not say who wrote it.", "refused": True})
+    client = ask_api(api, sessions, FakeChat([reply]))
+    body = client.post("/ask", json={"question": "Who wrote Naruto?"},
+                       headers=login(client, VIEWER)).json()  # fmt: skip
+    assert body["refused"] is True and body["refusal_reason"] == "not_in_sources"
+    assert body["citations"] == []
+
+
+def test_ask_answers_503_when_the_model_is_down(
+    api: TestClient, sessions: sessionmaker[Session], indexed: dict[str, int]
+) -> None:
+    client = ask_api(api, sessions, FakeChat([ModelUnavailable("quota exhausted")]))
+    response = client.post("/ask", json={"question": "Who captains the pirates?"},
+                           headers=login(client, VIEWER))  # fmt: skip
+    assert response.status_code == 503 and "quota exhausted" in response.text
