@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M1 — R2 (structure-aware chunker).
+**Now:** M1 — R3 (indexing jobs).
 
 ---
 
@@ -34,8 +34,9 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 - [x] **R1 — Vector store.** pgvector in the existing PostgreSQL (image `pgvector/pgvector:pg16`, also in CI), justified against Qdrant. Migration: `chunks` (page, version id, version number, source URL, site, heading path, position, text, token count, content hash, chunking setting, `embedding vector(N)`, generated `tsvector` with GIN index) and `embedding_cache` keyed on `(model, content_hash)`. HNSW index on the embeddings.
   *Done when:* migrations apply in compose and CI; `test_migrations.py` passes; a nearest-neighbour query uses the HNSW index (`EXPLAIN`).
   *Result:* migration 0008 (`chunks` with `vector(384)` + HNSW cosine index + generated `tsvector` + GIN index, `embedding_cache` on `(model, content_hash)`), image `pgvector/pgvector:0.8.7-pg16` in compose, CI and the test commands. `test_migrations.py`: 10 passed, including the HNSW plan, keyword search on chunks and chunks deleted with their version; all 129 integration tests pass on the new image. The compose database moved from Alpine to Debian with its data: dumped first (`backups/`, git-ignored), `REINDEX DATABASE` (22 s) because glibc sorts `en_US.utf8` differently from musl, every table's row count unchanged.
-- [ ] **R2 — Chunker.** Structure-aware: splits on headings and blocks, carries the heading path, merges small blocks up to a token budget, splits long text on sentence boundaries with overlap, and splits tables only between rows with the header repeated. Two settings (for example ~250 and ~600 tokens).
+- [x] **R2 — Chunker.** Structure-aware: splits on headings and blocks, carries the heading path, merges small blocks up to a token budget, splits long text on sentence boundaries with overlap, and splits tables only between rows with the header repeated. Two settings (for example ~250 and ~600 tokens).
   *Done when:* unit tests on fixtures from every site: no table split mid-row, every chunk has document ID, version, URL and heading path, chunks never cross a top-level heading, both settings produce valid chunks.
+  *Result:* `rag/chunker.py`, settings `small` (200 tokens, 30 overlap) and `large` (450, 60). Sections at the shallowest heading below the title; deeper headings stay as text, and the packer breaks before a sub-heading so an AniChart card is never cut and keeps its show's name. Selector fields become a "Facts" section (ANN's staff and rating, aniSearch's genres and rating); a site's `index_fields` leaves out fields that repeat the text (AniChart's show lists). Token estimate checked against bge's tokenizer (1.0–1.22 real per estimated, factor 1.3). On the fixtures, ANN One Piece is 75 small / 32 large chunks, AniChart Fall 1999 49 / 16; none over budget. `tests/unit/test_chunker.py`: 47 tests (rules on built documents, then every fixture in both settings: valid chunks, rows whole, no text lost).
 - [ ] **R3 — Indexing jobs.** A Celery `index` queue (separate from crawling): `index_version(version_id)` chunks, embeds and stores. Sent automatically when a worker stores a new version, plus a CLI backfill for existing data. Embeddings come from `embedding_cache` when the chunk text was seen before. Model errors retry with the Phase 1 backoff and land in the dead-letter queue after the last attempt.
   *Done when:* backfill indexes the test site on 4 workers; running it twice makes no model calls the second time (ledger shows 0); a forced model failure ends in the dead-letter queue and retries from it.
 - [ ] **R4 — Re-indexing.** A new version re-chunks only that page; its old chunks are no longer retrieved (removed or marked not current, in the same transaction as the new ones).

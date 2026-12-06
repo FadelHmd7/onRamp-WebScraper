@@ -110,6 +110,7 @@ def _minimal_site(**overrides: Any) -> dict[str, Any]:
         {"unknown_option": True},  # typo in a key
         {"depth_limits": {"(unclosed": 1}},  # broken regex in a depth limit
         {"depth_limits": {"^/x": -1}},  # negative depth
+        {"index_fields": ["nope"]},  # indexes a field that is not defined
         {"follow": ["#relations >>> a"]},  # broken CSS selector
     ],
 )

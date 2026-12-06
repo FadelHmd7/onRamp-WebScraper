@@ -321,6 +321,8 @@ sites:
       shows: {selector: ".media-card .overlay .title", many: true}
       studios: {selector: ".media-card .overlay .studio", many: true}
       genres: {selector: ".media-card .genres .genre", many: true}
+    # The show lists repeat the cards; only the season name is new to the chunks.
+    index_fields: [season]
 
   # ------------------------------------------------------------ Site C: pagination
   - key: anisearch
@@ -399,6 +401,8 @@ sites:
       rating: {selector: "#ratingstats", pattern: '(\d\.\d\d) = \d+%', type: float}
       rating_percent: {selector: "#ratingstats", pattern: '= (\d+)%', type: int}
       description: {selector: '#description .textblock[lang="en"]'}
+    # Index pages' show lists and the English description repeat the page text.
+    index_fields: [type, episodes, status, studio, season, published, main_genres, genres, rating, rating_percent]
     # Show pages name their cover for link previews; index pages name the site logo.
     cover: {selector: 'meta[property="og:image"][content*="/images/anime/cover/"]', attr: content}
 

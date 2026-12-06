@@ -113,6 +113,9 @@ class SiteConfig(BaseModel):
     max_pages: int = Field(ge=1)
     requests_per_second: float = Field(gt=0)
     fields: dict[str, FieldRule] = {}
+    # Which fields go into the retrieval chunks as a "Facts" section (rag/chunker.py).
+    # None: all of them. Leave out fields that only repeat the page text.
+    index_fields: list[str] | None = None
     cover: CoverRule | None = None  # the show's cover image, if the site has one
     # Cleaning (processing/clean.py). All optional; the generic rules cover most pages.
     title_selector: str | None = None  # where the page title is, if not the first <h1>
@@ -165,6 +168,9 @@ class SiteConfig(BaseModel):
         for seed in self.seeds:
             if seed.host not in self.allowed_hosts:
                 raise ValueError(f"seed {seed} is not on an allowed host {self.allowed_hosts}")
+        unknown = set(self.index_fields or []) - set(self.fields)
+        if unknown:
+            raise ValueError(f"index_fields names fields that do not exist: {sorted(unknown)}")
         if self.fetch_mode == "browser" and not self.browser_wait_for:
             raise ValueError("fetch_mode 'browser' needs browser_wait_for")
         return self
