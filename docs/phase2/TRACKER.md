@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M2 — B4 (chunking comparison).
+**Now:** M3 — G1 (ontology).
 
 ---
 
@@ -78,8 +78,20 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 - [x] **B3 — Judge check.** Hand-grade 10 answers and compare with the judge.
   *Done when:* agreement rate and the disagreements recorded in `eval/results/`.
   *Result:* `eval/results/judge_check.md` (and `.json`): 10 answers, five from each small-chunk run, covering every judged category and both common verdicts, graded by hand against the checked references and the stored pages. The judge agreed on 9 of 10 (90%). The disagreement, S10, was the judge marking "Fall 2024" partial because it left out the reference's exact date, which the question did not ask for. The prompt now requires only the facts the question asks for, and says that an answer with one asked-for fact right and another wrong is partial, not incorrect (re-judging had turned the re-ranked H05 answer incorrect for a denied second hop while the same plain-run answer stayed partial). Verdicts are now cached by the judge prompt too, so a prompt change judges again (`test_a_new_judge_prompt_judges_again`). After re-judging both runs, the only verdict that changed is S10 (partial → correct), and the judge agrees with all 10 hand grades; that 10/10 is on the sample the fix came from, so 90% is the fair figure. Answerable score: 62% plain, 73% re-ranked. The hand grades were made by Claude, for the owner to spot-check.
-- [ ] **B4 — Chunking comparison.** Index with both R2 settings and run Part B on each.
+- [x] **B4 — Chunking comparison.** Index with both R2 settings and run Part B on each.
   *Done when:* per-category comparison table and the chosen setting, with the reason, ready for the report.
+  *Result:* Every page indexed with both settings: 22,453 `small` chunks (200 tokens, about 400 characters on average) and 12,098 `large` (450 tokens, about 700 characters), 1,736 pages each. Part B with the same answer model, judge prompt (as revised in B3) and top 8, without re-ranking (`eval/results/rag-small-k8.md` and `rag-large-k8.md`), small → large:
+
+  | Category | Recall@5 | Score | Wrongly refused |
+  | --- | --- | --- | --- |
+  | single fact | 90% → 100% | 90% → 100% | 10% → 0% |
+  | multi-source | 100% → 83% | 58% → 50% | 17% → 17% |
+  | multi-hop | 75% → 75% | 38% → 25% | 38% → 50% |
+  | listing | 50% → 50% | 25% → 25% | 50% → 50% |
+  | answerable | 85% → 85% | 62% → 60% | 23% → 23% |
+
+  Unanswerable questions were all refused with both. Five questions changed. Large chunks keep a fact next to its label, so two answers the small chunks missed came back: AniChart's 82% for Naruto Shippuuden (S07) and Detective Conan's episode counts on both sites (M02, the "Episodes: 1206" miss from B2). But eight large chunks hold fewer distinct pages and sections than eight small ones, so questions that need several facts lost: ANN's One Piece rating dropped out of M01, Dragon Ball Z's ANN air date out of M03, and the second hop of H04 (Naruto's studio) was refused. M01 was judged incorrect although the answer gives aniSearch's rating right; under the B3 rubric that is partial, which would make large 62% too, the same as small. So the settings tie overall, and one question is about 4 points, so the gap in either direction is within noise.
+  **Chosen: `small`, the default `RETRIEVAL_SETTING`.** It is better or equal on the harder categories (multi-source and multi-hop, where the assignment's questions are), it is what re-ranking was measured on (73% answerable), and its answer prompts are about 40% shorter, which matters under Groq's 8,000 tokens per minute. Its weakness, the fact chunk missing behind the right page, is what re-ranking fixed (single fact 100%). Both settings stay indexed so the comparison can be re-run; `CHUNK_SETTINGS=["small"]` saves the large backfill (about 1.8 times the small one's embedding time on this CPU) where it is not needed.
 
 ## M3 — Part C, Track 1: GraphRAG (30 pts)
 
