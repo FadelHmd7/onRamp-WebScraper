@@ -21,8 +21,14 @@ from pydantic import BaseModel, ValidationError
 
 from onramp_scraper.ai.chat import ChatModel, ChatResult, Message
 from onramp_scraper.ai.embed import QUERY_INSTRUCTIONS, Embedder
-from onramp_scraper.ai.errors import InvalidModelOutput, ModelError, ModelRateLimited
+from onramp_scraper.ai.errors import (
+    InvalidModelOutput,
+    ModelError,
+    ModelRateLimited,
+    ModelRequestError,
+)
 from onramp_scraper.ai.ledger import CallRecord, Ledger
+from onramp_scraper.ai.rerank import Reranker
 
 Role = Literal["answer", "extract", "judge"]
 ROLES: tuple[Role, ...] = ("answer", "extract", "judge")
@@ -47,6 +53,7 @@ class ModelClient:
         rpm: Mapping[str, float] | None = None,
         prices: Mapping[str, tuple[float, float]] | None = None,
         clock: Callable[[], float] = time.monotonic,
+        reranker: Reranker | None = None,
     ) -> None:
         self._chats = dict(chats)
         self._embedder = embedder
@@ -55,6 +62,7 @@ class ModelClient:
         self._rpm = dict(rpm or {})
         self._prices = dict(prices or {})
         self._clock = clock
+        self._reranker = reranker
 
     # ------------------------------------------------------------ chat
 
@@ -130,10 +138,30 @@ class ModelClient:
     def embed(self, texts: Sequence[str], *, purpose: str) -> list[list[float]]:
         if not texts:
             return []
+        embedder = self._embedder
+        return self._local(embedder.model, purpose, texts, lambda: embedder.embed(texts))
+
+    # ------------------------------------------------------------ re-ranking
+
+    @property
+    def can_rerank(self) -> bool:
+        return self._reranker is not None
+
+    def rerank(self, query: str, texts: Sequence[str], *, purpose: str = "rerank") -> list[float]:
+        """A relevance score per text (higher is better), from the cross-encoder."""
+        reranker = self._reranker
+        if reranker is None:
+            raise ModelRequestError("no re-ranking model is configured")
+        if not texts:
+            return []
+        return self._local(reranker.model, purpose, texts, lambda: reranker.score(query, texts))
+
+    def _local[T](self, model: str, purpose: str, texts: Sequence[str], call: Callable[[], T]) -> T:
+        """Run a local model call and record it (no tokens are reported, nothing is paid)."""
         started = self._clock()
         error: str | None = None
         try:
-            return self._embedder.embed(texts)
+            return call()
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
             raise
@@ -141,7 +169,7 @@ class ModelClient:
             self._ledger.record(
                 CallRecord(
                     provider="local",
-                    model=self._embedder.model,
+                    model=model,
                     purpose=purpose,
                     items=len(texts),
                     # Local models report no usage; ~4 characters per token is

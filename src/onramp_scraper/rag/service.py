@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.ai.errors import ModelError
 from onramp_scraper.rag.answer import Answer, ask
-from onramp_scraper.rag.retrieval import Retrieved
+from onramp_scraper.rag.retrieval import RERANK_POOL, Retrieved
 
 
 class QueryUnavailable(Exception):
@@ -45,6 +45,7 @@ def source_dict(number: int, source: Retrieved) -> dict[str, Any]:
         "keyword_score": source.keyword_score,
         "vector_rank": source.vector_rank,
         "vector_score": source.vector_score,
+        "rerank_score": source.rerank_score,
     }
 
 
@@ -98,6 +99,7 @@ class LocalQueryRunner:
                     setting=request.get("setting") or self._setting,
                     site=request.get("site"),
                     top_k=request.get("top_k", 8),
+                    rerank_pool=RERANK_POOL if request.get("rerank") else None,
                 )
         except ModelError as exc:
             raise QueryUnavailable(f"the model failed: {exc}") from exc

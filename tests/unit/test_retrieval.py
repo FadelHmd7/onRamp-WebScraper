@@ -1,7 +1,10 @@
-"""R5/R7: fusion, the per-site quota and query embeddings, without a database."""
+"""R5/R7/R8: fusion, the per-site quota, re-ranking and query embeddings, no database."""
+
+import pytest
 
 from onramp_scraper.ai.client import ModelClient
-from onramp_scraper.ai.fake import FakeEmbedder
+from onramp_scraper.ai.errors import ModelRequestError
+from onramp_scraper.ai.fake import FakeEmbedder, FakeReranker
 from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.rag.answer import site_quota
 from onramp_scraper.rag.retrieval import (
@@ -10,6 +13,7 @@ from onramp_scraper.rag.retrieval import (
     cap_per_site,
     content_words,
     fuse,
+    rerank,
     vector_literal,
 )
 
@@ -89,3 +93,26 @@ def test_task_words_and_site_names_are_not_content() -> None:
 def test_a_query_of_only_framing_words_is_kept() -> None:
     assert content_words("compare ANN", SITE_NAMES) == "compare ANN"
     assert content_words("Annie and Hannah", SITE_NAMES) == "Annie and Hannah"  # whole words only
+
+
+def text_item(n: int, text: str) -> Retrieved:
+    return Retrieved(n, n, 1, f"https://x/{n}", "a", "t", ("t",), text, 1 / (60 + n))
+
+
+def test_rerank_orders_by_the_cross_encoder_and_keeps_fused_order_on_ties() -> None:
+    ledger = MemoryLedger()
+    models = ModelClient({}, FakeEmbedder(), ledger, reranker=FakeReranker())
+    fused = [text_item(1, "nothing here"), text_item(2, "rating of One Piece"),
+             text_item(3, "One Piece"), text_item(4, "also nothing")]  # fmt: skip
+    ranked = rerank(models, "One Piece rating", fused)
+    assert [r.chunk_id for r in ranked] == [2, 3, 1, 4]
+    assert [r.rerank_score for r in ranked] == [3.0, 2.0, 0.0, 0.0]
+    [call] = ledger.calls
+    assert (call.purpose, call.model, call.items) == ("rerank", "fake-rerank", 4)
+
+
+def test_rerank_without_a_model_is_a_clear_error() -> None:
+    models = ModelClient({}, FakeEmbedder(), MemoryLedger())
+    assert not models.can_rerank
+    with pytest.raises(ModelRequestError, match="no re-ranking model"):
+        models.rerank("q", ["t"])

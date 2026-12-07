@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.ai.errors import ModelUnavailable
-from onramp_scraper.ai.fake import FakeChat, FakeEmbedder
+from onramp_scraper.ai.fake import FakeChat, FakeEmbedder, FakeReranker
 from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.api.deps import get_query_runner
 from onramp_scraper.rag.indexing import IndexContext, index_version
@@ -261,7 +261,9 @@ def test_a_blank_site_means_every_site(hybrid_api: TestClient, indexed: dict[str
 
 
 def ask_api(api: TestClient, sessions: sessionmaker[Session], chat: FakeChat) -> TestClient:
-    models = ModelClient({"answer": chat}, SynonymEmbedder(), MemoryLedger())
+    models = ModelClient(
+        {"answer": chat}, SynonymEmbedder(), MemoryLedger(), reranker=FakeReranker()
+    )
     api.app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(sessions, models)  # type: ignore[attr-defined]
     return api
 
@@ -309,3 +311,18 @@ def test_ask_answers_503_when_the_model_is_down(
     response = client.post("/ask", json={"question": "Who captains the pirates?"},
                            headers=login(client, VIEWER))  # fmt: skip
     assert response.status_code == 503 and "quota exhausted" in response.text
+
+
+def test_ask_can_rerank_the_fused_candidates(
+    api: TestClient, sessions: sessionmaker[Session], indexed: dict[str, int]
+) -> None:
+    reply = json.dumps({"answer": "Zoro fights with three swords [1].", "refused": False})
+    client = ask_api(api, sessions, FakeChat([reply, reply]))
+    headers = login(client, VIEWER)
+    question = {"question": "Which swordsman fights with three swords?", "top_k": 2}
+    plain = client.post("/ask", json=question, headers=headers).json()
+    ranked = client.post("/ask", json={**question, "rerank": True}, headers=headers).json()
+    assert all(s["rerank_score"] is None for s in plain["sources"])
+    scores = [s["rerank_score"] for s in ranked["sources"]]
+    assert scores == sorted(scores, reverse=True) and scores[0] > 0
+    assert ranked["sources"][0]["url"] == "https://example/anisearch/zoro"

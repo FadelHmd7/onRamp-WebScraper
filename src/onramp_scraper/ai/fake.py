@@ -50,6 +50,20 @@ class FakeChat:
 _WORD = re.compile(r"\w+")
 
 
+class FakeReranker:
+    """Scores a passage by how many of the query's distinct words it contains."""
+
+    model = "fake-rerank"
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, list[str]]] = []
+
+    def score(self, query: str, texts: Sequence[str]) -> list[float]:
+        self.calls.append((query, list(texts)))
+        words = set(_WORD.findall(query.lower()))
+        return [float(len(words & set(_WORD.findall(t.lower())))) for t in texts]
+
+
 class FakeEmbedder:
     """Bag-of-words vectors: texts sharing words are close, unrelated ones are not.
 

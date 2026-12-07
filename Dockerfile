@@ -12,6 +12,8 @@ ARG PLAYWRIGHT_VERSION=1.65.1
 ARG FASTEMBED_VERSION=0.9.1
 # The local embedding model, built into the worker image (Phase 2).
 ARG EMBEDDING_MODEL=BAAI/bge-small-en-v1.5
+# The cross-encoder for optional re-ranking (R8), built in the same way.
+ARG RERANKER_MODEL=Xenova/ms-marco-MiniLM-L-12-v2
 
 # ---------------------------------------------------------------- build
 FROM python:${PYTHON_VERSION}-slim-bookworm AS build
@@ -42,13 +44,15 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
 
 # ---------------------------------------------------------------- embedding model
 # Downloaded once at build time, so a worker never fetches it at runtime. This
-# stage depends only on the two ARGs, not on our code, so Docker caches it.
+# stage depends only on the model ARGs, not on our code, so Docker caches it.
 FROM python:${PYTHON_VERSION}-slim-bookworm AS embedding-model
 ARG FASTEMBED_VERSION
 ARG EMBEDDING_MODEL
+ARG RERANKER_MODEL
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install "fastembed==${FASTEMBED_VERSION}" \
     && python -c "import sys; from fastembed import TextEmbedding; TextEmbedding(sys.argv[1], cache_dir='/models')" "${EMBEDDING_MODEL}" \
+    && python -c "import sys; from fastembed.rerank.cross_encoder import TextCrossEncoder; TextCrossEncoder(sys.argv[1], cache_dir='/models')" "${RERANKER_MODEL}" \
     && chmod -R a+rX /models
 
 # ---------------------------------------------------------------- runtime base
@@ -89,8 +93,10 @@ RUN --mount=from=ghcr.io/astral-sh/uv:0.13.9,source=/uv,target=/usr/local/bin/uv
 COPY --from=build-browser --chown=app:app /app/.venv /app/.venv
 COPY --from=embedding-model /models /models
 ARG EMBEDDING_MODEL
+ARG RERANKER_MODEL
 ENV EMBEDDING_CACHE_DIR=/models \
-    EMBEDDING_MODEL=${EMBEDDING_MODEL}
+    EMBEDDING_MODEL=${EMBEDDING_MODEL} \
+    RERANKER_MODEL=${RERANKER_MODEL}
 COPY --chown=app:app config ./config
 USER app
 # %h is the container hostname, so every scaled worker has a unique name.

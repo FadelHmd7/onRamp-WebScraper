@@ -109,6 +109,9 @@ class AskRequest(BaseModel):
     site: str | None = Field(None, description="Only this site's pages")
     setting: str | None = Field(None, description=f"Chunking setting: {', '.join(SETTINGS)}")
     top_k: int = Field(8, ge=1, le=20, description="How many chunks the model is given")
+    rerank: bool = Field(
+        False, description="Re-order the fused top 30 with a cross-encoder before choosing top_k"
+    )
 
 
 class AskCitation(BaseModel):
@@ -137,6 +140,7 @@ class AskSource(BaseModel):
     keyword_score: float | None
     vector_rank: int | None
     vector_score: float | None
+    rerank_score: float | None = Field(None, description="Cross-encoder score, when re-ranked")
 
 
 class AskResponse(BaseModel):

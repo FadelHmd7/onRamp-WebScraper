@@ -4,6 +4,7 @@
    ``[1]..[n]`` in the prompt (``prompts/answer_rag.md``).
    Retrieval caps each site at half the sources (``site_quota``) so that
    when several sites match, the model sees, and can compare, all of them.
+   Optionally (R8) a cross-encoder re-orders the fused top 30 first.
 2. The ``answer`` model returns JSON: ``{"answer": "...", "refused": false}``.
 3. The server checks the citations, it does not trust them: every ``[n]`` is
    matched to a chunk that was retrieved; a number that was not is removed
@@ -25,7 +26,12 @@ from sqlalchemy.orm import Session
 
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.prompts import load
-from onramp_scraper.rag.retrieval import Retrieved, hybrid_search
+from onramp_scraper.rag.retrieval import (
+    Retrieved,
+    cap_per_site,
+    hybrid_search,
+    rerank,
+)
 
 SNIPPET_CHARS = 300
 # A run of citations, such as " [1]", " [2][4]" or " [1, 3]", with its leading space.
@@ -154,10 +160,21 @@ def ask(
     setting: str,
     site: str | None = None,
     top_k: int = 8,
+    rerank_pool: int | None = None,
 ) -> Answer:
-    """Retrieve, then answer. Runs on a worker (the embedding and the LLM call)."""
+    """Retrieve, then answer. Runs on a worker (the embedding and the LLM call).
+
+    With ``rerank_pool`` (R8), the fused top ``rerank_pool`` chunks are re-ordered
+    by the cross-encoder first, then the per-site quota picks ``top_k`` of them.
+    """
     started = time.monotonic()
     vector = models.embed_query(question)
-    sources = hybrid_search(session, question, vector, setting=setting, site=site,
-                            limit=top_k, max_per_site=site_quota(top_k))  # fmt: skip
+    quota = site_quota(top_k)
+    if rerank_pool:
+        pool = hybrid_search(session, question, vector, setting=setting, site=site,
+                             limit=max(rerank_pool, top_k))  # fmt: skip
+        sources = cap_per_site(rerank(models, question, pool), top_k, quota)
+    else:
+        sources = hybrid_search(session, question, vector, setting=setting, site=site,
+                                limit=top_k, max_per_site=quota)  # fmt: skip
     return answer_from_sources(models, question, sources, started=started)

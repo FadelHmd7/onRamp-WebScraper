@@ -46,8 +46,11 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from onramp_scraper.ai.client import ModelClient
+
 RRF_K = 60
 CANDIDATES = 50
+RERANK_POOL = 30  # fused candidates the cross-encoder re-orders
 
 # Words that say what to do with the answer, not what it is about.
 TASK_WORDS = frozenset({
@@ -133,9 +136,10 @@ class Retrieved:
     text: str
     fused_score: float
     keyword_rank: int | None = None  # 1 = best; None: not in that list
-    keyword_score: float | None = None  # ts_rank_cd
+    keyword_score: float | None = None  # words matched + (title share + density) / 2
     vector_rank: int | None = None
     vector_score: float | None = None  # cosine similarity, 1 - distance
+    rerank_score: float | None = None  # cross-encoder relevance, when re-ranked
 
 
 def vector_literal(vector: list[float]) -> str:
@@ -245,3 +249,10 @@ def hybrid_search(
             item = replace(item, vector_rank=v_rank[chunk_id][0], vector_score=v_rank[chunk_id][1])
         results.append(item)
     return cap_per_site(results, limit, max_per_site)
+
+
+def rerank(models: ModelClient, query: str, results: list[Retrieved]) -> list[Retrieved]:
+    """Re-order by the cross-encoder's score of (query, chunk text); ties keep fused order."""
+    scores = models.rerank(query, [r.text for r in results])
+    scored = [replace(r, rerank_score=s) for r, s in zip(results, scores, strict=True)]
+    return sorted(scored, key=lambda r: -(r.rerank_score or 0.0))

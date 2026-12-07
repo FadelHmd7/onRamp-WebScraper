@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M2 — R8 (re-ranking, measured with B2's runner), then B3 and B4.
+**Now:** M2 — B3 (judge check), then B4 (chunking comparison).
 
 ---
 
@@ -53,8 +53,19 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 - [x] **R7 — Multi-source answers.** Retrieval keeps results from more than one site when several match (per-site quota inside the fused list), and the prompt asks to compare sources.
   *Done when:* "Compare One Piece's rating on ANN and aniSearch" cites both sites; test for the per-site quota.
   *Result:* `rag/retrieval.py: cap_per_site`: `/ask` keeps at most half of its sources (4 of 8) from one site while other sites have candidates, in fused order, and never returns fewer sources (`GET /search/hybrid?max_per_site=` shows the same). The prompt now says to use every site that answers and to give each site's value, cited, when they differ. The quota alone was not enough: ANN's 4 places went to One Piece specials, for two reasons. The keyword side matched the task word "compare" (ANN pages have "compare ratings" links), and it could not tell the TV series page from the specials. So task words and site names are now left out of the keyword side, and among equal matches a page whose title is mostly question words comes first. Tests: `tests/unit/test_retrieval.py` covers the quota's order and fill and `content_words`; `tests/integration/test_retrieval.py` covers the quota over real searches and the title rule, which fails on the old ranking. Real check: "Compare One Piece's rating on ANN and aniSearch" answers "On ANN, One Piece (1999) has a rating of 7.925 [1]. On aniSearch, it has a community rating of 4.18 / 5 (or 84 / 100) [2]" with `anime.php?id=836` and `anime/2227`, in 8 s. "How many episodes does Naruto have?" gives each series' count from both sites.
-- [ ] **R8 — Bonus: re-ranking.** A re-ranking step on the fused top-N (cross-encoder or LLM scoring) behind the model interface, switchable per request.
+- [x] **R8 — Bonus: re-ranking.** A re-ranking step on the fused top-N (cross-encoder or LLM scoring) behind the model interface, switchable per request.
   *Done when:* Part B run with and without it; Recall@5 and correctness compared in the report.
+  *Result:* `ai/rerank.py`: a local cross-encoder (`Xenova/ms-marco-MiniLM-L-12-v2`, fastembed ONNX, Apache-2.0, free), built into the worker image and called through `ModelClient.rerank`, which records each call in the ledger like the embedder. `POST /ask` with `"rerank": true` takes the fused top 30, re-orders them by the cross-encoder's score of (question, chunk), then applies the per-site quota to pick `top_k`. Each source carries its `rerank_score`. Tests: unit tests (order, ties keep fused order, ledger, no model configured) and an integration test of `/ask` with a fake re-ranker. Part B on the small chunks, with the same answer model and judge (`eval/results/rag-small-k8.md` and `rag-small-k8-rerank.md`), shown as without → with:
+
+  | Category | Recall@5 | Score |
+  | --- | --- | --- |
+  | single fact | 90% → 100% | 85% → 95% |
+  | multi-source | 100% → 83% | 58% → 75% |
+  | multi-hop | 75% → 75% | 38% → 50% |
+  | listing | 50% → 100% | 25% → 25% |
+  | answerable | 85% → 88% | 60% → 71% |
+
+  Wrong refusals of answerable questions fell from 23% to 15%, and unanswerable questions were still all refused. The cost is time: the cross-encoder took a median 44 s per question, against 1.4 s for the answer itself. The run shared the 4-core laptop with four indexing workers; with them paused it still took 31 s for 30 chunks, because the machine was loaded by other work. So re-ranking stays off by default and is switched on per request. Found on the way: after the laptop slept overnight with the stack running, Postgres crashed twice on waking and every request failed until `docker compose restart`.
 
 ## M2 — Part B: Evaluation (15 pts)
 

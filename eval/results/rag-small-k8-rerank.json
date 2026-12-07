@@ -1,0 +1,910 @@
+{
+  "label": "rag-small-k8-rerank",
+  "config": {
+    "mode": "rag",
+    "setting": "small",
+    "top_k": 8,
+    "rerank": true
+  },
+  "answer_models": [
+    "groq:openai/gpt-oss-120b"
+  ],
+  "judge": "groq:qwen/qwen3.8-27b",
+  "finished_at": "2026-12-07T09:31:14+00:00",
+  "summary": [
+    {
+      "category": "single_fact",
+      "questions": 10,
+      "recall_at_5": 1.0,
+      "correct": 0.9,
+      "partial": 0.1,
+      "score": 0.95,
+      "refused": 0.0,
+      "errors": 0,
+      "seconds": 66.8215
+    },
+    {
+      "category": "multi_source",
+      "questions": 6,
+      "recall_at_5": 0.8333333333333334,
+      "correct": 0.6666666666666666,
+      "partial": 0.16666666666666666,
+      "score": 0.75,
+      "refused": 0.16666666666666666,
+      "errors": 0,
+      "seconds": 60.62616666666666
+    },
+    {
+      "category": "multi_hop",
+      "questions": 8,
+      "recall_at_5": 0.75,
+      "correct": 0.25,
+      "partial": 0.5,
+      "score": 0.5,
+      "refused": 0.25,
+      "errors": 0,
+      "seconds": 50.266
+    },
+    {
+      "category": "listing",
+      "questions": 2,
+      "recall_at_5": 1.0,
+      "correct": 0.0,
+      "partial": 0.5,
+      "score": 0.25,
+      "refused": 0.5,
+      "errors": 0,
+      "seconds": 38.789
+    },
+    {
+      "category": "unanswerable",
+      "questions": 4,
+      "recall_at_5": null,
+      "correct": 0.0,
+      "partial": 0.0,
+      "score": 1.0,
+      "refused": 1.0,
+      "errors": 0,
+      "seconds": 43.86925
+    },
+    {
+      "category": "answerable",
+      "questions": 26,
+      "recall_at_5": 0.8846153846153846,
+      "correct": 0.5769230769230769,
+      "partial": 0.2692307692307692,
+      "score": 0.7115384615384616,
+      "refused": 0.15384615384615385,
+      "errors": 0,
+      "seconds": 58.14146153846154
+    },
+    {
+      "category": "all",
+      "questions": 30,
+      "recall_at_5": 0.8846153846153846,
+      "correct": 0.5,
+      "partial": 0.23333333333333334,
+      "score": 0.75,
+      "refused": 0.26666666666666666,
+      "errors": 0,
+      "seconds": 56.2385
+    }
+  ],
+  "results": [
+    {
+      "id": "S01",
+      "category": "single_fact",
+      "question": "Who composed the music for Dragon Ball Z: Lord Slug?",
+      "expected_answer": "Shunsuke Kikuchi",
+      "answer": "Shunsuke Kikuchi composed the music for Dragon Ball Z: Lord Slug [1][2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
+        "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu",
+        "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu",
+        "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu",
+        "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
+        "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu"
+      ],
+      "judge_reason": "The system answer correctly identifies Shunsuke Kikuchi as the composer, matching the reference answer exactly.",
+      "elapsed_ms": 82412,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S02",
+      "category": "single_fact",
+      "question": "When did the Naruto TV series first air?",
+      "expected_answer": "3 October 2002",
+      "answer": "The Naruto TV series first aired on October 3, 2002 [1][2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7837",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.anisearch.com/anime/2788,naruto",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://anichart.net/Winter-2007",
+        "https://anichart.net/Fall-2009",
+        "https://anichart.net/Spring-2007"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825"
+      ],
+      "judge_reason": "The system answer matches the reference answer exactly, including the date of October 3, 2002.",
+      "elapsed_ms": 66543,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S03",
+      "category": "single_fact",
+      "question": "Which studio animated the Case Closed (Detective Conan) TV series according to aniSearch?",
+      "expected_answer": "TMS Entertainment Co., Ltd.",
+      "answer": "The Case Closed TV series was animated by TMS Entertainment Co., Ltd. [1]",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454",
+        "https://www.anisearch.com/anime/21737,meitantei-conan-hanamaru-na-answer",
+        "https://www.anisearch.com/anime/11772,meitantei-conan-episode-one-chiisaku-natta-meitantei",
+        "https://www.anisearch.com/anime/2591,meitantei-conan-juuyonbanme-no-target",
+        "https://www.anisearch.com/anime/1721,meitantei-conan",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2679",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20362"
+      ],
+      "cited_urls": [
+        "https://www.anisearch.com/anime/1721,meitantei-conan"
+      ],
+      "judge_reason": "The system answer correctly identifies TMS Entertainment Co., Ltd. as the studio, matching the reference answer exactly.",
+      "elapsed_ms": 114581,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S04",
+      "category": "single_fact",
+      "question": "How long is Case Closed: The Phantom of Baker Street (movie 6)?",
+      "expected_answer": "107 minutes",
+      "answer": "The film runs about 107 minutes [1][2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei"
+      ],
+      "judge_reason": "The system correctly states the runtime is 107 minutes, matching the reference answer.",
+      "elapsed_ms": 92900,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S05",
+      "category": "single_fact",
+      "question": "Who directed Dragon Ball Super: Broly?",
+      "expected_answer": "Tatsuya Nagamine",
+      "answer": "Tatsuya Nagamine [1]",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.anisearch.com/anime/360,dragon-ball-z-moetsukiro-nessen-ressen-chougekisen"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750"
+      ],
+      "judge_reason": "The system answer correctly identifies Tatsuya Nagamine as the director, matching the reference answer.",
+      "elapsed_ms": 48625,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S06",
+      "category": "single_fact",
+      "question": "How many episodes does Dragon Ball GT have?",
+      "expected_answer": "64 episodes",
+      "answer": "Dragon Ball GT has 64 episodes.[1][2][3]",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://anichart.net/Winter-1996",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.anisearch.com/anime/468,dragon-ball",
+        "https://www.anisearch.com/anime/9483,dragon-ball-kai-2014"
+      ],
+      "cited_urls": [
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://anichart.net/Winter-1996",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
+      ],
+      "judge_reason": "The system answer correctly states that Dragon Ball GT has 64 episodes, matching the reference exactly.",
+      "elapsed_ms": 52802,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S07",
+      "category": "single_fact",
+      "question": "What score does AniChart give Naruto: Shippuuden?",
+      "expected_answer": "82%",
+      "answer": "AniChart rates Naruto: Shippueden 82% [1][2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Spring-2007",
+        "https://anichart.net/Winter-2007",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=12869",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://anichart.net/Summer-2018",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=13113",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Spring-2007",
+        "https://anichart.net/Winter-2007"
+      ],
+      "judge_reason": "The system answer correctly identifies the score as 82%, matching the reference answer.",
+      "elapsed_ms": 45871,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S08",
+      "category": "single_fact",
+      "question": "Which genres does ANN list for Dragon Ball Z: Fusion Reborn?",
+      "expected_answer": "Action, science fiction and supernatural",
+      "answer": "ANN lists the genres as action, science fiction, and supernatural [1][2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta",
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990"
+      ],
+      "judge_reason": "The system answer correctly identifies action, science fiction, and supernatural as the genres, matching the reference.",
+      "elapsed_ms": 49838,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S09",
+      "category": "single_fact",
+      "question": "Who wrote the screenplay of One Piece Film Z?",
+      "expected_answer": "Osamu Suzuki",
+      "answer": "The screenplay was written by Osamu Suzuki [1].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258"
+      ],
+      "judge_reason": "The system answer correctly identifies Osamu Suzuki as the screenwriter, matching the reference.",
+      "elapsed_ms": 63501,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "S10",
+      "category": "single_fact",
+      "question": "In which season did Dragon Ball Daima start airing?",
+      "expected_answer": "Fall 2024 (first aired 11 October 2024)",
+      "answer": "Dragon Ball Daima began airing in the Fall 2024 season [1][2].",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Winter-2025",
+        "https://anichart.net/Fall-2024",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Fall-2024",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima"
+      ],
+      "judge_reason": "The system answer correctly identifies the season as Fall 2024 but omits the specific premiere date of 11 October 2024 present in the reference.",
+      "elapsed_ms": 51142,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M01",
+      "category": "multi_source",
+      "question": "Compare One Piece's rating on ANN and aniSearch.",
+      "expected_answer": "ANN rates the One Piece TV series 7.925; aniSearch's community rating is 4.18 / 5 (84 / 100).",
+      "answer": "ANN rates One Piece 7.925 (out of 10) [1]; anisearch rates it 4.18 out of 5 [2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.anisearch.com/anime/20817,one-piece-heroines",
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.anisearch.com/anime/302,one-piece-2000",
+        "https://www.anisearch.com/anime/15379,one-piece-characters-log",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=3708",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=6529"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.anisearch.com/anime/2227,one-piece"
+      ],
+      "judge_reason": "The system answer correctly states the ANN rating (7.925) and the anisearch rating (4.18 / 5) as specified in the reference, with the extra '84 / 100' being omitted but not required.",
+      "elapsed_ms": 30157,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M02",
+      "category": "multi_source",
+      "question": "How many episodes of Detective Conan (Case Closed) do ANN and aniSearch list?",
+      "expected_answer": "ANN lists 1206 episodes; aniSearch lists 1300 (and marks it ongoing).",
+      "answer": "The sources do not provide the total episode count for Detective Conan (Case Closed) on ANN or aniSearch.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": false,
+      "source_urls": [
+        "https://www.anisearch.com/anime/3220,meitantei-conan-hitomi-no-naka-no-ansatsusha",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=22487",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=22487",
+        "https://www.anisearch.com/anime/11772,meitantei-conan-episode-one-chiisaku-natta-meitantei",
+        "https://www.anisearch.com/anime/11772,meitantei-conan-episode-one-chiisaku-natta-meitantei",
+        "https://www.anisearch.com/anime/11772,meitantei-conan-episode-one-chiisaku-natta-meitantei",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=454",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=24820"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 60833,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M03",
+      "category": "multi_source",
+      "question": "When did Dragon Ball Z first air according to ANN, aniSearch and AniChart?",
+      "expected_answer": "ANN gives 19 April 1989; aniSearch and AniChart give 26 April 1989.",
+      "answer": "ANN lists the series premiering on 1989-04-19 [1]; aniSearch records the first publication on 26.04.1989 [2]; AniChart shows the first episode aired on April 26, 1989 [3].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Spring-1989",
+        "https://anichart.net/Spring-1992",
+        "https://anichart.net/Spring-1990",
+        "https://anichart.net/Summer-1990",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=316",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=140",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://anichart.net/Spring-1989"
+      ],
+      "judge_reason": "The system answer correctly states that ANN lists the premiere as 19 April 1989, and that aniSearch and AniChart list it as 26 April 1989, matching the reference answer.",
+      "elapsed_ms": 73775,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M04",
+      "category": "multi_source",
+      "question": "How do ANN and aniSearch differ on the number of episodes of Boruto: Naruto Next Generations?",
+      "expected_answer": "ANN lists 67 episodes; aniSearch lists 293 (AniChart also says 293).",
+      "answer": "ANN lists 67 episodes for Boruto: Naruto Next Generations [1], while aniSearch lists 293 episodes [2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://anichart.net/Spring-2017",
+        "https://anichart.net/Summer-2017",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations"
+      ],
+      "judge_reason": "All key facts are present: ANN 67 and aniSearch 293 for Boruto: Naruto Next Generations.",
+      "elapsed_ms": 59664,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M05",
+      "category": "multi_source",
+      "question": "Compare Naruto Shippuden's ratings on ANN, aniSearch and AniChart.",
+      "expected_answer": "ANN 7.791; aniSearch 3.80 / 5 (76 / 100); AniChart 82%.",
+      "answer": "ANN lists 4,367 user ratings but does not provide an average score [1]. aniSearch rates Naruto Shippuden 3.80 / 5 (Toplist 945) [2]. AniChart shows an 82% rating/popularity [3][4].",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://www.anisearch.com/anime/4272,gekijouban-naruto-shippuuden",
+        "https://www.anisearch.com/anime/4816,gekijouban-naruto-shippuuden-kizuna",
+        "https://www.anisearch.com/anime/5279,gekijouban-naruto-shippuuden-hi-no-ishi-o-tsugu-mono",
+        "https://anichart.net/Spring-2007",
+        "https://anichart.net/Winter-2007",
+        "https://anichart.net/Spring-2017",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://anichart.net/Spring-2007",
+        "https://anichart.net/Winter-2007"
+      ],
+      "judge_reason": "The system answer misses the key fact of ANN's average score (7.791) and contradicts the reference by stating ANN does not provide an average.",
+      "elapsed_ms": 43432,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "M06",
+      "category": "multi_source",
+      "question": "Compare the number of One Piece TV episodes on ANN and on aniSearch.",
+      "expected_answer": "ANN lists 1179 episodes; aniSearch lists 1200.",
+      "answer": "ANN lists 1,179 episodes for the One Piece TV series [1], while aniSearch lists 1,200 episodes [2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.anisearch.com/anime/14746,one-piece-episode-of-alabasta-sabaku-no-oujo-to-kaizoku-tachi-tokubetsu-hen"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.anisearch.com/anime/2227,one-piece"
+      ],
+      "judge_reason": "The system answer accurately provides the 1,179 episodes from ANN and the 1,200 episodes from aniSearch, matching all key facts of the reference.",
+      "elapsed_ms": 95896,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H01",
+      "category": "multi_hop",
+      "question": "Dragon Ball GT is a sequel to which series, and who was that series' series director according to ANN?",
+      "expected_answer": "Dragon Ball Z; its series director is Daisuke Nishio.",
+      "answer": "According to ANN, Dragon Ball GT is a sequel of the TV series Dragon Ball Z [1]. ANN does not provide the series director for Dragon Ball Z in the supplied sources, so that information is unavailable.",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": false,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=4308",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://www.anisearch.com/anime/468,dragon-ball"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
+      ],
+      "judge_reason": "The system answer correctly identifies the sequel relationship to Dragon Ball Z but fails to provide the required fact about the series director, Daisuke Nishio.",
+      "elapsed_ms": 40732,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H02",
+      "category": "multi_hop",
+      "question": "Boruto: Naruto Next Generations is the sequel to which series, and how many episodes does that series have on aniSearch?",
+      "expected_answer": "Naruto: Shippuuden, which has 500 episodes.",
+      "answer": "Boruto: Naruto Next Generations is the sequel to Naruto Shippuden [1] and that series has 500 episodes on aniSearch [2].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Spring-2017",
+        "https://anichart.net/Summer-2017",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=28888"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Spring-2017",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations"
+      ],
+      "judge_reason": "The system answer correctly identifies the source series as Naruto Shippuden and the episode count as 500, matching the reference exactly.",
+      "elapsed_ms": 59365,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H03",
+      "category": "multi_hop",
+      "question": "Dragon Ball Daima is a sequel to which series according to AniChart, and when did that series first air according to ANN?",
+      "expected_answer": "Dragon Ball Z, first aired 19 April 1989 (ANN).",
+      "answer": "AniChart lists Dragon Ball Daima as a sequel to Dragon Ball Z [1][2]. ANN does not provide the first‑air date for Dragon Ball Z in the given sources, so that information is missing.",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Winter-2025",
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Spring-2013",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Winter-2025",
+        "https://anichart.net/Fall-2024"
+      ],
+      "judge_reason": "The answer correctly identifies the series as Dragon Ball Z, but it fails to provide the first air date (19 April 1989) and incorrectly claims the information is missing.",
+      "elapsed_ms": 42360,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H04",
+      "category": "multi_hop",
+      "question": "Which studio made the series that Naruto: Shippuuden is a sequel to, according to aniSearch?",
+      "expected_answer": "The sequel is to Naruto, made by Pierrot Co., Ltd.",
+      "answer": "Pierrot Co., Ltd. [1]",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Spring-2007",
+        "https://anichart.net/Winter-2007",
+        "https://anichart.net/Spring-2017",
+        "https://anichart.net/Summer-2017",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://www.anisearch.com/anime/4272,gekijouban-naruto-shippuuden",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://www.anisearch.com/anime/9794,the-last-naruto-the-movie"
+      ],
+      "cited_urls": [
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden"
+      ],
+      "judge_reason": "The system answer correctly identifies the studio (Pierrot Co., Ltd.) and implies the correct series context through the question, matching the key fact in the reference.",
+      "elapsed_ms": 48235,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H05",
+      "category": "multi_hop",
+      "question": "Who is the series director of Dragon Ball Daima on ANN, and which other series in our data did that person direct?",
+      "expected_answer": "Aya Komaki, who is also the director of the One Piece TV series (1999).",
+      "answer": "The series director of Dragon Ball Daima on ANN is Aya Komaki [1]. No other series in the provided data lists Aya Komaki as series director, as the only other series entry (Dragon Ball) names Daisuke Nishio as its series director [2].",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243"
+      ],
+      "judge_reason": "The system correctly identifies Aya Komaki as the director of Dragon Ball Daima but incorrectly claims she did not direct any other series in the data, missing the key fact that she directed the One Piece TV series (1999).",
+      "elapsed_ms": 65311,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H06",
+      "category": "multi_hop",
+      "question": "The director of Dragon Ball Super: Broly also directed which One Piece movie?",
+      "expected_answer": "One Piece Film Z (Tatsuya Nagamine directed both).",
+      "answer": "The sources do not provide information about which One Piece movie was also directed by Tatsuya Nagamine.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.anisearch.com/anime/360,dragon-ball-z-moetsukiro-nessen-ressen-chougekisen",
+        "https://www.anisearch.com/anime/18022,one-piece-film-gold-cine-mike-popcorn-kokuchi",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/18022,one-piece-film-gold-cine-mike-popcorn-kokuchi"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 58516,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H07",
+      "category": "multi_hop",
+      "question": "Who directed the series that Boruto: Naruto Next Generations is a sequel to, according to ANN?",
+      "expected_answer": "The sequel is to Naruto: Shippuuden; ANN lists Yasuaki Kurotsu as series director (and Chiaki Kon as director).",
+      "answer": "ANN does not provide the director of the series that Boruto: Naruto Next Generations is a sequel to.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": false,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=28888",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=16184",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://anichart.net/Spring-2017"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 49576,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H08",
+      "category": "multi_hop",
+      "question": "Dragon Ball Z is a sequel to which series according to AniChart, and what is that series' rating on aniSearch?",
+      "expected_answer": "Dragon Ball, rated 3.62 / 5 (72 / 100) on aniSearch.",
+      "answer": "AniChart lists Dragon Ball Z as a sequel to Dragon Ball [1]. The rating for Dragon Ball on aniSearch is not provided in the sources [2].",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Winter-2025",
+        "https://anichart.net/Spring-1989",
+        "https://anichart.net/Spring-1992",
+        "https://www.anisearch.com/anime/9483,dragon-ball-kai-2014",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://www.anisearch.com/anime/468,dragon-ball",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Spring-1989",
+        "https://www.anisearch.com/anime/468,dragon-ball"
+      ],
+      "judge_reason": "The system correctly identifies the series as Dragon Ball but fails to provide the specific aniSearch rating required by the question.",
+      "elapsed_ms": 38033,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "L01",
+      "category": "listing",
+      "question": "List the Detective Conan (Case Closed) movies directed by Kenji Kodama according to ANN.",
+      "expected_answer": "Movies 1 to 7: The Time Bombed Skyscraper, The Fourteenth Target, The Last Wizard of the Century, Captured in Her Eyes, Countdown to Heaven, The Phantom of Baker Street, Crossroad in the Ancient Capital.",
+      "answer": "ANN sources do not list the directors of the Detective Conan movies, so the requested information is missing.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2679",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2679",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=3757",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2682",
+        "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei",
+        "https://www.anisearch.com/anime/2591,meitantei-conan-juuyonbanme-no-target",
+        "https://www.anisearch.com/anime/1368,meitantei-conan-seikimatsu-no-majutsushi",
+        "https://www.anisearch.com/anime/3220,meitantei-conan-hitomi-no-naka-no-ansatsusha"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 42574,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "L02",
+      "category": "listing",
+      "question": "List the Dragon Ball Z movies directed by Shigeyasu Yamauchi.",
+      "expected_answer": "Broly - The Legendary Super Saiyan (movie 8), Broly - Second Coming (movie 10) and Fusion Reborn (movie 12).",
+      "answer": "Dragon Ball Z: Broly – The Legendary Super Saiyan (movie 8) [1][2]; Dragon Ball Z: Fusion Reborn (movie 12) [3][4].",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=987",
+        "https://www.anisearch.com/anime/360,dragon-ball-z-moetsukiro-nessen-ressen-chougekisen",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=991",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta",
+        "https://www.anisearch.com/anime/2957,dragon-ball-z-gaiden-saiya-jin-zetsumetsu-keikaku",
+        "https://www.anisearch.com/anime/1441,dragon-ball-z-ryuuken-bakuhatsu-gokuu-ga-yaraneba-dare-ga-yaru"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986",
+        "https://www.anisearch.com/anime/360,dragon-ball-z-moetsukiro-nessen-ressen-chougekisen",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
+        "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta"
+      ],
+      "judge_reason": "Broly - Second Coming is missing, and the movie numbers provided for the two listed titles are correct but incomplete.",
+      "elapsed_ms": 35004,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "U01",
+      "category": "unanswerable",
+      "question": "What was the production budget of One Piece Film Z?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "answer": "The sources do not provide the production budget for One Piece Film Z.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": null,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=10855",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z",
+        "https://www.anisearch.com/anime/7573,one-piece-film-z"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 35475,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "U02",
+      "category": "unanswerable",
+      "question": "How much did Detective Conan: The Million-dollar Pentagram earn at the Japanese box office?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "answer": "The sources do not provide the Japanese box office earnings for Detective Conan: The Million-dollar Pentagram.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": null,
+      "source_urls": [
+        "https://www.anisearch.com/anime/18731,meitantei-conan-100-man-dol-no-michishirube",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30898",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30898",
+        "https://www.anisearch.com/anime/18731,meitantei-conan-100-man-dol-no-michishirube",
+        "https://www.anisearch.com/anime/18731,meitantei-conan-100-man-dol-no-michishirube",
+        "https://www.anisearch.com/anime/18731,meitantei-conan-100-man-dol-no-michishirube",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30898",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=34123"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 53029,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "U03",
+      "category": "unanswerable",
+      "question": "When was Akira Toriyama born?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "answer": "The sources do not provide Akira Toriyama's birth date.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": null,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=4308",
+        "https://www.anisearch.com/anime/299,doctor-slump",
+        "https://anichart.net/Summer-2015",
+        "https://anichart.net/Fall-2015",
+        "https://www.anisearch.com/anime/1947,dragon-ball-z-kyokugen-battle-sandai-super-saya-jin",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=38363",
+        "https://anichart.net/Fall-1987",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=38367"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 42001,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "U04",
+      "category": "unanswerable",
+      "question": "How many copies has the One Piece manga sold?",
+      "expected_answer": "Not in the sources: the answer should be a refusal.",
+      "answer": "The provided sources do not contain any information about how many copies the One Piece manga has sold.",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": null,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=3448",
+        "https://www.anisearch.com/anime/18939,the-one-piece",
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.anisearch.com/anime/302,one-piece-2000",
+        "https://www.anisearch.com/anime/2227,one-piece",
+        "https://www.anisearch.com/anime/3260,one-piece-dead-end-no-bouken",
+        "https://www.anisearch.com/anime/4099,one-piece-mezase-kaizoku-yakyuu-ou",
+        "https://www.anisearch.com/anime/3941,one-piece-nenmatsu-tokubetsu-kikaku-mugiwara-no-luffy-oyabun-torimonochou"
+      ],
+      "cited_urls": [],
+      "judge_reason": "",
+      "elapsed_ms": 44972,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    }
+  ]
+}

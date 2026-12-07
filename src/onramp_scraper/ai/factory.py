@@ -11,6 +11,7 @@ from onramp_scraper.ai.embed import FastEmbedEmbedder
 from onramp_scraper.ai.errors import ModelRequestError
 from onramp_scraper.ai.ledger import DbLedger, Ledger, MemoryLedger
 from onramp_scraper.ai.providers import BASE_URLS, KEYLESS, ModelSpec, parse_model_spec
+from onramp_scraper.ai.rerank import FastEmbedReranker
 from onramp_scraper.config import Settings
 from onramp_scraper.crawler.ratelimit import RateLimiter
 
@@ -83,4 +84,9 @@ def build_client(
         limiter=RateLimiter(redis) if redis is not None else None,
         rpm=settings.model_rpm,
         prices=settings.model_prices,
+        reranker=FastEmbedReranker(
+            settings.reranker_model,
+            settings.embedding_cache_dir,
+            threads=settings.embedding_threads,
+        ),
     )
