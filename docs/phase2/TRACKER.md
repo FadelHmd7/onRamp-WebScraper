@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M3 — G8 and the G9 run (waiting for the Groq daily quota); then M4.
+**Now:** M3 — G8 and the G9 run (waiting for the Groq daily quota). M4 done.
 
 ---
 
@@ -125,12 +125,15 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
 ## M4 — API and UI (10 pts)
 
-- [ ] **U1 — Ask page.** Question box, RAG / GraphRAG toggle, site filter, answer with numbered citations that open the source page (and our document page), a clear "not in the sources" state, waiting state while the worker answers.
+- [x] **U1 — Ask page.** Question box, RAG / GraphRAG toggle, site filter, answer with numbered citations that open the source page (and our document page), a clear "not in the sources" state, waiting state while the worker answers.
   *Done when:* Vitest tests with `fakeApi` (citations, refusal, toggle); checked in Chromium on desktop and phone width, light and dark.
-- [ ] **U2 — Graph view.** Search a node, draw its neighbourhood (Cytoscape.js), depth control, click a node to re-centre, click an edge to see its source URLs and supporting text.
+  *Result:* `ui/src/pages/Ask.tsx`: question box (Enter asks), RAG / GraphRAG toggle, site filter (RAG only), a waiting robot while the worker answers, the answer with each `[n]` linked to its citation (source URL, our document page, snippet), a "Not in the sources" panel for a refusal, a message when no query worker answers (503), and in graph mode the facts used with a link to the graph view. `Ask.test.tsx` (citations, refusal, toggle, busy API) passes. Checked in Chromium at 1366 and 390 px wide, light and dark, with a real answer replayed: no horizontal overflow, no page errors.
+- [x] **U2 — Graph view.** Search a node, draw its neighbourhood (Cytoscape.js), depth control, click a node to re-centre, click an edge to see its source URLs and supporting text.
   *Done when:* Vitest tests for search and the edge panel; checked in Chromium.
-- [ ] **U3 — Indexing on the dashboard.** Index-queue length, chunks and graph size, and the running model cost.
+  *Result:* `ui/src/pages/Graph.tsx` with `components/GraphCanvas.tsx` (Cytoscape.js, lazy-loaded; concentric rings by hop distance, colours from the theme tokens): search a node, depth 1–3 in the URL, click a node to re-centre, click an edge (or its line in the facts list beside the canvas, for keyboard and screen readers) to see its source pages, quoted text, field or model and passage. `Graph.test.tsx` (search, depth, edge panel and re-centring) passes. Checked in Chromium like U1.
+- [x] **U3 — Indexing on the dashboard.** Index-queue length, chunks and graph size, and the running model cost.
   *Done when:* numbers move during a backfill.
+  *Result:* `GET /stats/index` and `pages/dashboard/IndexingPanel.tsx`: index-queue length, chunks per setting, graph size and model cost, with use per purpose. During a backfill of 630 versions the queue went 581 → 436 → 342 → 153 → 0 in 47 s while large chunks went 8,610 → 12,076 and small 18,964 → 22,431 (0 new embedding calls: the cache). The dashboard test for the panel passes.
 
 ## M5 — Real indexing and deliverables (15 pts + engineering 5)
 

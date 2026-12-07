@@ -2599,6 +2599,457 @@ nav[aria-label="Pages"] {
   }
 }
 
+/* ---------------------------------------------------------------- ask */
+
+.ask-form {
+  display: grid;
+  gap: 0.8rem;
+  border-radius: var(--r-lg);
+}
+
+textarea {
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 400;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  resize: vertical;
+  min-height: 3.2rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+textarea:hover {
+  border-color: var(--ink-soft);
+}
+
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent);
+}
+
+.ask-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+
+.ask-controls > button {
+  margin-left: auto;
+}
+
+/* RAG / GraphRAG: two radio buttons that look like one switch. */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  margin: 0;
+  background: var(--surface-2);
+}
+
+.segmented legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.segmented label {
+  display: block;
+  position: relative;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+
+.segmented label.on {
+  background: var(--nav-active);
+  color: var(--nav-active-text);
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.segmented input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.mode-note {
+  margin: 0;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+button.chip-button {
+  background: var(--surface-2);
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 400;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.75rem;
+  white-space: normal;
+  text-align: left;
+}
+
+.ask-waiting,
+.answer.refused {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.answer {
+  border-left: 5px solid var(--done);
+}
+
+.answer.refused {
+  border-left-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.answer.refused h2 {
+  margin-bottom: 0.2rem;
+}
+
+.answer-text {
+  font-size: 1.08rem;
+  line-height: 1.7;
+  max-width: 75ch;
+  margin: 0;
+  white-space: pre-line;
+}
+
+a.cite {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  margin: 0 0.1em;
+  padding: 0 0.25em;
+  border-radius: 999px;
+  font: 700 0.75em/1 var(--display);
+  vertical-align: 0.25em;
+  background: var(--robot);
+  color: var(--cta-text);
+  text-decoration: none;
+}
+
+a.cite:hover {
+  background: var(--robot-deep);
+}
+
+.answer-meta {
+  margin: -0.6rem 0 1.25rem;
+}
+
+.citations > h2 {
+  font-size: 1.05rem;
+}
+
+.citations ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.citation {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+  scroll-margin-top: 5rem;
+}
+
+.citation:target {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+.citation > div {
+  min-width: 0;
+}
+
+.cite-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font: 800 1rem/1 var(--display);
+  background: var(--robot);
+  color: var(--cta-text);
+}
+
+.citation h3 {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.subgraph summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+ul.facts {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.edge-type {
+  font: 700 0.72rem/1.2 var(--mono);
+  padding: 0.12rem 0.4rem;
+  border-radius: var(--r-sm);
+  background: var(--blue-bg);
+  color: var(--blue);
+}
+
+/* ---------------------------------------------------------------- graph */
+
+.node-hits ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+button.node-hit {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: var(--r-sm);
+  white-space: normal;
+  text-align: left;
+}
+
+button.node-hit .muted {
+  font-weight: 400;
+}
+
+.type-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+
+.graph-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.graph-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+}
+
+.aliases {
+  margin: 0 0 0.75rem;
+}
+
+.graph-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.graph-box {
+  padding: 0.5rem;
+}
+
+.graph-canvas {
+  height: min(62vh, 560px);
+  min-height: 320px;
+  border-radius: var(--r-sm);
+  background:
+    radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0) 0 0 / 18px 18px,
+    var(--surface);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  list-style: none;
+  margin: 0.5rem 0.4rem 0.2rem;
+  padding: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.edge-panel {
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+}
+
+.edge-title {
+  display: block;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+button.link-button {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  white-space: normal;
+  text-align: left;
+}
+
+button.link-button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+ul.evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+ul.evidence li {
+  overflow-wrap: anywhere;
+}
+
+ul.evidence li + li {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+}
+
+ul.evidence blockquote {
+  margin: 0.4rem 0;
+  padding: 0.35rem 0.7rem;
+  border-left: 3px solid var(--robot);
+  background: var(--surface-2);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.chunk-text {
+  white-space: pre-line;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.facts-list h2 {
+  font-size: 1.05rem;
+}
+
+button.fact {
+  width: 100%;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink);
+  font-weight: 400;
+  border-radius: var(--r-sm);
+  white-space: normal;
+  text-align: left;
+  padding: 0.3rem 0.5rem;
+}
+
+button.fact:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+button.fact[aria-pressed="true"] {
+  background: var(--blue-bg);
+  border-color: var(--blue);
+}
+
+/* ---------------------------------------------------------------- dashboard: indexing */
+
+.indexing h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+dl.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0.75rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.figure {
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.figure dt {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.figure dd {
+  margin: 0.15rem 0 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.figure .stat {
+  font: 800 1.45rem/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.indexing details summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
 /* ---------------------------------------------------------------- small screens */
 
 @media (max-width: 640px) {
@@ -2627,6 +3078,22 @@ nav[aria-label="Pages"] {
 
   td.actions button + button {
     margin: 0.3rem 0 0;
+  }
+
+  .ask-controls > button {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* The edge panel goes under the graph once the two no longer fit side by side. */
+@media (max-width: 900px) {
+  .graph-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .graph-canvas {
+    height: 52vh;
   }
 }
 

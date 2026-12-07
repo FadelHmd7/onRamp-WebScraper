@@ -57,6 +57,21 @@ function crawlUrls({ url }: Req): [number, unknown] {
   return [200, { items, total: 10, limit: 16, offset: 0 }];
 }
 
+const INDEX_STATS = {
+  queue: { ready: 12, unacked: 4, backlog: 16, consumers: 4 },
+  current_versions: 1736,
+  chunks: [
+    { setting: "large", chunks: 41250, versions: 1700 },
+    { setting: "small", chunks: 98112, versions: 1736 },
+  ],
+  graph: { nodes: 17969, edges: 35650, evidence: 196937, llm_evidence: 778, rejected: 12 },
+  models: [
+    { purpose: "extract:graph", calls: 16, failed: 1, tokens_in: 9000, tokens_out: 30000, cost_usd: 0 },
+  ],
+  cost_usd: 0,
+  calls_today: 16,
+};
+
 /** /dlq answers by its status filter. */
 function dlqBy(byStatus: Record<string, unknown[]>) {
   return ({ url }: Req): [number, unknown] => {
@@ -87,6 +102,7 @@ function dashboardAs(
     "/crawls/c0/urls": crawlUrls,
     "/sites": SITES,
     "/dlq": dlqBy({ dead: [DEAD] }),
+    "/stats/index": INDEX_STATS,
     ...extra,
   });
   renderAt("/", <AuthProvider><Dashboard /></AuthProvider>);
@@ -119,6 +135,19 @@ describe("Dashboard", () => {
     const bar = await screen.findByRole("progressbar", { name: "testsite progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "25");
     expect(screen.getByText(/50 \/ 200 \(25%\)/)).toBeInTheDocument();
+  });
+
+  it("shows the index queue, chunks, graph size and model cost", async () => {
+    dashboardAs("viewer");
+    const panel = await screen.findByRole("region", { name: "Indexing" });
+    const queue = (await within(panel).findByText("Index queue")).closest(".figure") as HTMLElement;
+    expect(queue).toHaveTextContent("16");
+    expect(queue).toHaveTextContent("12 waiting, 4 running");
+    expect(within(panel).getByText("98,112")).toBeInTheDocument();
+    expect(within(panel).getByText("1,700 of 1,736 pages")).toBeInTheDocument();
+    expect(within(panel).getByText("17,969 nodes")).toBeInTheDocument();
+    expect(within(panel).getByText("$0.00")).toBeInTheDocument();
+    expect(within(panel).getByText(/16 calls, 39,000 tokens/)).toBeInTheDocument();
   });
 
   it("puts workers at their site and the watched crawl's pages in lanes", async () => {

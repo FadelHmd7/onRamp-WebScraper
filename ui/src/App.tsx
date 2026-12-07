@@ -1,15 +1,21 @@
+import { lazy, Suspense } from "react";
 import { NavLink, Route, Routes } from "react-router";
 
 import { AuthProvider, RequireAuth } from "./auth";
 import { HealthBadge } from "./components/HealthBadge";
 import { Robot } from "./components/Robot";
+import { Loading } from "./components/Spinner";
 import { UserMenu } from "./components/UserMenu";
+import { Ask } from "./pages/Ask";
 import { Dashboard } from "./pages/Dashboard";
 import { DocumentPage } from "./pages/Document";
 import { Login } from "./pages/Login";
 import { Search } from "./pages/Search";
 import { ThemeToggle } from "./theme";
 import { ToastProvider } from "./toast";
+
+// The graph page brings Cytoscape.js (about 400 kB): loaded only when opened.
+const Graph = lazy(() => import("./pages/Graph").then((m) => ({ default: m.Graph })));
 
 export function App() {
   return (
@@ -48,6 +54,8 @@ function Shell() {
             Dashboard
           </NavLink>
           <NavLink to="/search">Search</NavLink>
+          <NavLink to="/ask">Ask</NavLink>
+          <NavLink to="/graph">Graph</NavLink>
         </nav>
         <HealthBadge />
         <ThemeToggle />
@@ -57,6 +65,15 @@ function Shell() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/search" element={<Search />} />
+          <Route path="/ask" element={<Ask />} />
+          <Route
+            path="/graph"
+            element={
+              <Suspense fallback={<Loading>Loading the graph…</Loading>}>
+                <Graph />
+              </Suspense>
+            }
+          />
           <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>

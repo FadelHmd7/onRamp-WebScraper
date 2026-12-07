@@ -1,6 +1,7 @@
 // Everyone: system status, the live yard of workers and pages, crawl progress
-// and errors. Admins also: start a crawl, and retry jobs from the dead-letter
-// queue. Everything refreshes every 3 seconds. The panels are in ./dashboard.
+// and errors, and how far indexing has come (chunks, graph, model cost).
+// Admins also: start a crawl, and retry jobs from the dead-letter queue.
+// Everything refreshes every 3 seconds. The panels are in ./dashboard.
 
 import { useCallback, useState } from "react";
 
@@ -11,6 +12,7 @@ import { RobotYard } from "../components/yard/RobotYard";
 import { usePolling } from "../usePolling";
 import { CrawlsPanel } from "./dashboard/CrawlsPanel";
 import { DeadLetters } from "./dashboard/DeadLetters";
+import { IndexingPanel } from "./dashboard/IndexingPanel";
 import { REFRESH_MS } from "./dashboard/shared";
 import { StartCrawl } from "./dashboard/StartCrawl";
 import { SystemStats } from "./dashboard/SystemStats";
@@ -65,6 +67,7 @@ export function Dashboard() {
         watchId={watchId}
         onWatch={setPicked}
       />
+      <IndexingPanel />
       <WorkersPanel health={health.data} />
       <AdminOnly>
         <DeadLetters

@@ -203,6 +203,131 @@ export interface RawPage {
   history: FetchSummary[];
 }
 
+// ---- Phase 2: answers, the knowledge graph, indexing
+
+export type AskMode = "rag" | "graph";
+
+export interface AskCitation {
+  /** The [n] in the answer. */
+  number: number;
+  chunk_id: number;
+  document_id: number;
+  url: string;
+  title: string;
+  site: string;
+  heading_path: string[];
+  snippet: string;
+}
+
+export interface AskSource {
+  number: number;
+  chunk_id: number;
+  document_id: number;
+  url: string;
+  title: string;
+  site: string;
+  heading_path: string[];
+  text: string;
+}
+
+export interface GraphNode {
+  id: number;
+  type: string;
+  name: string;
+  key: string;
+}
+
+export interface SubgraphEdge {
+  id: number;
+  type: string;
+  source: number;
+  target: number;
+  /** RELATED_TO kind or WORKED_ON role. */
+  qualifier: string;
+  depth: number;
+}
+
+export interface Subgraph {
+  entities: { id: number; type: string; name: string; matched: string }[];
+  edge_types: string[];
+  roles: string[];
+  nodes: GraphNode[];
+  edges: SubgraphEdge[];
+}
+
+export interface AskAnswer {
+  question: string;
+  mode: AskMode;
+  answer: string;
+  refused: boolean;
+  refusal_reason: "no_sources" | "not_in_sources" | "uncited" | null;
+  citations: AskCitation[];
+  sources: AskSource[];
+  dropped_citations: number[];
+  model: string;
+  elapsed_ms: number;
+  subgraph?: Subgraph | null;
+}
+
+export interface NodeHit extends GraphNode {
+  matched: string;
+  degree: number;
+}
+
+export interface NeighbourEdge extends SubgraphEdge {
+  evidence: number;
+  urls: string[];
+}
+
+export interface Neighbours {
+  node: GraphNode;
+  aliases: string[];
+  depth: number;
+  nodes: GraphNode[];
+  edges: NeighbourEdge[];
+  truncated: boolean;
+}
+
+export interface EdgeEvidence {
+  url: string;
+  document_id: number;
+  title: string;
+  site: string;
+  version: number;
+  source: "selector" | "llm";
+  extractor: string;
+  field: string | null;
+  span: string;
+  chunk_id: number | null;
+  chunk_text: string | null;
+}
+
+export interface EdgeDetail {
+  id: number;
+  type: string;
+  qualifier: string;
+  source: GraphNode;
+  target: GraphNode;
+  evidence: EdgeEvidence[];
+}
+
+export interface IndexStats {
+  queue: { ready: number; unacked: number; backlog: number; consumers: number } | null;
+  current_versions: number;
+  chunks: { setting: string; chunks: number; versions: number }[];
+  graph: { nodes: number; edges: number; evidence: number; llm_evidence: number; rejected: number };
+  models: {
+    purpose: string;
+    calls: number;
+    failed: number;
+    tokens_in: number;
+    tokens_out: number;
+    cost_usd: number;
+  }[];
+  cost_usd: number;
+  calls_today: number;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -319,4 +444,12 @@ export const api = {
   raw: (pageId: number) => request<RawPage>(`/pages/${pageId}/raw`),
   version: (id: number, version: number) =>
     request<Version>(`/documents/${id}/versions/${version}`),
+  ask: (body: { question: string; mode: AskMode; site?: string; top_k?: number; depth?: number }) =>
+    request<AskAnswer>("/ask", { method: "POST", body }),
+  graphNodes: (q: string, limit = 12) =>
+    request<{ query: string; items: NodeHit[] }>("/graph/nodes", { query: { q, limit } }),
+  neighbours: (id: number, depth: number, limit = 150) =>
+    request<Neighbours>(`/graph/nodes/${id}/neighbors`, { query: { depth, limit } }),
+  edge: (id: number) => request<EdgeDetail>(`/graph/edges/${id}`),
+  indexStats: () => request<IndexStats>("/stats/index"),
 };
