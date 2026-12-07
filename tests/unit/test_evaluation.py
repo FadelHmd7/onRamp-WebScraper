@@ -214,3 +214,14 @@ def test_the_judge_prompt_carries_the_reference_and_parses_the_verdict() -> None
 
 def test_the_real_question_file_loads() -> None:
     assert len(load_questions(Path(__file__).parents[2] / "eval" / "questions.json")) == 30
+
+
+def test_a_new_judge_prompt_judges_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import onramp_scraper.evaluation.runner as runner
+
+    qs = [question("S1")]
+    api, judge = FakeApi({"question S1?": response()}), FakeJudge()
+    run(qs, api, judge, tmp_path)
+    monkeypatch.setattr(runner, "JUDGE_PROMPT", "a revised prompt")
+    run(qs, api, judge, tmp_path)
+    assert judge.calls == 2 and len(api.calls) == 1  # the answer still comes from the cache

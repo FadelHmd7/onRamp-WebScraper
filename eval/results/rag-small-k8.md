@@ -1,16 +1,16 @@
 # Evaluation: rag-small-k8
 
-Mode `rag`, setting `small`, top 8 sources, re-ranking off; answers by `groq:openai/gpt-oss-120b`, judge `groq:qwen/qwen3.8-27b`; 2026-12-06T14:10:20+00:00.
+Mode `rag`, setting `small`, top 8 sources, re-ranking off; answers by `groq:openai/gpt-oss-120b`, judge `groq:qwen/qwen3.8-27b`; 2026-12-07T10:11:19+00:00.
 
 | Category | n | Recall@5 | Correct | Partial | Score | Refused | Errors | Avg s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| single_fact | 10 | 90% | 80% | 10% | 85% | 10% | 0 | 3.2 |
+| single_fact | 10 | 90% | 90% | 0% | 90% | 10% | 0 | 3.2 |
 | multi_source | 6 | 100% | 33% | 50% | 58% | 17% | 0 | 4.2 |
 | multi_hop | 8 | 75% | 12% | 50% | 38% | 38% | 0 | 5.4 |
 | listing | 2 | 50% | 0% | 50% | 25% | 50% | 0 | 3.1 |
 | unanswerable | 4 | - | 0% | 0% | 100% | 100% | 0 | 3.0 |
-| answerable | 26 | 85% | 42% | 35% | 60% | 23% | 0 | 4.1 |
-| all | 30 | 85% | 37% | 30% | 65% | 33% | 0 | 4.0 |
+| answerable | 26 | 85% | 46% | 31% | 62% | 23% | 0 | 4.1 |
+| all | 30 | 85% | 40% | 27% | 67% | 33% | 0 | 4.0 |
 
 Score counts a partial answer as half. Refused: for unanswerable questions the share correctly refused, for the others the share wrongly refused.
 
@@ -19,17 +19,16 @@ Score counts a partial answer as half. Refused: for unanswerable questions the s
 | Id | Outcome | Recall@5 | Judge's reason |
 | --- | --- | --- | --- |
 | S07 | refused | False |  |
-| S10 | partial | True | The system answer correctly states the Fall 2024 season but omits the specific first-air date (11 October 2024) provided in the reference. |
 | M02 | refused | True |  |
-| M03 | partial | True | The 19 April 1989 date for ANN is correct, but the system incorrectly states that aniSearch and AniChart do not list a date, whereas the reference says they both give 26 April 1989. |
-| M05 | partial | True | The system correctly identifies the ANN and aniSearch ratings but fails to provide the AniChart rating (82%) and instead claims no data is found. |
-| M06 | partial | True | The aniSearch count of 1200 is correct, but the reference fact for ANN (1179 episodes) is omitted and the system claims ANN does not provide that number. |
-| H01 | partial | False | It correctly identifies the predecessor series (Dragon Ball Z) but fails to name the required series director, Daisuke Nishio. |
-| H02 | partial | True | The system correctly identifies Naruto: Shippuden as the predecessor series but incorrectly claims the episode count is not provided, whereas the reference states it has 500 episodes. |
-| H03 | partial | True | The system correctly identifies Dragon Ball Z as the predecessor but fails to provide the first air date which is the second key part of the question. |
-| H05 | partial | True | The system correctly identified Aya Komaki as the director but failed to mention her direction of the One Piece TV series (1999), which is a key fact in the reference answer. |
+| M03 | partial | True | The system correctly identified the ANN date (19 April 1989) but incorrectly stated that aniSearch and AniChart do not list a date, while the reference confirms they list 26 April 1989. |
+| M05 | partial | True | The system answer correctly states the ANN and aniSearch ratings but fails to provide the AniChart rating (82%), which is a key fact required by the comparison. |
+| M06 | partial | True | The system answer correctly states the aniSearch count (1200) but incorrectly states that ANN does not provide a count, whereas the reference says ANN lists 1179. |
+| H01 | partial | False | The system correctly identified Dragon Ball Z as the parent series but failed to state that Daisuke Nishio was the director. |
+| H02 | partial | True | The system answer correctly names the predecessor series but incorrectly states the episode count is unavailable rather than providing the 500 episodes specified in the reference. |
+| H03 | partial | True | The system correctly identifies the series as Dragon Ball Z but fails to identify ANN as the source for the first air date, which is explicitly requested in the question. |
+| H05 | partial | True | The system correctly identifies Aya Komaki as the director but incorrectly states that she did not direct any other series in the data, whereas the reference confirms she directed One Piece (1999). |
 | H06 | refused | True |  |
 | H07 | refused | False |  |
 | H08 | refused | True |  |
 | L01 | refused | True |  |
-| L02 | partial | False | The answer lists two of the three DBZ movies directed by Yamauchi (Broly and Fusion Reborn) but omits Broly – Second Coming. |
+| L02 | partial | False | The system answer lists two of the three required movies (Fusion Reborn and Broly - The Legendary Super Saiyan) but misses Broly - Second Coming. |

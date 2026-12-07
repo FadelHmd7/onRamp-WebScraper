@@ -10,15 +10,15 @@
     "groq:openai/gpt-oss-120b"
   ],
   "judge": "groq:qwen/qwen3.8-27b",
-  "finished_at": "2026-12-07T09:31:14+00:00",
+  "finished_at": "2026-12-07T10:12:27+00:00",
   "summary": [
     {
       "category": "single_fact",
       "questions": 10,
       "recall_at_5": 1.0,
-      "correct": 0.9,
-      "partial": 0.1,
-      "score": 0.95,
+      "correct": 1.0,
+      "partial": 0.0,
+      "score": 1.0,
       "refused": 0.0,
       "errors": 0,
       "seconds": 66.8215
@@ -71,9 +71,9 @@
       "category": "answerable",
       "questions": 26,
       "recall_at_5": 0.8846153846153846,
-      "correct": 0.5769230769230769,
-      "partial": 0.2692307692307692,
-      "score": 0.7115384615384616,
+      "correct": 0.6153846153846154,
+      "partial": 0.23076923076923078,
+      "score": 0.7307692307692307,
       "refused": 0.15384615384615385,
       "errors": 0,
       "seconds": 58.14146153846154
@@ -82,9 +82,9 @@
       "category": "all",
       "questions": 30,
       "recall_at_5": 0.8846153846153846,
-      "correct": 0.5,
-      "partial": 0.23333333333333334,
-      "score": 0.75,
+      "correct": 0.5333333333333333,
+      "partial": 0.2,
+      "score": 0.7666666666666667,
       "refused": 0.26666666666666666,
       "errors": 0,
       "seconds": 56.2385
@@ -114,7 +114,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=248",
         "https://www.anisearch.com/anime/286,dragon-ball-z-chou-saiya-jin-da-son-gokuu"
       ],
-      "judge_reason": "The system answer correctly identifies Shunsuke Kikuchi as the composer, matching the reference answer exactly.",
+      "judge_reason": "The system correctly identified Shunsuke Kikuchi as the composer for the music.",
       "elapsed_ms": 82412,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -141,7 +141,7 @@
       "cited_urls": [
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825"
       ],
-      "judge_reason": "The system answer matches the reference answer exactly, including the date of October 3, 2002.",
+      "judge_reason": "The system answer matches the reference answer's date, only differing in the format of the date presentation.",
       "elapsed_ms": 66543,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -168,7 +168,7 @@
       "cited_urls": [
         "https://www.anisearch.com/anime/1721,meitantei-conan"
       ],
-      "judge_reason": "The system answer correctly identifies TMS Entertainment Co., Ltd. as the studio, matching the reference answer exactly.",
+      "judge_reason": "The system answer accurately provides the studio name TMS Entertainment Co., Ltd., which matches the reference answer.",
       "elapsed_ms": 114581,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -196,7 +196,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=2680",
         "https://www.anisearch.com/anime/3430,meitantei-conan-baker-street-no-bourei"
       ],
-      "judge_reason": "The system correctly states the runtime is 107 minutes, matching the reference answer.",
+      "judge_reason": "The system answer provides the exact duration of 107 minutes, matching the reference answer.",
       "elapsed_ms": 92900,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -223,7 +223,7 @@
       "cited_urls": [
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750"
       ],
-      "judge_reason": "The system answer correctly identifies Tatsuya Nagamine as the director, matching the reference answer.",
+      "judge_reason": "The system answer correctly names Tatsuya Nagamine as the director, matching the reference, with only a citation marker difference.",
       "elapsed_ms": 48625,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -252,7 +252,7 @@
         "https://anichart.net/Winter-1996",
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
       ],
-      "judge_reason": "The system answer correctly states that Dragon Ball GT has 64 episodes, matching the reference exactly.",
+      "judge_reason": "The system answer provides the exact number of episodes (64) as stated in the reference answer.",
       "elapsed_ms": 52802,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -280,7 +280,7 @@
         "https://anichart.net/Spring-2007",
         "https://anichart.net/Winter-2007"
       ],
-      "judge_reason": "The system answer correctly identifies the score as 82%, matching the reference answer.",
+      "judge_reason": "The system answer correctly states the score of 82% as given by the reference answer.",
       "elapsed_ms": 45871,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -307,7 +307,7 @@
       "cited_urls": [
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990"
       ],
-      "judge_reason": "The system answer correctly identifies action, science fiction, and supernatural as the genres, matching the reference.",
+      "judge_reason": "The system answer accurately lists all the genres mentioned in the reference answer: action, science fiction, and supernatural.",
       "elapsed_ms": 49838,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -334,7 +334,7 @@
       "cited_urls": [
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=14258"
       ],
-      "judge_reason": "The system answer correctly identifies Osamu Suzuki as the screenwriter, matching the reference.",
+      "judge_reason": "The system answer correctly identifies Osamu Suzuki as the screenwriter, matching the reference answer.",
       "elapsed_ms": 63501,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -346,7 +346,7 @@
       "expected_answer": "Fall 2024 (first aired 11 October 2024)",
       "answer": "Dragon Ball Daima began airing in the Fall 2024 season [1][2].",
       "refused": false,
-      "outcome": "partial",
+      "outcome": "correct",
       "recall_at_5": true,
       "source_urls": [
         "https://anichart.net/Winter-2025",
@@ -362,7 +362,7 @@
         "https://anichart.net/Fall-2024",
         "https://www.anisearch.com/anime/18752,dragon-ball-daima"
       ],
-      "judge_reason": "The system answer correctly identifies the season as Fall 2024 but omits the specific premiere date of 11 October 2024 present in the reference.",
+      "judge_reason": "The system answer correctly identifies the airing season as Fall 2024, which is the specific detail asked for in the question.",
       "elapsed_ms": 51142,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -390,7 +390,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
         "https://www.anisearch.com/anime/2227,one-piece"
       ],
-      "judge_reason": "The system answer correctly states the ANN rating (7.925) and the anisearch rating (4.18 / 5) as specified in the reference, with the extra '84 / 100' being omitted but not required.",
+      "judge_reason": "ANN and aniSearch ratings (7.925, 4.18/5) match the reference exactly.",
       "elapsed_ms": 30157,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -444,7 +444,7 @@
         "https://www.anisearch.com/anime/2938,dragon-ball-z",
         "https://anichart.net/Spring-1989"
       ],
-      "judge_reason": "The system answer correctly states that ANN lists the premiere as 19 April 1989, and that aniSearch and AniChart list it as 26 April 1989, matching the reference answer.",
+      "judge_reason": "The system answer correctly identifies the dates 19 April 1989 for ANN and 26 April 1989 for aniSearch and AniChart, matching the reference answer.",
       "elapsed_ms": 73775,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -472,7 +472,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
         "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations"
       ],
-      "judge_reason": "All key facts are present: ANN 67 and aniSearch 293 for Boruto: Naruto Next Generations.",
+      "judge_reason": "The system answer correctly identifies the specific number of episodes listed by both ANN and aniSearch as stated in the reference (67 and 293 respectively).",
       "elapsed_ms": 59664,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -502,7 +502,7 @@
         "https://anichart.net/Spring-2007",
         "https://anichart.net/Winter-2007"
       ],
-      "judge_reason": "The system answer misses the key fact of ANN's average score (7.791) and contradicts the reference by stating ANN does not provide an average.",
+      "judge_reason": "The system correctly states the scores for aniSearch (3.80 / 5) and AniChart (82%), but it fails to provide the specific average score for ANN (7.791) requested in the question.",
       "elapsed_ms": 43432,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -530,7 +530,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
         "https://www.anisearch.com/anime/2227,one-piece"
       ],
-      "judge_reason": "The system answer accurately provides the 1,179 episodes from ANN and the 1,200 episodes from aniSearch, matching all key facts of the reference.",
+      "judge_reason": "It provides both accurate numbers (1179 for ANN and 1200 for aniSearch) that the reference answer states.",
       "elapsed_ms": 95896,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -557,7 +557,7 @@
       "cited_urls": [
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
       ],
-      "judge_reason": "The system answer correctly identifies the sequel relationship to Dragon Ball Z but fails to provide the required fact about the series director, Daisuke Nishio.",
+      "judge_reason": "The system answer correctly identifies Dragon Ball Z as the series Dragon Ball GT is a sequel to, but it fails to provide the series director (Daisuke Nishio) required by the question, instead claiming the information is unavailable.",
       "elapsed_ms": 40732,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -585,7 +585,7 @@
         "https://anichart.net/Spring-2017",
         "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations"
       ],
-      "judge_reason": "The system answer correctly identifies the source series as Naruto Shippuden and the episode count as 500, matching the reference exactly.",
+      "judge_reason": "The system answer correctly identifies 'Naruto Shippuden' as the series and states it has '500 episodes', matching all key facts in the reference answer.",
       "elapsed_ms": 59365,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -613,7 +613,7 @@
         "https://anichart.net/Winter-2025",
         "https://anichart.net/Fall-2024"
       ],
-      "judge_reason": "The answer correctly identifies the series as Dragon Ball Z, but it fails to provide the first air date (19 April 1989) and incorrectly claims the information is missing.",
+      "judge_reason": "The system answer correctly identifies Dragon Ball Z as the preceding series but claims the first-air date provided by ANN is missing, whereas the reference confirms it as 19 April 1989.",
       "elapsed_ms": 42360,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -640,7 +640,7 @@
       "cited_urls": [
         "https://www.anisearch.com/anime/3972,naruto-shippuuden"
       ],
-      "judge_reason": "The system answer correctly identifies the studio (Pierrot Co., Ltd.) and implies the correct series context through the question, matching the key fact in the reference.",
+      "judge_reason": "The system answer correctly identifies the studio (Pierrot Co., Ltd.) as requested by the question, matching the reference answer.",
       "elapsed_ms": 48235,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -668,7 +668,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243"
       ],
-      "judge_reason": "The system correctly identifies Aya Komaki as the director of Dragon Ball Daima but incorrectly claims she did not direct any other series in the data, missing the key fact that she directed the One Piece TV series (1999).",
+      "judge_reason": "The system correctly identifies Aya Komaki as the director but states she did not direct any other series in the data, whereas the reference indicates she also directed the One Piece TV series.",
       "elapsed_ms": 65311,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -746,7 +746,7 @@
         "https://anichart.net/Spring-1989",
         "https://www.anisearch.com/anime/468,dragon-ball"
       ],
-      "judge_reason": "The system correctly identifies the series as Dragon Ball but fails to provide the specific aniSearch rating required by the question.",
+      "judge_reason": "Correctly identifies Dragon Ball as the predecessor series but incorrectly states the aniSearch rating is not provided.",
       "elapsed_ms": 38033,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"
@@ -801,7 +801,7 @@
         "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=990",
         "https://www.anisearch.com/anime/2849,dragon-ball-z-fukkatsu-no-fusion-gokuu-to-vegeta"
       ],
-      "judge_reason": "Broly - Second Coming is missing, and the movie numbers provided for the two listed titles are correct but incomplete.",
+      "judge_reason": "The system answer includes Broly – The Legendary Super Saiyan and Fusion Reborn, but omits Broly – Second Coming.",
       "elapsed_ms": 35004,
       "error": "",
       "answer_model": "groq:openai/gpt-oss-120b"

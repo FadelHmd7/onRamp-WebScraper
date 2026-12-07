@@ -31,8 +31,10 @@ from onramp_scraper.evaluation.scoring import (
     recall_at_k,
     summarize,
 )
+from onramp_scraper.prompts import load
 
 RETRY_STATUSES = {502, 503, 504}
+JUDGE_PROMPT = load("judge_answer")  # in the verdict cache key: a new prompt re-judges
 Judge = Callable[[str, str, str], JudgeVerdict]
 
 
@@ -193,7 +195,7 @@ def _grade(
     elif refused:
         outcome = "refused"
     else:
-        key = f"{q.id}-{digest(q.question, q.expected_answer, answer, judge_name)}"
+        key = f"{q.id}-{digest(q.question, q.expected_answer, answer, judge_name, JUDGE_PROMPT)}"
         verdict = cache.get("judge", key)
         if verdict is None:
             try:
