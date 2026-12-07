@@ -116,6 +116,7 @@ def index_context() -> IndexContext:
     from sqlalchemy.orm import sessionmaker
 
     from onramp_scraper.ai.factory import build_client
+    from onramp_scraper.graph.jobs import GraphSettings
 
     engine = get_engine()
     return IndexContext(
@@ -125,6 +126,9 @@ def index_context() -> IndexContext:
         send=send_index_job,
         settings=tuple(settings.chunk_settings),
         retry=context().retry,
+        graph=GraphSettings(settings.graph_chunk_setting, tuple(settings.graph_llm_sites))
+        if settings.graph_enabled
+        else None,
     )
 
 
@@ -157,7 +161,14 @@ def crawl_page(self: Task[Any, Any], job: dict[str, Any]) -> dict[str, Any]:
 def index_version(job: dict[str, Any]) -> dict[str, Any]:
     """Chunk and embed one document version (rag/indexing.py)."""
     result = process_index_job(IndexJob.from_message(job), index_context())
-    return {"status": result.status, "chunks": result.chunks, "embedded": result.embedded}
+    graph = result.graph
+    return {
+        "status": result.status,
+        "chunks": result.chunks,
+        "embedded": result.embedded,
+        "graph_calls": graph.llm_calls if graph else 0,
+        "graph_evidence": (graph.selector_evidence + graph.llm_evidence) if graph else 0,
+    }
 
 
 @lru_cache

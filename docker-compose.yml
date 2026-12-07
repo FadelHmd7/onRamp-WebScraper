@@ -41,7 +41,8 @@ x-app-env: &app-env
 # in config.py. Keys come from .env (never committed).
 x-model-env: &model-env
   ANSWER_MODEL: ${ANSWER_MODEL:-groq:openai/gpt-oss-120b}
-  EXTRACT_MODEL: ${EXTRACT_MODEL:-gemini:gemini-3.5-flash-lite}
+  EXTRACT_MODEL: ${EXTRACT_MODEL:-groq:openai/gpt-oss-120b}
+  EXTRACT_OPTIONS: ${EXTRACT_OPTIONS:-}
   JUDGE_MODEL: ${JUDGE_MODEL:-groq:qwen/qwen3.8-27b}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -52,6 +53,9 @@ x-model-env: &model-env
   MODEL_PRICES: ${MODEL_PRICES:-}
   EMBEDDING_THREADS: ${EMBEDDING_THREADS:-}
   INDEX_TIME_LIMIT: ${INDEX_TIME_LIMIT:-}
+  GRAPH_ENABLED: ${GRAPH_ENABLED:-}
+  GRAPH_CHUNK_SETTING: ${GRAPH_CHUNK_SETTING:-}
+  GRAPH_LLM_SITES: ${GRAPH_LLM_SITES:-}
 
 x-backing-services: &backing-services
   postgres:

@@ -27,6 +27,7 @@ from onramp_scraper.ai.ledger import MemoryLedger
 from onramp_scraper.api.app import create_app
 from onramp_scraper.api.deps import get_query_runner, get_sessions
 from onramp_scraper.api.routes.health import get_queue_probe
+from onramp_scraper.api.routes.stats import get_index_queue_probe
 from onramp_scraper.queue_stats import QueueDepth
 from onramp_scraper.rag.service import LocalQueryRunner
 from onramp_scraper.storage.db import sqlalchemy_url
@@ -37,8 +38,9 @@ from onramp_testsite import app as testsite
 
 # Everything that crawls write; sites and users are kept.
 CRAWL_TABLES = (
+    "kg_evidence, kg_edge, kg_alias, kg_node, kg_rejections, kg_extraction_cache, "
     "chunks, embedding_cache, links, document_versions, fetches, crawl_urls, dead_letters, "
-    "pages, crawls"
+    "pages, crawls, model_calls"
 )
 
 
@@ -125,6 +127,7 @@ def api(sessions: sessionmaker[Session]) -> Iterator[TestClient]:
     app.dependency_overrides[get_sessions] = lambda: sessions
     # No RabbitMQ management API in tests: an empty queue (test_api_health swaps it).
     app.dependency_overrides[get_queue_probe] = lambda: lambda: QueueDepth(0, 0, 0)
+    app.dependency_overrides[get_index_queue_probe] = lambda: lambda: QueueDepth(0, 0, 0)
     # No workers in tests: model work runs here, with fake models (tests may swap it).
     models = ModelClient(
         {"answer": FakeChat()}, FakeEmbedder(dim=EMBEDDING_DIMENSIONS), MemoryLedger()

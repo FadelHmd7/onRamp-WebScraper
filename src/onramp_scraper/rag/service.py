@@ -90,6 +90,8 @@ class LocalQueryRunner:
         return self._models.embed_query(query)
 
     def ask(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        if request.get("mode") == "graph":
+            return self._ask_graph(request)
         try:
             with self._sessions.begin() as session:
                 answer = ask(
@@ -104,6 +106,24 @@ class LocalQueryRunner:
         except ModelError as exc:
             raise QueryUnavailable(f"the model failed: {exc}") from exc
         return answer_dict(answer, request.get("mode", "rag"))
+
+    def _ask_graph(self, request: Mapping[str, Any]) -> dict[str, Any]:
+        from onramp_scraper.graph.retrieval import ask_graph
+
+        try:
+            with self._sessions.begin() as session:
+                found = ask_graph(
+                    session,
+                    self._models,
+                    request["question"],
+                    setting=request.get("setting") or self._setting,
+                    top_k=request.get("top_k", 8),
+                    depth=request.get("depth", 2),
+                    links=bool(request.get("links", False)),
+                )
+        except ModelError as exc:
+            raise QueryUnavailable(f"the model failed: {exc}") from exc
+        return {**answer_dict(found.answer, "graph"), "subgraph": found.subgraph.as_dict()}
 
 
 class CeleryQueryRunner:

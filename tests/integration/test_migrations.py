@@ -34,6 +34,12 @@ TABLES = {
     "model_calls",
     "chunks",
     "embedding_cache",
+    "kg_node",
+    "kg_alias",
+    "kg_edge",
+    "kg_evidence",
+    "kg_rejections",
+    "kg_extraction_cache",
 }
 
 
@@ -242,6 +248,69 @@ def test_constraints_reject_bad_rows(engine: Engine) -> None:
     with pytest.raises(IntegrityError), engine.begin() as connection:  # unknown role
         connection.execute(
             text("INSERT INTO users (username, password_hash, role) VALUES ('x', 'h', 'root')")
+        )
+
+
+def test_graph_constraints(engine: Engine) -> None:
+    """Graph rows: unknown types, duplicate nodes and edges, self-loops and
+    evidence with both or neither target are refused; deleting a version
+    deletes its evidence."""
+    sync_sites(engine)
+    url = "http://testsite:8000/items/kg"
+    _insert_version(engine, url, "Graph", "x")
+    node = text("INSERT INTO kg_node (type, key, name) VALUES (:t, :k, :k) RETURNING id")
+    with engine.begin() as connection:
+        a = connection.execute(node, {"t": "Anime", "k": "kg-a|1999"}).scalar_one()
+        b = connection.execute(node, {"t": "Studio", "k": "kg-b"}).scalar_one()
+        edge = connection.execute(
+            text(
+                "INSERT INTO kg_edge (type, source_id, target_id) "
+                "VALUES ('PRODUCED_BY', :a, :b) RETURNING id"
+            ),
+            {"a": a, "b": b},
+        ).scalar_one()
+    bad = [
+        ("INSERT INTO kg_node (type, key, name) VALUES ('Character', 'x', 'x')", {}),
+        ("INSERT INTO kg_node (type, key, name) VALUES ('Anime', 'kg-a|1999', 'x')", {}),
+        ("INSERT INTO kg_edge (type, source_id, target_id) VALUES ('LIKES', :a, :b)", {}),
+        ("INSERT INTO kg_edge (type, source_id, target_id) VALUES ('PRODUCED_BY', :a, :b)", {}),
+        ("INSERT INTO kg_edge (type, source_id, target_id) VALUES ('RELATED_TO', :a, :a)", {}),
+    ]
+    evidence = (
+        "INSERT INTO kg_evidence (node_id, edge_id, version_id, page_id, url, span, source, "
+        "extractor, fingerprint) SELECT {node}, {edge}, v.id, p.id, p.url, 's', 'selector', "
+        "'selector', :fp FROM pages p JOIN document_versions v ON v.page_id = p.id "
+        "WHERE p.url = :url"
+    )
+    bad += [
+        (evidence.format(node=":a", edge=":e"), {"fp": "1" * 64}),  # both targets
+        (evidence.format(node="NULL", edge="NULL"), {"fp": "2" * 64}),  # neither
+    ]
+    for sql, extra in bad:
+        with pytest.raises(IntegrityError), engine.begin() as connection:
+            connection.execute(text(sql), {"a": a, "b": b, "e": edge, "url": url, **extra})
+    with engine.begin() as connection:
+        for node_id, edge_id, fp in ((":a", "NULL", "3"), ("NULL", ":e", "4")):
+            connection.execute(
+                text(evidence.format(node=node_id, edge=edge_id)),
+                {"a": a, "e": edge, "url": url, "fp": fp * 64},
+            )
+    with pytest.raises(IntegrityError), engine.begin() as connection:  # same evidence twice
+        connection.execute(text(evidence.format(node=":a", edge="NULL")),
+                           {"a": a, "url": url, "fp": "3" * 64})  # fmt: skip
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "DELETE FROM document_versions WHERE page_id = "
+                "(SELECT id FROM pages WHERE url = :url)"
+            ),
+            {"url": url},
+        )
+        assert (
+            connection.scalar(
+                text("SELECT count(*) FROM kg_evidence WHERE url = :url"), {"url": url}
+            )
+            == 0
         )
 
 

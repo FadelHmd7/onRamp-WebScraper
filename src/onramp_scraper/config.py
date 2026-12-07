@@ -6,6 +6,7 @@ from a clean checkout; `.env.example` lists every variable.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -72,7 +73,10 @@ class Settings(BaseSettings):
     # Phase 2 models (ai/). Each role is "provider:model"; the providers are in
     # ai/providers.py. Every provider is free to use: see docs/DECISIONS.md.
     answer_model: str = "groq:openai/gpt-oss-120b"
-    extract_model: str = "gemini:gemini-3.5-flash-lite"
+    extract_model: str = "groq:openai/gpt-oss-120b"
+    # Extra request fields for extraction: gpt-oss reasons before answering, and
+    # at the default effort it skims long lists; "low" keeps whole lists (G4).
+    extract_options: dict[str, Any] = Field(default_factory=lambda: {"reasoning_effort": "low"})
     judge_model: str = "groq:qwen/qwen3.8-27b"
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -104,6 +108,11 @@ class Settings(BaseSettings):
     # RETRIEVAL_SETTING unless a request names another.
     chunk_settings: list[str] = Field(default_factory=lambda: ["small", "large"])
     retrieval_setting: str = "small"
+    # Knowledge graph (graph/): the chunking setting LLM extraction reads, and
+    # the sites whose pages it reads (selector facts are built for every site).
+    graph_enabled: bool = True
+    graph_chunk_setting: str = "large"
+    graph_llm_sites: list[str] = Field(default_factory=lambda: ["ann", "anisearch"])
     # How long the API waits for a worker to embed a query or write an answer.
     query_timeout: float = Field(default=180.0, gt=0)
 

@@ -15,11 +15,13 @@ from onramp_scraper.api.routes import (
     crawls,
     dlq,
     documents,
+    graph,
     health,
     pages,
     rag,
     search,
     sites,
+    stats,
 )
 
 DESCRIPTION = """
@@ -64,6 +66,8 @@ def create_app() -> FastAPI:
     app.include_router(pages.router)
     app.include_router(search.router)
     app.include_router(rag.router)
+    app.include_router(graph.router)
+    app.include_router(stats.router)
     app.include_router(dlq.router)
 
     return app

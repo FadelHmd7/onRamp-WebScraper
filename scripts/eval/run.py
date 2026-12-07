@@ -3,6 +3,7 @@
     uv run python scripts/eval/run.py                       # rag, default setting
     uv run python scripts/eval/run.py --setting large       # the other chunking
     uv run python scripts/eval/run.py --only S01,M02 --refresh
+    uv run python scripts/eval/run.py --mode graph [--links]   # GraphRAG (G8, G9)
 
 Needs the stack running (the API, a query-worker) and, for the judge, the
 JUDGE_MODEL provider's key in .env. Answers and verdicts are cached under
@@ -39,6 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--setting", default=None, help="chunking setting (default: the API's)")
     parser.add_argument("--top-k", type=int, default=8)
     parser.add_argument("--rerank", action="store_true", help="ask with re-ranking (R8)")
+    parser.add_argument("--links", action="store_true", help="graph mode: walk link edges (G9)")
     parser.add_argument("--only", default="", help="comma-separated question ids")
     parser.add_argument("--refresh", action="store_true", help="ask the API again, not the cache")
     parser.add_argument("--label", default=None, help="results file name (default from options)")
@@ -49,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.only:
         wanted = set(args.only.split(","))
         questions = [q for q in questions if q.id in wanted]
-    config = RunConfig(args.mode, args.setting, args.top_k, args.rerank)
+    config = RunConfig(args.mode, args.setting, args.top_k, args.rerank, args.links)
     judge, judge_name = build_judge(Settings())
     client = HttpAskClient(args.api, args.user, args.password)
     results = evaluate(

@@ -105,12 +105,20 @@ def search_hybrid(
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
-    mode: Literal["rag"] = Field("rag", description="rag: hybrid retrieval over chunks")
-    site: str | None = Field(None, description="Only this site's pages")
+    mode: Literal["rag", "graph"] = Field(
+        "rag",
+        description="rag: hybrid retrieval over chunks; graph: the knowledge graph's facts "
+        "around the question's entities, with their evidence, then hybrid retrieval",
+    )
+    site: str | None = Field(None, description="Only this site's pages (rag mode)")
     setting: str | None = Field(None, description=f"Chunking setting: {', '.join(SETTINGS)}")
     top_k: int = Field(8, ge=1, le=20, description="How many chunks the model is given")
     rerank: bool = Field(
         False, description="Re-order the fused top 30 with a cross-encoder before choosing top_k"
+    )
+    depth: int = Field(2, ge=1, le=3, description="Graph mode: hops from the question's entities")
+    links: bool = Field(
+        False, description="Graph mode: also walk LINKS_TO edges (links between stored pages)"
     )
 
 
@@ -143,6 +151,37 @@ class AskSource(BaseModel):
     rerank_score: float | None = Field(None, description="Cross-encoder score, when re-ranked")
 
 
+class SubgraphEntity(BaseModel):
+    id: int
+    type: str
+    name: str
+    matched: str = Field(description="The question's words that named it, or 'embedding'")
+
+
+class SubgraphNode(BaseModel):
+    id: int
+    type: str
+    name: str
+    key: str
+
+
+class SubgraphEdge(BaseModel):
+    id: int
+    type: str
+    source: int
+    target: int
+    qualifier: str = Field(description="RELATED_TO kind or WORKED_ON role")
+    depth: int = Field(description="Hops from the nearest entity")
+
+
+class Subgraph(BaseModel):
+    entities: list[SubgraphEntity]
+    edge_types: list[str] = Field(description="Edge types the walk followed")
+    roles: list[str] = Field(description="WORKED_ON roles the walk kept (all when empty)")
+    nodes: list[SubgraphNode]
+    edges: list[SubgraphEdge]
+
+
 class AskResponse(BaseModel):
     question: str
     mode: str
@@ -154,6 +193,7 @@ class AskResponse(BaseModel):
     dropped_citations: list[int] = Field(description="Cited numbers that matched no source")
     model: str
     elapsed_ms: int
+    subgraph: Subgraph | None = Field(None, description="Graph mode: the facts walked")
 
 
 @router.post("/ask", response_model=AskResponse)

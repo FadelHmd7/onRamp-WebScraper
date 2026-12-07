@@ -1,6 +1,7 @@
 """Build the ``ModelClient`` from settings: the only place that knows providers."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from redis import Redis
 from sqlalchemy import Engine
@@ -39,7 +40,9 @@ def api_key(settings: Settings, provider: str) -> str | None:
     return secret.get_secret_value() if secret is not None else None
 
 
-def build_chat(settings: Settings, value: str) -> ChatModel:
+def build_chat(
+    settings: Settings, value: str, options: Mapping[str, Any] | None = None
+) -> ChatModel:
     spec = parse_model_spec(value)
     key = api_key(settings, spec.provider)
     if spec.provider not in KEYLESS and not key:
@@ -54,6 +57,7 @@ def build_chat(settings: Settings, value: str) -> ChatModel:
         key,
         timeout=settings.model_timeout,
         user_agent=settings.user_agent,
+        options=options,
     )
 
 
@@ -71,7 +75,8 @@ def build_client(
     """With ``engine``, calls are recorded in ``model_calls``; with ``redis``,
     every worker shares the providers' rate limits."""
     models = role_models(settings)
-    chats = {role: build_chat(settings, models[role]) for role in ROLES}
+    options = {"extract": settings.extract_options}
+    chats = {role: build_chat(settings, models[role], options.get(role)) for role in ROLES}
     ledger: Ledger = DbLedger(engine) if engine is not None else MemoryLedger()
     return ModelClient(
         chats,

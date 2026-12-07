@@ -98,6 +98,7 @@ class RunConfig:
     setting: str | None = None  # None: the API's RETRIEVAL_SETTING
     top_k: int = 8
     rerank: bool = False
+    links: bool = False  # graph mode: also walk link-table edges (G9)
 
     def payload(self, question: str) -> dict[str, Any]:
         body: dict[str, Any] = {"question": question, "mode": self.mode, "top_k": self.top_k}
@@ -105,12 +106,16 @@ class RunConfig:
             body["setting"] = self.setting
         if self.rerank:
             body["rerank"] = True
+        if self.links:
+            body["links"] = True
         return body
 
     @property
     def label(self) -> str:
-        return f"{self.mode}-{self.setting or 'default'}-k{self.top_k}" + (
-            "-rerank" if self.rerank else ""
+        return (
+            f"{self.mode}-{self.setting or 'default'}-k{self.top_k}"
+            + ("-rerank" if self.rerank else "")
+            + ("-links" if self.links else "")
         )
 
 

@@ -8,7 +8,7 @@ is just a base URL and a key. Errors become the classes in ``errors``.
 import json
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from typing import Any, Literal, Protocol, TypedDict
@@ -57,9 +57,12 @@ class OpenAICompatChat:
         timeout: float = 90.0,
         user_agent: str | None = None,
         transport: httpx.BaseTransport | None = None,
+        options: Mapping[str, Any] | None = None,
     ) -> None:
         self.provider = provider
         self.model = model
+        # Extra request fields for this role, e.g. {"reasoning_effort": "low"}.
+        self._options = dict(options or {})
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
@@ -72,7 +75,7 @@ class OpenAICompatChat:
     def chat(
         self, messages: Sequence[Message], *, json_mode: bool, max_tokens: int | None
     ) -> ChatResult:
-        body: dict[str, Any] = {"model": self.model, "messages": list(messages)}
+        body: dict[str, Any] = {**self._options, "model": self.model, "messages": list(messages)}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
         if max_tokens is not None:

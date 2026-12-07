@@ -337,3 +337,155 @@ class EmbeddingCache(Base):
     content_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     embedding: Mapped[Any] = mapped_column(Vector())
     created_at: Mapped[datetime] = _now()
+
+
+# ------------------------------------------------------------ knowledge graph
+# The ontology is graph/ontology.md; graph/ontology.py holds the same types
+# for code. The CHECK constraints keep any other type out of the tables.
+KG_NODE_TYPES = ("Anime", "Franchise", "Studio", "Person", "Genre", "Season")
+KG_EDGE_TYPES = (
+    "RELATED_TO",
+    "PART_OF",
+    "CREATED",
+    "WORKED_ON",
+    "PRODUCED_BY",
+    "AIRED_IN",
+    "HAS_GENRE",
+    "LINKS_TO",  # G9: a link between two stored pages, between their subjects
+)
+
+
+class KgNode(Base):
+    """An entity. ``key`` is the identity rule's output, so ``(type, key)`` is unique:
+    two mentions with the same key are the same node."""
+
+    __tablename__ = "kg_node"
+    __table_args__ = (
+        UniqueConstraint("type", "key", name="uq_kg_node_type_key"),
+        CheckConstraint(_one_of("type", KG_NODE_TYPES), name="type"),
+        Index(
+            "ix_kg_node_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    type: Mapped[str] = mapped_column(String(32))
+    key: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)  # display name: the first name it was found under
+    properties: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    # The name's embedding, to find a question's entities by meaning (G7).
+    embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    created_at: Mapped[datetime] = _now()
+
+
+class KgAlias(Base):
+    """A name a node was found under, as written, and its normalized form."""
+
+    __tablename__ = "kg_alias"
+    __table_args__ = (
+        UniqueConstraint("node_id", "alias", name="uq_kg_alias_node_id_alias"),
+        Index("ix_kg_alias_normalized", "normalized"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    node_id: Mapped[int] = mapped_column(ForeignKey("kg_node.id", ondelete="CASCADE"))
+    alias: Mapped[str] = mapped_column(Text)
+    normalized: Mapped[str] = mapped_column(Text)
+    site_key: Mapped[str | None] = mapped_column(ForeignKey("sites.key"))
+    # Which identity rule put this name on this node: "key" (same key), "source"
+    # (the page gives it as another name), "alias", "yearless", "looser-title", ...
+    rule: Mapped[str] = mapped_column(String(32), server_default="key")
+
+
+class KgEdge(Base):
+    """A typed relation. ``qualifier`` is the edge's ``kind`` or ``role`` ('' if it has none)."""
+
+    __tablename__ = "kg_edge"
+    __table_args__ = (
+        UniqueConstraint(
+            "type", "source_id", "target_id", "qualifier", name="uq_kg_edge_type_source_target"
+        ),
+        CheckConstraint(_one_of("type", KG_EDGE_TYPES), name="type"),
+        CheckConstraint("source_id <> target_id", name="not_self"),
+        Index("ix_kg_edge_source_id", "source_id"),
+        Index("ix_kg_edge_target_id", "target_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    type: Mapped[str] = mapped_column(String(32))
+    source_id: Mapped[int] = mapped_column(ForeignKey("kg_node.id", ondelete="CASCADE"))
+    target_id: Mapped[int] = mapped_column(ForeignKey("kg_node.id", ondelete="CASCADE"))
+    qualifier: Mapped[str] = mapped_column(Text, server_default="")
+    created_at: Mapped[datetime] = _now()
+
+
+class KgEvidence(Base):
+    """Why a node or an edge exists: a document version, its URL, the chunk
+    (LLM facts) or field (selector facts), and the supporting text.
+
+    Exactly one of ``node_id`` and ``edge_id`` is set. ``fingerprint`` hashes
+    what the row says, so storing the same evidence twice changes nothing.
+    A fact whose last evidence is deleted is deleted too (graph/store.py).
+    """
+
+    __tablename__ = "kg_evidence"
+    __table_args__ = (
+        UniqueConstraint("fingerprint", name="uq_kg_evidence_fingerprint"),
+        CheckConstraint("(node_id IS NULL) <> (edge_id IS NULL)", name="one_target"),
+        CheckConstraint("source IN ('selector', 'llm')", name="source"),
+        CheckConstraint("char_length(fingerprint) = 64", name="fingerprint"),
+        Index("ix_kg_evidence_node_id", "node_id"),
+        Index("ix_kg_evidence_edge_id", "edge_id"),
+        Index("ix_kg_evidence_page_id", "page_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    node_id: Mapped[int | None] = mapped_column(ForeignKey("kg_node.id", ondelete="CASCADE"))
+    edge_id: Mapped[int | None] = mapped_column(ForeignKey("kg_edge.id", ondelete="CASCADE"))
+    version_id: Mapped[int] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"))
+    page_id: Mapped[int] = mapped_column(ForeignKey("pages.id"))
+    url: Mapped[str] = mapped_column(Text)
+    # SET NULL: re-chunking a page must not drop evidence before its graph job re-extracts.
+    chunk_id: Mapped[int | None] = mapped_column(ForeignKey("chunks.id", ondelete="SET NULL"))
+    field: Mapped[str | None] = mapped_column(Text)  # the selector field, for selector facts
+    span: Mapped[str] = mapped_column(Text)  # the supporting text, found in the chunk or field
+    source: Mapped[str] = mapped_column(String(16))  # selector or llm
+    extractor: Mapped[str] = mapped_column(Text)  # "selector" or provider:model
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = _now()
+
+
+class KgRejection(Base):
+    """An LLM extraction answer, or part of one, that failed validation (G4)."""
+
+    __tablename__ = "kg_rejections"
+    __table_args__ = (Index("ix_kg_rejections_version_id", "version_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="SET NULL")
+    )
+    chunk_hash: Mapped[str | None] = mapped_column(String(64))
+    url: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    prompt_version: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(32))  # bad_json, unknown_type, direction, span, ...
+    detail: Mapped[str] = mapped_column(Text)
+    raw: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+
+
+class KgExtractionCache(Base):
+    """A chunk's validated extraction, so the same text is never sent twice
+    to the same model with the same prompt."""
+
+    __tablename__ = "kg_extraction_cache"
+
+    model: Mapped[str] = mapped_column(Text, primary_key=True)
+    prompt_version: Mapped[str] = mapped_column(String(64), primary_key=True)
+    content_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _now()
