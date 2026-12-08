@@ -1,4 +1,4 @@
-"""Render docs/phase1/REPORT.md, diagrams included, to docs/phase1/REPORT.pdf.
+"""Render docs/phase1/REPORT.md (Phases 1 and 2), diagrams included, to docs/phase1/REPORT.pdf.
 
     uv run python scripts/build_report.py
 
@@ -21,7 +21,7 @@ TARGET = SOURCE.with_suffix(".pdf")
 MARKED = "https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"
 MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"
 # Relative links (DECISIONS.md, ../../exports/) point here in the PDF.
-REPO_DOCS = "https://github.com/FadelHmd7/onRamp-WebScraper/blob/phase-1/docs/phase1/"
+REPO_DOCS = "https://github.com/FadelHmd7/onRamp-WebScraper/blob/main/docs/phase1/"
 
 STYLE = """
 @page { size: A4; margin: 16mm 15mm 18mm; }
@@ -49,7 +49,7 @@ def main() -> int:
     markdown = SOURCE.read_text(encoding="utf-8")
     html = f"""<!doctype html>
 <html><head><meta charset="utf-8"><base href="{SOURCE.parent.as_uri()}/">
-<title>onRamp Web Scraper — Phase 1 report</title><style>{STYLE}</style>
+<title>onRamp Web Scraper — report, Phases 1 and 2</title><style>{STYLE}</style>
 <script src="{MARKED}"></script><script src="{MERMAID}"></script></head>
 <body><main id="report"></main>
 <script>
@@ -88,7 +88,7 @@ def main() -> int:
                 header_template="<span></span>",
                 footer_template=(
                     '<div style="font-size:8pt;color:#888;width:100%;text-align:center">'
-                    'onRamp Web Scraper — Phase 1 · <span class="pageNumber"></span> / '
+                    'onRamp Web Scraper — Phases 1 and 2 · <span class="pageNumber"></span> / '
                     '<span class="totalPages"></span></div>'
                 ),
                 margin={"top": "16mm", "bottom": "18mm", "left": "15mm", "right": "15mm"},

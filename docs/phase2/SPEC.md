@@ -121,6 +121,6 @@ Add to the Phase 1 report:
   - *The LLM is a free hosted tier* reached through one OpenAI-compatible client, so switching provider is a change of base URL, key and model name in `.env`. First choice Google Gemini (AI Studio key, no card); alternatives Groq and OpenRouter (`:free` models, only 50 requests a day without a purchase, so a fallback only). A local Ollama model is the offline fallback.
   - *Free tiers have request quotas*, so model calls pass through the Phase 1 shared Redis rate limiter, a 429 retries after its `Retry-After`, and a spent daily quota parks jobs in the dead-letter queue to retry the next day. LLM extraction batches several chunks per request and covers the pages that carry relations in free text (the franchises' ANN and aniSearch pages first); selector fields fill the rest of the graph without any LLM.
   - *Cost reported:* $0 spent, with tokens counted per call and what the same run would cost on a paid model.
-- **Video:** Phase 2 scenes only for now.
+- **Video:** a mix of both phases, skipping the basics and showing only the interesting parts (the instructor's answer, 2026-12-08); the shot list is `docs/phase2/VIDEO.md`.
 - **Queued model work:** a separate Celery queue for indexing (chunk, embed, extract) so it never waits behind a crawl, and the answer path (`/ask`, the query embedding of `/search/hybrid`) also runs on a worker, with the API waiting for the result. Details in `docs/DECISIONS.md`.
 - Tasks, order and "done when" checks: `docs/phase2/TRACKER.md`.

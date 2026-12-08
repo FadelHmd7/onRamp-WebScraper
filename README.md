@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml/badge.svg)](https://github.com/FadelHmd7/onRamp-WebScraper/actions/workflows/ci.yml)
 
-A distributed, fault-tolerant web crawler. Phase 1 crawls three anime sites, each starting from Dragon Ball, One Piece, Naruto and Detective Conan: the [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) (static), [AniChart](https://anichart.net) (a JavaScript app) and [aniSearch](https://www.anisearch.com) (a 537-page index). It then cleans, validates, versions and serves the pages through an authenticated API and a web UI. See [docs/phase1/SITES.md](docs/phase1/SITES.md) for why these three.
+A distributed, fault-tolerant web crawler. Phase 1 crawls three anime sites, each starting from Dragon Ball, One Piece, Naruto and Detective Conan: the [Anime News Network encyclopedia](https://www.animenewsnetwork.com/encyclopedia/) (static), [AniChart](https://anichart.net) (a JavaScript app) and [aniSearch](https://www.anisearch.com) (a 537-page index). It then cleans, validates, versions and serves the pages through an authenticated API and a web UI. Phase 2 answers questions about those pages with citations, from retrieved chunks and from a knowledge graph built from them. See [docs/phase1/SITES.md](docs/phase1/SITES.md) for why these three.
 
 - **Distributed:** any number of identical worker containers share one RabbitMQ queue; a shared Redis frontier hands each URL to exactly one worker, and a shared rate limiter keeps every site's limit across all of them.
 - **Fault tolerant:** kill a worker mid-page and another finishes it; timeouts, 5xx and 429 are retried with backoff (never sooner than `Retry-After`); pages that fail every attempt go to a dead-letter queue an admin can retry.
@@ -22,10 +22,6 @@ flowchart LR
     W1 & W2 & WN -->|HTTP or Chromium| WEB((websites))
     W1 & W2 & WN -->|new links| MQ
 ```
-
-## Phase 2 (in progress)
-
-**Track: Track 1 — GraphRAG.** Phase 2 answers natural-language questions about the crawled pages with citations to their source URLs, using hybrid retrieval (keyword plus vector search) and a knowledge graph of anime, studios, people, genres and seasons stored in PostgreSQL. Plan and progress: [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md).
 
 ## Quick start
 
@@ -92,6 +88,11 @@ curl -H "Authorization: Bearer $TOKEN" "localhost:9060/search?q=distributed+syst
 | `GET /pages/{id}/raw` | viewer | the HTML as fetched, with status, headers and time |
 | `GET /search?q=&site=` | viewer | PostgreSQL full-text search (GIN index) with snippets |
 | `GET /dlq`, `POST /dlq/{id}/retry` | admin | failed jobs and retry (409 if its crawl was cancelled) |
+| `GET /search/hybrid?q=&site=` | viewer | chunks by keyword and vector search, with each side's rank and the fused score |
+| `POST /ask` | viewer | a cited answer: `{"question", "mode": "rag" or "graph", "site", "top_k", "rerank", "depth"}` |
+| `GET /graph/nodes?q=`, `GET /graph/nodes/{id}/neighbors?depth=` | viewer | find nodes, a node's neighbourhood |
+| `GET /graph/edges/{id}` | viewer | an edge's evidence: pages, versions and the text it was read from |
+| `GET /stats/index` | viewer | index queue, chunks per setting, graph size, model use and cost |
 
 **Command line**, inside any worker container:
 
@@ -106,6 +107,63 @@ docker compose exec worker python -m onramp_scraper.worker.cli retry <dead-lette
 ```
 
 A **full** crawl downloads every page; an **incremental** crawl sends the stored `ETag` / `Last-Modified`, so an unchanged page costs a `304` and nothing is downloaded. Either way a new version is stored only when the cleaned content changed.
+
+## Phase 2: questions with cited answers (Track 1, GraphRAG)
+
+Phase 2 answers questions about the crawled pages with citations to their source URLs. **RAG** mode retrieves chunks by keyword and vector search (fused by rank) and has a model answer only from them; **GraphRAG** mode also walks a knowledge graph of anime, franchises, studios, people, genres and seasons built from the same pages, which answers questions that need two pages ("who directed the series this one is a sequel to?"). Every model is free: embeddings run locally in the workers, answers come from Groq's free tier.
+
+**Model keys.** Answers and graph extraction need a free [Groq](https://console.groq.com/keys) key (`gsk_…`); [Gemini](https://aistudio.google.com/apikey) is optional. Copy `.env.example` to `.env`, set `GROQ_API_KEY` (and `GEMINI_API_KEY`), then restart the services that call models:
+
+```
+docker compose up -d --scale worker=4 api query-worker worker
+```
+
+Without a key, crawling and search still work and `/ask` answers 503; indexing ANN and aniSearch pages also needs it for graph extraction, unless `GRAPH_ENABLED=false`.
+
+**Indexing.** Every new version is indexed automatically: a job on the `index` queue chunks it (two settings, `small` and `large`), embeds the chunks with `BAAI/bge-small-en-v1.5` (cached by text) and adds its facts to the graph. For pages crawled before, or after restoring data:
+
+```
+docker compose exec worker python -m onramp_scraper.rag.cli index --wait    # chunks and embeddings for every current version
+docker compose exec worker python -m onramp_scraper.rag.cli status          # pages and chunks per site
+docker compose exec worker python -m onramp_scraper.graph.cli build         # graph facts from every page
+docker compose exec worker python -m onramp_scraper.graph.cli resolve       # looser merges (each tagged with its rule)
+docker compose exec worker python -m onramp_scraper.graph.cli embed         # node-name embeddings, used to find a question's entities
+docker compose exec worker python -m onramp_scraper.graph.cli status        # nodes and edges per type
+docker compose exec worker python -m onramp_scraper.graph.cli walk "Who directed the series Dragon Ball GT is a sequel to?"
+```
+
+Embedding runs on the CPU (about one small chunk a second per worker), so the full corpus takes a few hours on 4 workers; the dashboard's **Indexing** panel shows the queue, chunk and graph counts and the model cost as it goes.
+
+**In the UI:**
+
+- **Ask** — a question, RAG or GraphRAG, optionally one site. The answer's `[n]` link to the cited pages (the source URL and our stored copy); a question the pages cannot answer is refused as "Not in the sources". In GraphRAG mode the facts used are listed, with a link to the graph.
+- **Graph** — find a node and draw its neighbourhood (1–3 hops); click a node to re-centre, click an edge or a fact to see the pages and the exact text it was read from.
+
+**Evaluation.** 30 checked questions in [eval/questions.json](eval/questions.json); the runner asks each through `/ask` and a judge model grades the answers (results and the comparison in [eval/results/](eval/results/), [rag-vs-graph.md](eval/results/rag-vs-graph.md)):
+
+```
+uv run python scripts/eval/run.py                  # RAG, small chunks
+uv run python scripts/eval/run.py --mode graph     # GraphRAG
+```
+
+**A changed page changes the answer:** `uv run python scripts/demo/answer_update.py` edits a test-site page, re-crawls it and asks the same question before and after ($10, then $19, with the old chunks gone).
+
+**Database dump.** The whole database (pages, versions, chunks with their vectors, the graph) as one file, and a check that it restores:
+
+```
+uv run python scripts/dump_db.py dump                                    # backups/onramp-scraper-<date>.dump
+uv run python scripts/dump_db.py check backups/onramp-scraper-<date>.dump  # restores into a throwaway database, queries the API
+```
+
+To restore it into the compose database, start from an empty one (`docker compose down -v`, then `docker compose up -d postgres`), then:
+
+```
+docker compose cp backups/onramp-scraper-<date>.dump postgres:/tmp/restore.dump
+docker compose exec postgres pg_restore -U scraper -d scraper --no-owner /tmp/restore.dump
+docker compose up -d --scale worker=4
+```
+
+The `migrate` service then finds the schema up to date. Plan and progress: [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md).
 
 ## Failure demos
 
@@ -141,7 +199,7 @@ It logs in as the viewer and writes 120 cleaned documents per site (multi-versio
 
 | File | What |
 | --- | --- |
-| [.env.example](.env.example) | every setting with its default: ports, logins, `USER_AGENT`, retries, timeouts, heartbeats, autoscaling |
+| [.env.example](.env.example) | every setting with its default: ports, logins, `USER_AGENT`, retries, timeouts, heartbeats, autoscaling, model keys and which model plays each role |
 | [config/sites.yaml](config/sites.yaml) | per site: seeds, URL patterns, depth and page limits, rate, HTTP or browser, cleaning rules, field selectors |
 
 Sites are validated when the containers start, so a bad pattern or selector stops the stack with a clear message instead of failing mid-crawl.
@@ -212,12 +270,17 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push: Py
 | `src/onramp_scraper/autoscaler` | the optional autoscaler |
 | `src/onramp_testsite` | the local test site |
 | `ui/` | React app and its nginx image |
-| `scripts/` | failure demos, benchmark, export, fixture fetching |
+| `scripts/` | failure demos, benchmark, export, fixture fetching, evaluation, database dump, report |
 | `tests/` | unit, integration (real services) and browser tests; saved HTML in `tests/fixtures` |
 
 ## Documents
 
-- **[docs/phase1/REPORT.pdf](docs/phase1/REPORT.pdf)** — the Phase 1 report: sites, architecture and diagrams, data model, choices, fault tolerance and benchmark, compliance ([Markdown source](docs/phase1/REPORT.md); rebuild with `uv run python scripts/build_report.py`)
+- **[docs/phase1/REPORT.pdf](docs/phase1/REPORT.pdf)** — the report, both phases: sites, architecture and diagrams, data model, fault tolerance and benchmark, compliance; then chunking, models and cost, the knowledge graph, the evaluation and RAG against GraphRAG ([Markdown source](docs/phase1/REPORT.md); rebuild with `uv run python scripts/build_report.py`)
+- [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md) — the Phase 2 requirements, tasks and how each was verified
+- [graph/ontology.md](graph/ontology.md) — the knowledge graph's node and edge types, identity rules and examples
+- [eval/results/rag-vs-graph.md](eval/results/rag-vs-graph.md) — RAG against GraphRAG per category, with three failures examined
+- [docs/phase2/VIDEO.md](docs/phase2/VIDEO.md) — the video's shot list
+- [src/onramp_scraper/prompts/](src/onramp_scraper/prompts/) — the prompt templates (answer, graph extraction, judge)
 - [docs/phase1/SPEC.md](docs/phase1/SPEC.md) — the Phase 1 requirements
 - [docs/phase1/TRACKER.md](docs/phase1/TRACKER.md) — tasks, what "done" meant for each, and how it was verified
 - [docs/DECISIONS.md](docs/DECISIONS.md) — the stack, each choice with the alternative rejected and why

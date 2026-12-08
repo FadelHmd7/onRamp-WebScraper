@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M5 — real indexing and deliverables. M3 and M4 done.
+**Now:** M5's H1–H5 done; H6 (pull request, merge and tag) is the user's.
 
 ---
 
@@ -137,15 +137,20 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
 ## M5 — Real indexing and deliverables (15 pts + engineering 5)
 
-- [ ] **H1 — Index all data.** Backfill chunks, embeddings and graph for the three sites on 4 workers.
+- [x] **H1 — Index all data.** Backfill chunks, embeddings and graph for the three sites on 4 workers.
   *Done when:* every current version indexed; total cost and time from the ledger recorded.
-- [ ] **H2 — Changed page updates the answer.** A script edits a test-site page, re-crawls it and asks the same question before and after (also a video scene).
+  *Result:* every current version (1,729 at the check) has `small` and `large` chunks, 34,509 chunks in all. 29,839 chunk embeddings took about 4.2 h of wall-clock time on 4 workers (14.7 CPU-hours), with 28,425 distinct texts in the cache. The graph covers every ANN and AniChart page and the 246 aniSearch show pages; the 537 aniSearch index pages carry no facts by design, and the test site has no graph. That gives 17,982 nodes, 72,236 edges (1,572 of them link edges) and 199,354 evidence rows (197,856 from selectors, 1,498 from the model). Cost $0; at Groq's list price the same calls would cost about $0.23 (report section 11). Gaps: the judge's calls and the node-name embeddings are not recorded in the ledger.
+- [x] **H2 — Changed page updates the answer.** A script edits a test-site page, re-crawls it and asks the same question before and after (also a video scene).
   *Done when:* the answer and its citation change, and the old chunks and edges are gone.
-- [ ] **H3 — Database dump.** `scripts/dump_db.py` (pg_dump of the compose database) and instructions to restore it.
+  *Result:* `scripts/demo/answer_update.py` PASS: before the edit the answer was "$10 per month [1]", citing the Pricing page; the edit and incremental crawl stored version 8 (it was 7), and the answer became "$19 per month [1]", citing the same page, with 0 chunks of version 7 left (2 chunks per version). The test site has no graph, so edge removal is covered by the graph integration test: a new version replaces the page's evidence and deletes edges left without evidence.
+- [x] **H3 — Database dump.** `scripts/dump_db.py` (pg_dump of the compose database) and instructions to restore it.
   *Done when:* the dump restores into an empty container and the API answers from it.
-- [ ] **H4 — Report.** Phase 2 sections in `docs/phase1/REPORT.md` (or a Phase 2 report built the same way): updated architecture diagram, sequence diagram URL → cited answer, chunking comparison, models with alternatives and cost, ontology and merge check, evaluation per category, RAG vs GraphRAG, three failures, the Phase 1 fixes from Q3.
+  *Result:* `scripts/dump_db.py dump` wrote `backups/onramp-scraper-20261208.dump` (281 MB in 156 s, sha256 `289fb119…6fd0`; git-ignored, uploaded separately). `check` restored it in 333 s into a new pgvector container (0 tables before): 1,736 pages, 3,840 versions, 34,509 chunks, 17,982 nodes, 72,236 edges, 199,354 evidence rows, 2 users. A second API on the restored database answered `/search?q=one piece` (211 results), `/documents/{id}` and `/graph/nodes?q=naruto`. Restore steps are in the README and the script's docstring.
+- [x] **H4 — Report.** Phase 2 sections in `docs/phase1/REPORT.md` (or a Phase 2 report built the same way): updated architecture diagram, sequence diagram URL → cited answer, chunking comparison, models with alternatives and cost, ontology and merge check, evaluation per category, RAG vs GraphRAG, three failures, the Phase 1 fixes from Q3.
   *Done when:* every section present and the PDF rebuilt by `scripts/build_report.py`.
-- [ ] **H5 — README and video script.** README: Phase 2 setup (model keys), indexing, Ask and graph pages. A shot list for the video (at most 10 minutes) covering every required scene.
+  *Result:* sections 8–15 of `docs/phase1/REPORT.md`, now the report for both phases: architecture and sequence diagrams (8), the Q3 fixes and the retry race (9), chunking (10), models, alternatives and cost with the paid-tier equivalent (11), ontology and merge check (12), evaluation per category (13), RAG vs GraphRAG with three failures and link edges (14), and the changed page and dump (15). `REPORT.pdf` rebuilt, all 7 diagrams render.
+- [x] **H5 — README and video script.** README: Phase 2 setup (model keys), indexing, Ask and graph pages. A shot list for the video (at most 10 minutes) covering every required scene.
   *Done when:* a clean clone follows the README; the shot list covers every scene in the spec.
+  *Result:* the README's Phase 2 section covers model keys, indexing, the Ask and Graph pages, evaluation, the changed-page demo and dump/restore, plus the new API rows and documents. Every link in the README resolves; a fresh clone was not tried. `docs/phase2/VIDEO.md` is about 9½ minutes, a mix of both phases as the instructor asked, with a table mapping each scene the spec requires to a scene.
 - [ ] **H6 — Final check and merge.** Rubric checked against `SPEC.md`, pull request `phase-2` → `main`, tag `v2.0-phase2`.
   *Done when:* merged with green CI.
