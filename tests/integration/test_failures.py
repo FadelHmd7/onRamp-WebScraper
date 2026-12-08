@@ -8,6 +8,7 @@ from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from onramp_scraper.config import Settings
+from onramp_scraper.storage import crawls
 from onramp_scraper.storage.dead_letters import list_dead
 from onramp_scraper.worker import pipeline
 from onramp_scraper.worker.runs import retry_dead_letter, start_crawl
@@ -102,6 +103,27 @@ def test_unexpected_error_counts_as_a_failed_attempt(
     crawl, crawl_id = crawl_one(pg_engine, redis_client, live_testsite, "/items/3")
     assert statuses(crawl) == ["retrying", "retrying", "dead"]
     assert row(sessions, crawl_id) == ("dead", 3, "RuntimeError: cleaner bug")
+
+
+def test_a_late_retry_write_does_not_undo_a_later_attempt(sessions: sessionmaker[Session]) -> None:
+    """The retry is sent before its row is written: the next attempt can finish first.
+
+    Seen in CI: attempt 3 went dead on one worker, then attempt 2's "queued"
+    write landed and the URL stayed queued, so the crawl never finished.
+    """
+    url = "https://example.test/race"
+    with sessions.begin() as session:
+        crawl_id = crawls.create_crawl(session, "testsite", "full").id
+    with sessions.begin() as session:
+        crawls.set_url_status(session, crawl_id, url, depth=0, status="dead", attempts=3,
+                              error="cleaner bug")  # fmt: skip
+    with sessions.begin() as session:
+        crawls.set_url_status(session, crawl_id, url, depth=0, status="queued", attempts=2,
+                              error="cleaner bug", unless_later=True)  # fmt: skip
+    assert row(sessions, str(crawl_id)) == ("dead", 3, "cleaner bug")
+    with sessions.begin() as session:  # without the guard (a dead-letter retry), it resets
+        crawls.set_url_status(session, crawl_id, url, depth=0, status="queued", attempts=0)
+    assert row(sessions, str(crawl_id)) == ("queued", 0, None)
 
 
 def test_dead_letter_retry_runs_again_and_leaves_the_queue_on_success(

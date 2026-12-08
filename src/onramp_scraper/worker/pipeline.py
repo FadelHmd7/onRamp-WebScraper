@@ -201,6 +201,7 @@ def _retry_or_bury(job: Job, handled: Handled, ctx: CrawlContext) -> JobResult:
                 status="queued",
                 attempts=job.attempt,
                 error=handled.reason,
+                unless_later=True,  # the retry just sent may already have written it
             )
         log.warning(
             "attempt %d for %s failed (%s); retry in %.1fs",
