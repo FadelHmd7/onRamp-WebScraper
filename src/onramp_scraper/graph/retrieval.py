@@ -20,7 +20,7 @@
 import re
 import time
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sqlalchemy import text
@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.graph.identity import key_parts, normalize
 from onramp_scraper.rag.answer import Answer, answer_from_sources
+from onramp_scraper.rag.chunker import count_tokens
 from onramp_scraper.rag.retrieval import Retrieved, hybrid_search, vector_literal
 from onramp_scraper.storage.models import KG_EDGE_TYPES
 
@@ -38,6 +39,10 @@ MAX_EDGES = 400  # edges a walk returns, nearest first
 MAX_NGRAM = 8
 NAME_SIMILARITY = 0.85  # name embedding vs question, to count as found
 HUBS = ("Studio", "Genre", "Season", "Franchise")
+# Estimated tokens of source text: Groq's free tier takes at most 8,000 tokens a
+# request, prompt and answer included (G8: three questions over it were refused).
+GRAPH_TOKENS = 3000  # the graph facts and their chunks
+CONTEXT_TOKENS = 4500  # all sources, hybrid results included
 # Link edges (G9) say only that one page links to another: walked when asked.
 WALKED_TYPES = [t for t in KG_EDGE_TYPES if t != "LINKS_TO"]
 
@@ -405,6 +410,34 @@ class GraphAnswer:
     subgraph: Subgraph
 
 
+def _cut_facts(source: Retrieved, budget: int) -> Retrieved:
+    """A facts source cut to its first (nearest) lines that fit ``budget``."""
+    heading, *lines = source.text.split("\n")
+    kept, used = [heading], count_tokens(heading)
+    for line in lines:
+        used += count_tokens(line)
+        if used > budget:
+            break
+        kept.append(line)
+    return replace(source, text="\n".join(kept))
+
+
+def fit_budget(sources: list[Retrieved], budget: int) -> list[Retrieved]:
+    """Sources in order while they fit; a facts source that does not is cut to fit."""
+    out: list[Retrieved] = []
+    left = budget
+    for source in sources:
+        cost = count_tokens(source.text)
+        if cost > left:
+            if source.chunk_id != 0 or left < 100:
+                continue  # a later, shorter chunk may still fit
+            source = _cut_facts(source, left)
+            cost = count_tokens(source.text)
+        out.append(source)
+        left -= cost
+    return out
+
+
 def ask_graph(
     session: Session,
     models: ModelClient,
@@ -419,16 +452,20 @@ def ask_graph(
     """Graph facts and their chunks first (up to ``top_k`` pages), then hybrid search.
 
     The model sees at most ``2 * top_k`` sources: the facts of ``top_k`` pages
-    with their evidence chunks, and with ``fill`` the hybrid top ``top_k``.
+    with their evidence chunks, and with ``fill`` the hybrid top ``top_k``,
+    within ``GRAPH_TOKENS`` and ``CONTEXT_TOKENS``.
     """
     started = time.monotonic()
     vector = models.embed_query(question)
     graph = subgraph(session, question, vector, depth=depth, links=links)
-    sources = graph_sources(session, graph, setting=setting, max_pages=top_k)[: 2 * top_k]
+    found = graph_sources(session, graph, setting=setting, max_pages=top_k)[: 2 * top_k]
+    sources = fit_budget(found, GRAPH_TOKENS)
     if fill:
         seen = {s.chunk_id for s in sources}
         extra = hybrid_search(session, question, vector, setting=setting, limit=top_k)
         room = 2 * top_k - len(sources)
-        sources += [s for s in extra if s.chunk_id not in seen][: max(room, top_k // 2)]
+        extra = [s for s in extra if s.chunk_id not in seen][: max(room, top_k // 2)]
+        used = sum(count_tokens(s.text) for s in sources)
+        sources += fit_budget(extra, CONTEXT_TOKENS - used)
     answer = answer_from_sources(models, question, sources, started=started)
     return GraphAnswer(answer, graph)
