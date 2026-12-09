@@ -1,6 +1,7 @@
-"""Render docs/phase1/REPORT.md (Phases 1 and 2), diagrams included, to docs/phase1/REPORT.pdf.
+"""Render each phase's REPORT.md, diagrams included, to REPORT.pdf beside it.
 
-    uv run python scripts/build_report.py
+    uv run python scripts/build_report.py            # both reports
+    uv run python scripts/build_report.py phase2     # one of them
 
 Uses the Chromium that Playwright installs for the browser tests
 (`uv run playwright install chromium`). The page loads two pinned libraries
@@ -15,13 +16,17 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "docs" / "phase1" / "REPORT.md"
-TARGET = SOURCE.with_suffix(".pdf")
+# Each report: its folder under docs/, and the name in its PDF's title and footer.
+REPORTS = {
+    "phase1": "onRamp Web Scraper — Phase 1 report",
+    "phase2": "onRamp Web Scraper — Phase 2 report",
+}
 
 MARKED = "https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js"
 MERMAID = "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"
-# Relative links (DECISIONS.md, ../../exports/) point here in the PDF.
-REPO_DOCS = "https://github.com/FadelHmd7/onRamp-WebScraper/blob/main/docs/phase1/"
+# Relative links (DECISIONS.md, ../../exports/) point into the repository in the PDF;
+# a link to the other phase's PDF stays a link to that file.
+REPO_BLOB = "https://github.com/FadelHmd7/onRamp-WebScraper/blob/main/docs/"
 
 STYLE = """
 @page { size: A4; margin: 16mm 15mm 18mm; }
@@ -46,17 +51,31 @@ img { max-width: 75%; display: block; margin: 6pt auto; }
 
 
 def main() -> int:
-    markdown = SOURCE.read_text(encoding="utf-8")
+    names = sys.argv[1:] or list(REPORTS)
+    unknown = [n for n in names if n not in REPORTS]
+    if unknown:
+        choices = ", ".join(REPORTS)
+        print(f"unknown report: {', '.join(unknown)} (choose from {choices})", file=sys.stderr)
+        return 2
+    return max(build(name) for name in names)
+
+
+def build(name: str) -> int:
+    source = ROOT / "docs" / name / "REPORT.md"
+    target = source.with_suffix(".pdf")
+    title = REPORTS[name]
+    repo_docs = f"{REPO_BLOB}{name}/"
+    markdown = source.read_text(encoding="utf-8")
     html = f"""<!doctype html>
-<html><head><meta charset="utf-8"><base href="{SOURCE.parent.as_uri()}/">
-<title>onRamp Web Scraper — report, Phases 1 and 2</title><style>{STYLE}</style>
+<html><head><meta charset="utf-8"><base href="{source.parent.as_uri()}/">
+<title>{title}</title><style>{STYLE}</style>
 <script src="{MARKED}"></script><script src="{MERMAID}"></script></head>
 <body><main id="report"></main>
 <script>
   document.getElementById("report").innerHTML = marked.parse({json.dumps(markdown)});
   for (const a of document.querySelectorAll("a[href]")) {{
     const href = a.getAttribute("href");
-    if (!/^(https?:|#|mailto:)/.test(href)) a.href = new URL(href, {json.dumps(REPO_DOCS)}).href;
+    if (!/^(https?:|#|mailto:)/.test(href)) a.href = new URL(href, {json.dumps(repo_docs)}).href;
   }}
   for (const code of document.querySelectorAll("code.language-mermaid")) {{
     const div = document.createElement("div");
@@ -68,7 +87,7 @@ def main() -> int:
   mermaid.run().then(() => {{ document.body.dataset.ready = "yes"; }},
                      (err) => {{ document.body.dataset.ready = "error: " + err; }});
 </script></body></html>"""
-    page_file = SOURCE.parent / ".report-build.html"
+    page_file = source.parent / ".report-build.html"
     page_file.write_text(html, encoding="utf-8")
     try:
         with sync_playwright() as p:
@@ -78,17 +97,17 @@ def main() -> int:
             page.wait_for_function("document.body.dataset.ready", timeout=60_000)
             state = page.evaluate("document.body.dataset.ready")
             if state != "yes":
-                print(f"a diagram failed to render: {state}", file=sys.stderr)
+                print(f"{name}: a diagram failed to render: {state}", file=sys.stderr)
                 return 1
             page.pdf(
-                path=str(TARGET),
+                path=str(target),
                 format="A4",
                 print_background=True,
                 display_header_footer=True,
                 header_template="<span></span>",
                 footer_template=(
                     '<div style="font-size:8pt;color:#888;width:100%;text-align:center">'
-                    'onRamp Web Scraper — Phases 1 and 2 · <span class="pageNumber"></span> / '
+                    f'{title} · <span class="pageNumber"></span> / '
                     '<span class="totalPages"></span></div>'
                 ),
                 margin={"top": "16mm", "bottom": "18mm", "left": "15mm", "right": "15mm"},
@@ -96,7 +115,7 @@ def main() -> int:
             browser.close()
     finally:
         page_file.unlink(missing_ok=True)
-    print(f"wrote {TARGET}")
+    print(f"wrote {target}")
     return 0
 
 

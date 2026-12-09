@@ -136,8 +136,8 @@ Embedding runs on the CPU (about one small chunk a second per worker), so the fu
 
 **In the UI:**
 
-- **Ask** — a question, RAG or GraphRAG, optionally one site. The answer's `[n]` link to the cited pages (the source URL and our stored copy); a question the pages cannot answer is refused as "Not in the sources". In GraphRAG mode the facts used are listed, with a link to the graph.
-- **Graph** — find a node and draw its neighbourhood (1–3 hops); click a node to re-centre, click an edge or a fact to see the pages and the exact text it was read from.
+- **Ask** — a chat: pick a starting question or type one, in RAG or GraphRAG mode, optionally on one site. Each answer's `[n]` link to source cards (the source URL and our stored copy); a question the pages cannot answer is refused as "Not in the sources". In GraphRAG mode the facts walked are listed, with a link to the graph. The thread stays while the tab is open, but each question is answered on its own (no memory).
+- **Graph** — find a node and draw its neighbourhood (1–3 hops) across the page; click a node to re-centre, click an edge or a fact to open a card over the graph with the pages and the exact text it was read from (Escape closes it).
 
 **Evaluation.** 30 checked questions in [eval/questions.json](eval/questions.json); the runner asks each through `/ask` and a judge model grades the answers (results and the comparison in [eval/results/](eval/results/), [rag-vs-graph.md](eval/results/rag-vs-graph.md)):
 
@@ -275,7 +275,8 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push: Py
 
 ## Documents
 
-- **[docs/phase1/REPORT.pdf](docs/phase1/REPORT.pdf)** — the report, both phases: sites, architecture and diagrams, data model, fault tolerance and benchmark, compliance; then chunking, models and cost, the knowledge graph, the evaluation and RAG against GraphRAG ([Markdown source](docs/phase1/REPORT.md); rebuild with `uv run python scripts/build_report.py`)
+- **[docs/phase1/REPORT.pdf](docs/phase1/REPORT.pdf)** — the Phase 1 report: sites, architecture and diagrams, data model, fault tolerance and benchmark, compliance ([Markdown source](docs/phase1/REPORT.md))
+- **[docs/phase2/REPORT.pdf](docs/phase2/REPORT.pdf)** — the Phase 2 report: architecture and the path to a cited answer, chunking, models and cost, the knowledge graph, the evaluation, RAG against GraphRAG, the web UI ([Markdown source](docs/phase2/REPORT.md)); rebuild both with `uv run python scripts/build_report.py`
 - [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md) — the Phase 2 requirements, tasks and how each was verified
 - [graph/ontology.md](graph/ontology.md) — the knowledge graph's node and edge types, identity rules and examples
 - [eval/results/rag-vs-graph.md](eval/results/rag-vs-graph.md) — RAG against GraphRAG per category, with three failures examined

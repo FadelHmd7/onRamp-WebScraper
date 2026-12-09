@@ -101,8 +101,18 @@ describe("Graph", () => {
       "href", "/documents/9",
     );
     expect(within(panel).getByText("The passage it was read from")).toBeInTheDocument();
+    // the card closes with its button or with Escape
+    await userEvent.click(within(panel).getByRole("button", { name: "Close the evidence" }));
+    expect(screen.queryByRole("complementary", { name: "Edge" })).not.toBeInTheDocument();
+    await userEvent.click(within(facts).getByRole("button", { name: /PRODUCED_BY/ }));
+    await screen.findByText("Read on 2 pages");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Edge" })).not.toBeInTheDocument();
+    await userEvent.click(within(facts).getByRole("button", { name: /PRODUCED_BY/ }));
+    const again = screen.getByRole("complementary", { name: "Edge" });
+    await within(again).findByText("Read on 2 pages");
     // a node in the panel re-centres the graph on it
-    await userEvent.click(within(panel).getByRole("button", { name: "Toei Animation" }));
+    await userEvent.click(within(again).getByRole("button", { name: "Toei Animation" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/graph?node=2&depth=1");
   });
 });

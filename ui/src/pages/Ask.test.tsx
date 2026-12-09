@@ -26,7 +26,10 @@ function answer(overrides: Record<string, unknown> = {}) {
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 async function ask(question: string) {
   await userEvent.type(screen.getByLabelText("Question"), question);
@@ -39,7 +42,8 @@ describe("Ask", () => {
     renderAt("/ask", <Ask />);
     await ask("Who directed Dragon Ball Z?");
     const cite = await screen.findByRole("link", { name: "Source 1" });
-    expect(cite).toHaveAttribute("href", "#citation-1");
+    expect(cite.getAttribute("href")).toMatch(/^#t\d+-citation-1$/);
+    expect(document.querySelector(cite.getAttribute("href")!)).toHaveTextContent("Dragon Ball Z (TV)");
     const citations = screen.getByRole("region", { name: "Citations" });
     expect(within(citations).getByRole("link", { name: "Dragon Ball Z (TV)" })).toHaveAttribute(
       "href", CITATION.url,
@@ -101,5 +105,66 @@ describe("Ask", () => {
     renderAt("/ask", <Ask />);
     await ask("Who directed One Piece?");
     expect(await screen.findByRole("alert")).toHaveTextContent(/no worker answered within 180s/);
+  });
+
+  it("keeps earlier questions in the thread, each with its own answer", async () => {
+    let n = 0;
+    fakeApi({
+      "/sites": SITES,
+      "POST /ask": () => {
+        n += 1;
+        return [200, answer({ answer: `Answer number ${n} [1].` })];
+      },
+    });
+    renderAt("/ask", <Ask />);
+    await ask("First question?");
+    await screen.findByText(/Answer number 1/);
+    await ask("Second question?");
+    await screen.findByText(/Answer number 2/);
+    expect(screen.getByText("First question?")).toBeInTheDocument();
+    expect(screen.getByText(/Answer number 1/)).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: "Source 1" }).map((a) => a.getAttribute("href"));
+    expect(new Set(links).size).toBe(2);
+    await userEvent.click(screen.getByRole("button", { name: /New chat/ }));
+    expect(screen.queryByText("First question?")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What would you like to know?" })).toBeInTheDocument();
+  });
+
+  it("sends a suggestion at once, in the mode it needs", async () => {
+    const api = fakeApi({ "/sites": SITES, "POST /ask": answer({ mode: "graph" }) });
+    renderAt("/ask", <Ask />);
+    await userEvent.click(screen.getByRole("button", { name: /Two hops/ }));
+    await screen.findByRole("link", { name: "Source 1" });
+    expect(api.calls.find((c) => c.path === "/ask")?.body).toMatchObject({ mode: "graph" });
+    expect(screen.getByRole("radio", { name: "GraphRAG" })).toBeChecked();
+  });
+
+  it("asks a failed question again from the thread", async () => {
+    let calls = 0;
+    fakeApi({
+      "/sites": SITES,
+      "POST /ask": () => {
+        calls += 1;
+        return calls === 1 ? [503, { detail: "rate limited" }] : [200, answer()];
+      },
+    });
+    renderAt("/ask", <Ask />);
+    await ask("Who directed Dragon Ball Z?");
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Source 1" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Who directed Dragon Ball Z?")).toHaveLength(1);
+  });
+
+  it("keeps the thread when the page is opened again in the same tab", async () => {
+    fakeApi({ "/sites": SITES, "POST /ask": answer() });
+    const first = renderAt("/ask", <Ask />);
+    await ask("Who directed Dragon Ball Z?");
+    await screen.findByRole("link", { name: "Source 1" });
+    first.unmount();
+    renderAt("/ask", <Ask />);
+    expect(screen.getByText("Who directed Dragon Ball Z?")).toBeInTheDocument();
+    expect(screen.getByText(/Daisuke Nishio directed it/)).toBeInTheDocument();
   });
 });

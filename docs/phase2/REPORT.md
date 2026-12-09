@@ -1,0 +1,179 @@
+# onRamp Web Scraper — Phase 2 report: RAG and GraphRAG
+
+Phase 2 answers questions about the pages the Phase 1 crawler collected from three anime sites (Anime News Network, AniChart and aniSearch, every crawl starting from Dragon Ball, One Piece, Naruto and Detective Conan). It answers with citations in two ways: plain retrieval-augmented generation over chunks (RAG), and Track 1, a knowledge graph built from the same pages and walked to answer questions that need two hops (GraphRAG). Every model is free: embeddings run locally, and answers come from free hosted tiers. Code: https://github.com/FadelHmd7/onRamp-WebScraper (branch `phase-2`). The crawler itself (sites, fault tolerance, scaling, compliance) is described in the Phase 1 report, [docs/phase1/REPORT.pdf](../phase1/REPORT.pdf).
+
+
+**Results in one table**
+
+| | |
+| --- | --- |
+| Indexed | every current version (1,729 pages): 22,431 small and 12,076 large chunks, 384-dimension embeddings in pgvector |
+| Knowledge graph | 17,982 nodes, 72,236 edges (1,572 of them optional link edges), 199,354 evidence rows: 197,856 from selector fields, 1,498 from the LLM |
+| Evaluation (30 questions) | answerable score 62% with RAG, 69% with GraphRAG; multi-hop 38% → 62%; all 4 unanswerable questions refused in both modes |
+| Cost | $0: about 4.2 hours of local embedding on 4 workers, 0.6 M Groq tokens for answers and graph extraction |
+| Tests | 888 unit, 178 integration (real PostgreSQL with pgvector, and Redis) and 9 browser tests, 67 UI tests, all in CI |
+
+## 1. Architecture
+
+```mermaid
+flowchart LR
+    UI["Web UI :9070<br/>Ask, Graph, Dashboard"] -->|"/api"| API["API<br/>FastAPI :9060"]
+    API -->|"crawl jobs,<br/>rag.ask"| MQ[["RabbitMQ<br/>crawl · index · query"]]
+    API -.->|"waits for<br/>the answer"| R
+    MQ -->|"crawl, index"| WK["workers × 4<br/>crawl + index<br/>(fastembed inside)"]
+    MQ -->|"query"| QW["query-worker<br/>embeds the question,<br/>retrieves, asks the LLM"]
+    WK -->|"HTTP or Chromium"| WEB(("3 websites<br/>+ test site"))
+    WK -->|"relation chunks"| LLM(("Groq free tier<br/>gpt-oss-120b"))
+    QW -->|"numbered sources"| LLM
+    WK -->|"versions, chunks,<br/>vectors, graph"| PG[("PostgreSQL 16 + pgvector<br/>chunks (HNSW + GIN), graph,<br/>model_calls ledger")]
+    QW -->|"hybrid search,<br/>graph walk"| PG
+    QW -->|"answer"| R[("Redis<br/>results, rate limits")]
+```
+
+What Phase 2 added to the Phase 1 stack, all in the same `docker compose up`:
+
+- **pgvector in the same PostgreSQL**, not a separate vector store: a page's chunks and graph evidence point at its version, so a new version replaces them in the same transaction (DECISIONS, "vector store").
+- **An `index` queue** taken by the same workers as crawling: every new version is chunked, embedded and added to the graph without slowing the crawl job that stored it, with the Phase 1 retries and dead-letter queue.
+- **A `query-worker`**: the API never loads a model. `/ask` sends a job to the `query` queue and waits for the result; a search never waits behind an indexing job.
+- **One model interface** (`ai/client.py`): every call names a role (`answer`, `extract`, `judge`), goes through the shared rate limiter and is written to the `model_calls` ledger, so the cost is one SQL query.
+
+### From a URL to a cited answer
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as Crawl worker
+    participant PG as PostgreSQL
+    participant I as Index worker
+    participant L as LLM (Groq)
+    participant A as API
+    participant Q as query-worker
+    W->>PG: store page, version (hash changed), links
+    W->>I: index.version job (index queue)
+    I->>I: chunk (small, large), embed (cache by text hash)
+    I->>PG: replace the page's chunks in one transaction
+    I->>PG: selector facts → nodes, edges, evidence
+    I->>L: relation chunks only (cached per chunk hash)
+    L-->>I: facts as JSON, checked against ontology and chunk text
+    I->>PG: write facts, drop edges left without evidence
+    Note over A,Q: later, a user asks
+    A->>Q: rag.ask (query queue)
+    Q->>PG: keyword + vector search, RRF (graph mode: entities, walk)
+    Q->>L: numbered sources + question
+    L-->>Q: {"answer": "... [1] ... [2]", "refused": false}
+    Q->>Q: drop citations of chunks not retrieved, attach URLs
+    Q-->>A: answer, citations (URL, our copy, snippet), subgraph
+```
+
+## 2. Phase 1 fixes before indexing
+
+Indexing needs clean, complete documents, so Phase 2 began with an audit of what Phase 1 stored (tracker Q3):
+
+- **aniSearch show pages were missing**: the database held 4 of them. New config rules, `follow` (follow only the links inside a show's relations box and the index's next-page link) and `depth_limits`, and a polite re-crawl: 783 URLs in 43 minutes, none failed.
+- **AniChart cards were loose paragraphs**: each card's title is now a heading, so a show's facts stay under its name in a chunk.
+- **ANN's "Related anime" was one long paragraph**: now a list, one relation per line, which the graph extraction needs.
+- **aniSearch noise**: a 300-genre filter panel and site-wide boxes removed (an index page went from 7,700 to 3,057 characters).
+- **Re-processing without re-crawling**: `storage/reprocess.py` cleans the saved HTML again: 1,099 new versions, 0 invalid.
+
+Two Phase 1 bugs were also found and fixed while running Phase 2: a retry race in which a URL that went dead on one worker was set back to "queued" by the previous attempt's late write (CI caught it; the retry write now leaves a later attempt's row alone), and an indexing job slower than the crawl time limit (index jobs have their own limit).
+
+## 3. Chunking: two settings compared
+
+The chunker (`rag/chunker.py`) follows the cleaned document's structure rather than cutting fixed windows: a chunk never crosses a section, a table is split only between rows with its header repeated, an AniChart card is never cut, and every chunk carries its heading path (page > section > card) and the page's selector fields as a "Facts" section. Two settings were indexed for every page and compared on the 30 Part B questions (same answer model, judge and top 8):
+
+| | Small (200 tokens, overlap 30) | Large (450 tokens, overlap 60) |
+| --- | ---: | ---: |
+| Chunks | 22,431 | 12,076 |
+| Recall@5, answerable | 85% | 85% |
+| Single fact | 90% | **100%** |
+| Multi-source | **58%** | 50% |
+| Multi-hop | **38%** | 25% |
+| Answerable score | 62% | 60% |
+
+They tie overall (one question apart). Large chunks hold a whole facts table, so single facts are found more often; small chunks leave room for more pages in the prompt, which comparisons and chains need. **Small is the default**, also because its prompts stay under the free tier's 8,000 tokens per request. Re-ranking the fused top 30 with a local cross-encoder (bonus R8) raised the answerable score from 62% to 73%, but costs 30 to 45 s per question on this laptop's CPU, so it is a per-request option.
+
+## 4. Models, alternatives and cost
+
+| Role | Model | Rejected alternative | Why |
+| --- | --- | --- | --- |
+| Embeddings | `BAAI/bge-small-en-v1.5`, local (fastembed, ONNX on CPU) | Gemini embeddings (free API) | Every chunk and every question is embedded: locally there is no quota, no network and no cost, and vectors never change under us. A cache by text hash means a re-crawl embeds only changed text. |
+| Answers | Groq `openai/gpt-oss-120b`, free tier | Gemini 3.5 Flash | Gemini's free tier allowed 20 answer requests a day, less than one evaluation run. |
+| Graph extraction | Groq `openai/gpt-oss-120b`, reasoning effort low | gpt-oss-20b, Qwen 3.8, a local model | Measured on the relation lists: gpt-oss-20b broke JSON on long lists, Qwen's output limit made one list take minutes, a local 8B model on this CPU takes minutes per request. |
+| Judge | Groq `qwen/qwen3.8-27b` | The answer model judging itself | Another model family, so it does not favour its own wording; checked by hand on 10 answers (9 of 10 agreed). |
+| Re-ranking | `ms-marco-MiniLM-L-12-v2`, local | An LLM scoring each chunk | 30 LLM calls per question would use the free answer quota. |
+
+**Total cost: $0.** From the ledger: 29,839 chunk embeddings in about 4.2 hours of wall-clock time on 4 workers (14.7 CPU-hours), 28,425 distinct texts in the cache; Groq answers 412,000 tokens in and 49,000 out over all evaluation runs, graph extraction 41,000 in and 67,000 out in 57 calls. The free tiers' limits shaped the design more than money did: Groq allows 200,000 tokens a day per model, which one GraphRAG evaluation run nearly uses, so the extraction sends only the chunks that carry relations, answers are cached, and graph prompts have a token budget (section 7).
+
+**On a paid tier** the same Groq calls would cost about **$0.23**, at Groq's list price for `gpt-oss-120b` of $0.33 per million input tokens and $0.71 per million output tokens ([console.groq.com/docs/models](https://console.groq.com/docs/models), read on 8 December 2026): answers $0.17 (412,093 in, 49,141 out), extraction $0.06 (41,369 in, 66,624 out). The judge's calls are not in the ledger and are not included; embeddings and re-ranking run locally, so a paid tier would not change them.
+
+## 5. Knowledge graph: ontology and merge check
+
+The ontology (`graph/ontology.md`) was written before any graph code. Six node types, each with an identity key, and seven typed edges, each with its allowed ends (a `RELATED_TO` kind is sequel, side story, spin-off, summary, remake or other):
+
+```mermaid
+flowchart LR
+    P["Person<br/>(name)"] -->|"WORKED_ON {role}"| A["Anime<br/>(title | first year)"]
+    P -->|"CREATED"| F["Franchise"]
+    A -->|"RELATED_TO {kind}"| A
+    A -->|"PART_OF"| F
+    A -->|"PRODUCED_BY"| S["Studio"]
+    A -->|"AIRED_IN"| SE["Season"]
+    A -->|"HAS_GENRE"| G["Genre"]
+```
+
+- **Most facts cost nothing**: Phase 1 already extracts structured fields by CSS selector (ANN staff and genres, aniSearch studio and season, AniChart cards), and those give 197,856 evidence rows with no LLM. The LLM reads only the chunks that carry relations between works (ANN's related-anime lists, aniSearch's relations box): 24 calls for the franchises' 8 pages.
+- **Every fact has evidence**: its page, version and chunk or field, and the quoted text. An LLM fact whose quote is not in the chunk is rejected and logged (12 of 1,510). A new version deletes its page's old evidence, and an edge or node left without evidence is deleted.
+- **Identity**: an Anime is its normalized title and first year, so a remake is another node, and a film and a TV series of one name and year stay apart. Strict rules run while writing; looser rules (same title words in the same order and year; a person's name in another order or with an initial, on the same work) run as a separate pass, and every merge is tagged with its rule.
+
+**Merge check.** 20 merges checked by hand against the pages (9 by the looser title rule, 6 by other names, 5 year-less mentions): 19 correct. The wrong one joined *Duel Masters Zero* with *Zero Duel Masters*, a different series; earlier checks had found three more (Dragon Ball Z merged into the Dead Zone film; two titles whose only difference is a repeated word). Each led to a rule fix and a test, and the looser rule now skips two works an edge already relates.
+
+## 6. Evaluation
+
+30 questions (`eval/questions.json`), each checked against the stored page: 10 single fact, 6 multi-source (the sites disagree: One Piece has 1,179 episodes on ANN and 1,200 on aniSearch), 8 multi-hop, 2 listing and 4 unanswerable. `scripts/eval/run.py` asks each one through `POST /ask` and an LLM judge grades it against the reference: correct, partial (half a point) or incorrect; a refused answerable question is wrong, an unanswerable one is right only when refused. Recall@5: is an expected source among the first five the model saw.
+
+| Category | n | RAG Recall@5 | RAG score | GraphRAG Recall@5 | GraphRAG score |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Single fact | 10 | 90% | 90% | 90% | **100%** |
+| Multi-source | 6 | 100% | **58%** | 100% | 42% |
+| Multi-hop | 8 | 75% | 38% | 100% | **62%** |
+| Listing | 2 | 50% | 25% | 100% | 25% |
+| Unanswerable | 4 | - | 100% | - | 100% |
+| **Answerable** | 26 | 85% | 62% | **96%** | **69%** |
+
+Answerable questions refused: 23% with RAG, 8% with GraphRAG. Full tables: `eval/results/`.
+
+## 7. RAG vs GraphRAG, and three failures
+
+**GraphRAG wins on multi-hop questions** (62% against 38%). "Who was the series director of the series Dragon Ball GT is a sequel to?" needs two pages: RAG retrieves Dragon Ball GT's page but never Dragon Ball Z's staff list, so it refuses or answers half. The graph walk goes Dragon Ball GT → sequel of → Dragon Ball Z ← worked on (Series Director) ← Daisuke Nishio, and gives the model those facts with the pages they came from, which it cites. Recall@5 on multi-hop rises from 75% to 100%.
+
+**GraphRAG loses on multi-source comparisons** (42% against 58%). Their answer is a figure in each site's page text, which hybrid search finds well; graph mode gives much of the prompt to facts about the work's staff and genres, leaving less room for those chunks, and answers from one or two sites instead of three.
+
+**A token budget.** The first GraphRAG run failed three questions outright: the walk found hundreds of facts and the request reached 10,000 to 12,000 tokens, which the free tier refuses. Graph sources are now cut to about 4,500 tokens, the farthest facts first. This fixed the three errors and cost one correct answer, the first failure below.
+
+Three failures, examined against the graph and the stored pages:
+
+1. **H06, refused.** "The director of Dragon Ball Super: Broly also directed which One Piece movie?" Both facts are in the graph (Tatsuya Nagamine directed Broly and One Piece Film Z). But "directed" selects every staff role containing "director", and Broly has a dozen (Art, CGI, Animation, Trailer Director...). Those first-hop facts fill the budget before the second hop, so the model never sees One Piece Film Z and rightly refuses. Fix: rank the exact role first.
+2. **H07, incorrect.** "Who directed the series that Boruto: Naruto Next Generations is a sequel to, according to ANN?" The graph knows Boruto is a sequel of Naruto Shippūden and that Chiaki Kon directed it, but at the second hop, behind Boruto's own 18 "director" credits; the model answered from the other relation it saw (Boruto is also a sequel of a film). Same cause as H06.
+3. **L02, incorrect.** "List the Dragon Ball Z movies directed by Shigeyasu Yamauchi." The graph facts were right, but the answer listed one film twice, under ANN's English title and aniSearch's Japanese one (*Moetsukiro!! Nessen, Ressen, Chōgekisen*), and dropped a third. The two titles share no words, so the identity rules keep two nodes. Fix: merge works by the other titles aniSearch lists on the page.
+
+**Bonus: link edges.** Phase 1's links between two works' pages became 1,572 `LINKS_TO` edges. With them, multi-hop dropped from 62% to 44%: a show page links to every related work, and a link does not say how two works relate, so these edges crowd out the typed facts. They stay off by default (`links: true` turns them on).
+
+## 8. A changed page changes the answer
+
+`scripts/demo/answer_update.py` edits the test site's Pricing page, re-crawls it and asks "How much does the basic plan cost per month?" before and after. Before: "The basic plan costs $10 per month [1]", citing the Pricing page. After the edit, the incremental crawl stores version 8, the index job replaces the page's chunks in one transaction, and the answer is "$19 per month [1]", citing the same page; no chunk of version 7 is left. A new version also replaces the page's graph evidence and deletes the edges no other page supports (integration test). The whole database, chunks, vectors and graph included, is in a dump that restores into an empty PostgreSQL (`scripts/dump_db.py`, section in the README): the 281 MB dump restored in 333 s into a new pgvector container with 1,736 pages, 3,840 versions, 34,509 chunks, 17,982 nodes, 72,236 edges and 199,354 evidence rows, and a second API started on it answered a search, a document and a graph query.
+
+## 9. The web UI
+
+Everything above can be used from the browser at http://localhost:9070 (logins `admin` / `admin-dev-password` and `viewer` / `viewer-dev-password`; both roles can ask and browse the graph).
+
+- **Ask** is a chat. The empty page offers four starting questions, one per kind: a single fact, a comparison of two sites, a two-hop question (which switches to GraphRAG) and a question the pages cannot answer. Each question is a turn: the robot's answer carries `[n]` links to source cards (the source URL, our stored copy, the site and the passage), a refusal is shown as "Not in the sources", and a GraphRAG answer lists the graph facts it walked, with a link to the graph. The conversation stays while the tab is open, but there is no memory: each question is answered on its own, which the page says. A 503 from the free model's per-minute limit shows "Try again" instead of an error page.
+- **Graph** draws a node's neighbourhood (1 to 3 hops) across the full width of the page. Clicking a node re-centres the graph; clicking an edge, or a fact in the list below, opens a card over the graph with each page the fact was read from, whether it came from a selector field or the LLM, and the quoted text. The node and depth are in the URL, so a view can be shared.
+- **Dashboard** gained an **Indexing** panel: the index queue, chunks per site, graph size and the model calls and tokens from the ledger.
+
+![The Ask page: a GraphRAG answer with its sources](img/ask.png)
+
+![The Graph page: Dragon Ball GT's neighbourhood with the evidence card open](img/graph.png)
+
+## 10. Trying it
+
+`docker compose up -d --build`, then restore the dump (README, "Database dump") to get every page, chunk and graph fact without re-crawling or re-embedding. Answers need a free Groq key in `.env`; without one, crawling, search and the graph still work and Ask returns 503. The free tier allows about 8,000 tokens a minute, and a GraphRAG question uses about 5,000, so leave a minute between two graph questions. Anything in the four franchises can be asked: staff, studios, seasons, sequels, ratings on each site, and questions the pages do not cover, which should be refused.

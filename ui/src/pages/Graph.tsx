@@ -3,7 +3,7 @@
 // The node and depth live in the URL (?node=&depth=), so a view can be shared
 // and Back returns to the node before.
 
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { api, type EdgeDetail, type Neighbours, type NodeHit } from "../api";
@@ -55,6 +55,21 @@ export function Graph() {
     return () => {
       cancelled = true;
     };
+  }, [edgeId]);
+
+  // The evidence card opens over the graph: bring the graph into view when a
+  // fact is picked from the list below it, and let Escape close the card.
+  const box = useRef<HTMLDivElement>(null);
+  function pick(id: number) {
+    setEdgeId(id);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    box.current?.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "nearest" });
+  }
+  useEffect(() => {
+    if (edgeId === null) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setEdgeId(null);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
   }, [edgeId]);
 
   const go = useCallback(
@@ -169,33 +184,45 @@ export function Graph() {
           {data.aliases.length > 1 && (
             <p className="muted small aliases">Also known as: {data.aliases.filter((a) => a !== data.node.name).slice(0, 12).join(" · ")}</p>
           )}
-          <div className="graph-layout">
-            <div className="panel graph-box">
-              {data.edges.length === 0 ? (
-                <p className="muted">No links from this node.</p>
-              ) : (
-                <GraphCanvas
-                  center={data.node}
-                  nodes={data.nodes}
-                  edges={data.edges}
-                  selectedEdge={edgeId}
-                  onNode={(id) => id !== data.node.id && go(id)}
-                  onEdge={setEdgeId}
-                />
-              )}
-              <Legend />
-            </div>
-            <aside className="panel edge-panel" aria-live="polite" aria-label="Edge">
-              {edgeId === null ? (
-                <p className="muted">Click a link in the graph or a fact below to see where it was read.</p>
-              ) : edge?.id !== edgeId ? (
-                <Loading>Fetching the evidence…</Loading>
-              ) : edge.error ? (
-                <p className="error">{edge.error}</p>
-              ) : (
-                edge.detail && <EdgePanel edge={edge.detail} onNode={go} />
-              )}
-            </aside>
+          {data.edges.length > 0 && (
+            <p className="muted small graph-hint">
+              <Icon name="eye" size={16} /> Click a node to centre the graph on it, or a link (or a fact
+              below) to see the page and the exact text it was read from.
+            </p>
+          )}
+          <div className="panel graph-box" ref={box}>
+            {data.edges.length === 0 ? (
+              <p className="muted">No links from this node.</p>
+            ) : (
+              <GraphCanvas
+                center={data.node}
+                nodes={data.nodes}
+                edges={data.edges}
+                selectedEdge={edgeId}
+                onNode={(id) => id !== data.node.id && go(id)}
+                onEdge={setEdgeId}
+              />
+            )}
+            <Legend />
+            {edgeId !== null && (
+              <aside className="edge-panel" aria-live="polite" aria-label="Edge">
+                <button
+                  type="button"
+                  className="ghost edge-close"
+                  onClick={() => setEdgeId(null)}
+                  aria-label="Close the evidence"
+                >
+                  <Icon name="close" />
+                </button>
+                {edge?.id !== edgeId ? (
+                  <Loading>Fetching the evidence…</Loading>
+                ) : edge.error ? (
+                  <p className="error">{edge.error}</p>
+                ) : (
+                  edge.detail && <EdgePanel edge={edge.detail} onNode={go} />
+                )}
+              </aside>
+            )}
           </div>
           <section className="panel facts-list" aria-label="Facts">
             <h2>
@@ -205,7 +232,7 @@ export function Graph() {
             <ul className="facts">
               {facts.map((e) => (
                 <li key={e.id} className={e.id === edgeId ? "selected" : ""}>
-                  <button type="button" className="fact" onClick={() => setEdgeId(e.id)} aria-pressed={e.id === edgeId}>
+                  <button type="button" className="fact" onClick={() => pick(e.id)} aria-pressed={e.id === edgeId}>
                     {names.get(e.source)?.name} <span className="edge-type">{e.type}{e.qualifier && ` (${e.qualifier})`}</span>{" "}
                     {names.get(e.target)?.name}
                     <span className="muted small"> · {e.evidence} source{e.evidence === 1 ? "" : "s"}</span>
