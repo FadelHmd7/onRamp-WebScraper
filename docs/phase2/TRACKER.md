@@ -177,6 +177,12 @@ Task 1 comes first. Task 2 starts only after the user has checked task 1.
   *Done when:* PDF rebuilt.
   *Result:* report section 8 (routing table, TOON measured with its first bad result, the live steps, a screenshot `img/pipeline.png`), the architecture diagram and the UI section updated; `docs/phase2/REPORT.pdf` rebuilt. VIDEO.md scenes 5, 6 and 8 no longer mention a mode switch (scene 6 shows RAG with a one-site filter); task 2 reworks the script.
 
+### Between the tasks: is Neo4j worth it?
+
+- [x] **N1 — Neo4j against PostgreSQL for the graph.** Run Neo4j in Docker with the real graph, walk the 30 questions in both stores, and say whether to switch now or how to later.
+  *Done when:* the measurement recorded, the decision in the report and `docs/DECISIONS.md`.
+  *Result:* Neo4j 2026.11 Community (1 GB heap) loaded 17,982 nodes and 72,236 relationships in 23 s. Same facts: 100% at 1 hop, 99.5% at 2, 97.3% at 3; median 9 / 29 / 76 ms against PostgreSQL's 1.3 / 3.8 / 8.6 ms (`scripts/eval/neo4j_compare.py`, `eval/results/neo4j-compare.json`). A shortest-path query with no hub-free path ran 10 minutes, so the script now stops it after 30 s. Decision: stay on PostgreSQL; a three-step move for a large scale in report section 5.
+
 ### Task 2: the course sessions against the project
 
 - [ ] **L1 — Read the sessions.** Go through every PDF in the course's `sessions` folder and list what each teaches.
