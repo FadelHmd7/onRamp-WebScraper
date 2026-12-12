@@ -6,6 +6,11 @@ for its result (Redis result backend); a worker runs the same code as
 ``LocalQueryRunner``. Tests (and scripts) use ``LocalQueryRunner`` directly.
 
 Results travel as plain JSON dicts, the shape of the API's response models.
+
+Every ``ask`` first chooses RAG or GraphRAG (``rag/router.py``, unless the
+request forces one) and records its steps (``rag/trace.py``). With a
+``progress_id`` in the request and a progress store (Redis on the worker), each
+step is also stored as it happens, for ``GET /ask/progress/{id}``.
 """
 
 from collections.abc import Mapping
@@ -17,6 +22,8 @@ from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.ai.errors import ModelError
 from onramp_scraper.rag.answer import Answer, ask
 from onramp_scraper.rag.retrieval import RERANK_POOL, Retrieved
+from onramp_scraper.rag.router import Route, choose_route
+from onramp_scraper.rag.trace import ListStore, RedisProgress, Step, Trace, read_progress
 
 
 class QueryUnavailable(Exception):
@@ -27,6 +34,8 @@ class QueryRunner(Protocol):
     def embed_query(self, query: str) -> list[float]: ...
 
     def ask(self, request: Mapping[str, Any]) -> dict[str, Any]: ...
+
+    def progress(self, progress_id: str) -> list[Step]: ...
 
 
 def source_dict(number: int, source: Retrieved) -> dict[str, Any]:
@@ -76,22 +85,51 @@ def answer_dict(answer: Answer, mode: str) -> dict[str, Any]:
     }
 
 
+def route_label(route: Route) -> str:
+    name = "GraphRAG" if route.mode == "graph" else "RAG"
+    return f"Chose {name}"
+
+
 class LocalQueryRunner:
     """Does the work in this process (a worker, a test or a script)."""
 
     def __init__(
-        self, sessions: sessionmaker[Session], models: ModelClient, setting: str = "small"
+        self,
+        sessions: sessionmaker[Session],
+        models: ModelClient,
+        setting: str = "small",
+        *,
+        progress_store: ListStore | None = None,
     ) -> None:
         self._sessions = sessions
         self._models = models
         self._setting = setting
+        self._store = progress_store
 
     def embed_query(self, query: str) -> list[float]:
         return self._models.embed_query(query)
 
+    def progress(self, progress_id: str) -> list[Step]:
+        return read_progress(self._store, progress_id) if self._store is not None else []
+
     def ask(self, request: Mapping[str, Any]) -> dict[str, Any]:
-        if request.get("mode") == "graph":
-            return self._ask_graph(request)
+        progress_id = request.get("progress_id")
+        sink = RedisProgress(self._store, progress_id) if self._store and progress_id else None
+        trace = Trace(sink)
+        route = choose_route(
+            self._models,
+            request["question"],
+            mode=request.get("mode") or "auto",
+            site=request.get("site"),
+        )
+        trace.step("route", route_label(route), **route.as_dict())
+        if route.mode == "graph":
+            result = self._ask_graph(request, trace)
+        else:
+            result = self._ask_rag(request, trace)
+        return {**result, "route": route.as_dict(), "trace": trace.steps}
+
+    def _ask_rag(self, request: Mapping[str, Any], trace: Trace) -> dict[str, Any]:
         try:
             with self._sessions.begin() as session:
                 answer = ask(
@@ -102,12 +140,13 @@ class LocalQueryRunner:
                     site=request.get("site"),
                     top_k=request.get("top_k", 8),
                     rerank_pool=RERANK_POOL if request.get("rerank") else None,
+                    trace=trace,
                 )
         except ModelError as exc:
             raise QueryUnavailable(f"the model failed: {exc}") from exc
-        return answer_dict(answer, request.get("mode", "rag"))
+        return answer_dict(answer, "rag")
 
-    def _ask_graph(self, request: Mapping[str, Any]) -> dict[str, Any]:
+    def _ask_graph(self, request: Mapping[str, Any], trace: Trace) -> dict[str, Any]:
         from onramp_scraper.graph.retrieval import ask_graph
 
         try:
@@ -120,6 +159,7 @@ class LocalQueryRunner:
                     top_k=request.get("top_k", 8),
                     depth=request.get("depth", 2),
                     links=bool(request.get("links", False)),
+                    trace=trace,
                 )
         except ModelError as exc:
             raise QueryUnavailable(f"the model failed: {exc}") from exc
@@ -138,6 +178,20 @@ class CeleryQueryRunner:
 
     def ask(self, request: Mapping[str, Any]) -> dict[str, Any]:
         return self._call("rag.ask", {"request": dict(request)})
+
+    def progress(self, progress_id: str) -> list[Step]:
+        """The steps the worker has stored so far (it writes them to Redis)."""
+        from redis import Redis
+
+        from onramp_scraper.config import get_settings
+
+        redis = Redis.from_url(get_settings().redis_url, socket_timeout=2, socket_connect_timeout=2)
+        try:
+            return read_progress(redis, progress_id)
+        except Exception as exc:  # Redis down: the page just shows no live steps
+            raise QueryUnavailable(f"progress is unavailable: {exc}") from exc
+        finally:
+            redis.close()
 
     def _call(self, task: str, kwargs: dict[str, Any]) -> dict[str, Any]:
         from celery.exceptions import TimeoutError as CeleryTimeout

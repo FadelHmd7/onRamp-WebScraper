@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M5's H1–H5 done; H6 (pull request, merge and tag) is the user's.
+**Now:** M6 (12 December): task 1 (A1–A5) done, waiting for the user's check; task 2 (L1–L4) starts after the user checks task 1. H6 (pull request, merge and tag) is the user's, after M6.
 
 ---
 
@@ -154,3 +154,32 @@ Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
   *Result:* the README's Phase 2 section covers model keys, indexing, the Ask and Graph pages, evaluation, the changed-page demo and dump/restore, plus the new API rows and documents. Every link in the README resolves; a fresh clone was not tried. `docs/phase2/VIDEO.md` is about 9½ minutes, a mix of both phases as the instructor asked, with a table mapping each scene the spec requires to a scene.
 - [ ] **H6 — Final check and merge.** Rubric checked against `SPEC.md`, pull request `phase-2` → `main`, tag `v2.0-phase2`.
   *Done when:* merged with green CI.
+
+## M6 — Today's additions (12 December 2026)
+
+Task 1 comes first. Task 2 starts only after the user has checked task 1.
+
+### Task 1: automatic RAG / GraphRAG, TOON, the answer animated
+
+- [x] **A1 — TOON in the prompts.** Use TOON (Token-Oriented Object Notation, the official `toon-format` package) where the prompts carry structured data, mostly GraphRAG's facts. Measure the tokens saved on real questions and check that the answers stay as good.
+  *Done when:* unit tests for the encoding; before/after token counts and a check of the answers recorded.
+  *Result:* `toon-format` 1.2 (`rag/toon.py`); each page's graph facts are one `facts[N]{subject,relation,object,evidence}` table, evidence trimmed to what the row does not already say. On the 30 questions (`scripts/eval/toon_tokens.py`, gpt-oss tokenizer): 86,967 → 64,690 tokens (26% fewer; only 4% before the evidence was trimmed), 19% more facts in the budget (1,349 → 1,604). Full GraphRAG run with TOON (`eval/results/graph-small-k8-toon.md`): answerable 73% against 69%, Recall@5 100%, 0 errors; 3 verdicts better, 1 judge flip (H02). Tests: `tests/unit/test_toon.py`.
+- [x] **A2 — The backend chooses RAG or GraphRAG.** `POST /ask` with `mode: auto` (the default): a model call picks the mode from the question and gives a reason, with a rule as fallback. The UI no longer asks the user.
+  *Done when:* unit tests for the router with the fake model; router accuracy and the resulting score on the 30 evaluation questions recorded.
+  *Result:* role `route` (Groq `openai/gpt-oss-20b`, `reasoning_effort: low`, prompt `prompts/route_question.md`), fallback rule and site filter → RAG in `rag/router.py`. `scripts/eval/route_eval.py` (`eval/results/route-auto.md`): the choice as good as the better mode on 28 of 30 (93%); auto 69% answerable, 73% all (= GraphRAG) with 73% of questions on the faster RAG path; the rule alone 67%. Misses: S07, L01. Tests: `tests/unit/test_router.py`.
+- [x] **A3 — The steps of an answer, live.** The worker records each step (route, embedding, keyword and vector search, fusion, entities, each hop of the walk, the prompt, the model, the citation check) with its figures. `GET /ask/progress/{id}` serves them while the worker runs, and the answer carries the whole trace.
+  *Done when:* unit and integration tests for the trace and the route, and the route in the role matrix.
+  *Result:* `rag/trace.py` (steps to a Redis list `ask:progress:{id}`, TTL 10 min); `GET /ask/progress/{id}` (viewer) in the role matrix; the reply carries `route` and `trace`. Tests: `tests/unit/test_trace.py`, two new tests in `tests/integration/test_graph_retrieval.py` (auto picks the graph and streams its 9 steps; a site filter stays RAG). Live check: the route took 0.8 s, steps arrived while the model answered.
+- [x] **A4 — The Ask page animates the answer, and the UI is polished.** While the worker answers, the page shows which mode the backend chose and why, then each step as it happens. RAG shows keyword and vector search merging into the sources; GraphRAG shows the walk hop by hop. Afterwards the steps can be opened again. The motion is polished across the UI, with reduced motion respected.
+  *Done when:* Vitest tests; checked in Chromium with real answers in both modes, light and dark, desktop and phone width.
+  *Result:* `components/ask/` (`Pipeline.tsx` route card and step rail, `HopWalk.tsx` SVG walk with a ring per hop, `walkLayout.ts`); the page polls the progress every 600 ms and keeps a **Replay** under each answer; the mode toggle is gone. CSS motion on transform and opacity only, off under reduced motion; content rise-in, pressed buttons, staggered source cards. 73 Vitest tests (5 new in `Pipeline.test.tsx`); lint, typecheck and build pass. Checked in Chromium with real answers: two hops (GraphRAG) light 1440, one fact (RAG) dark 1440, two sites (RAG) light 390; no page errors, no horizontal scroll.
+- [x] **A5 — Report.** The Phase 2 report covers routing, TOON (measured) and the animated steps.
+  *Done when:* PDF rebuilt.
+  *Result:* report section 8 (routing table, TOON measured with its first bad result, the live steps, a screenshot `img/pipeline.png`), the architecture diagram and the UI section updated; `docs/phase2/REPORT.pdf` rebuilt. VIDEO.md scenes 5, 6 and 8 no longer mention a mode switch (scene 6 shows RAG with a one-site filter); task 2 reworks the script.
+
+### Task 2: the course sessions against the project
+
+- [ ] **L1 — Read the sessions.** Go through every PDF in the course's `sessions` folder and list what each teaches.
+- [ ] **L2 — Check the implementation against them.** For each lesson, where the project applies it and whether it is done the way the course teaches; fix or explain any gap.
+- [ ] **L3 — Report: how RAG and GraphRAG were built.** Chunks and why, embeddings, hybrid search, fusion, the prompt and citations; the ontology, extraction, resolution, the walk and its hops; each tied to the lesson it applies.
+- [ ] **L4 — Video script.** Explain the basics as we go: what RAG is, what a chunk is and why ours are cut that way, what a hop is (1, 2, 3 hops), with "I applied this because the course taught that" moments.

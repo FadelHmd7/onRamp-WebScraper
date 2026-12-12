@@ -89,7 +89,8 @@ curl -H "Authorization: Bearer $TOKEN" "localhost:9060/search?q=distributed+syst
 | `GET /search?q=&site=` | viewer | PostgreSQL full-text search (GIN index) with snippets |
 | `GET /dlq`, `POST /dlq/{id}/retry` | admin | failed jobs and retry (409 if its crawl was cancelled) |
 | `GET /search/hybrid?q=&site=` | viewer | chunks by keyword and vector search, with each side's rank and the fused score |
-| `POST /ask` | viewer | a cited answer: `{"question", "mode": "rag" or "graph", "site", "top_k", "rerank", "depth"}` |
+| `POST /ask` | viewer | a cited answer: `{"question", "mode": "auto" (default: the backend chooses), "rag" or "graph", "site", "top_k", "rerank", "depth", "progress_id"}`; the response says which mode was used and why (`route`) and lists every step (`trace`) |
+| `GET /ask/progress/{progress_id}` | viewer | the steps of an answer still being made, as the worker reports them |
 | `GET /graph/nodes?q=`, `GET /graph/nodes/{id}/neighbors?depth=` | viewer | find nodes, a node's neighbourhood |
 | `GET /graph/edges/{id}` | viewer | an edge's evidence: pages, versions and the text it was read from |
 | `GET /stats/index` | viewer | index queue, chunks per setting, graph size, model use and cost |
@@ -136,7 +137,7 @@ Embedding runs on the CPU (about one small chunk a second per worker), so the fu
 
 **In the UI:**
 
-- **Ask** — a chat: pick a starting question or type one, in RAG or GraphRAG mode, optionally on one site. Each answer's `[n]` link to source cards (the source URL and our stored copy); a question the pages cannot answer is refused as "Not in the sources". In GraphRAG mode the facts walked are listed, with a link to the graph. The thread stays while the tab is open, but each question is answered on its own (no memory).
+- **Ask** — a chat: pick a starting question or type one, optionally on one site. The backend chooses RAG or GraphRAG for each question (a small model reads it; `ROUTE_MODEL`), and the page animates how the answer is made: the choice and its reason, then each step as the worker reports it (RAG's two searches merging, GraphRAG's walk hop by hop, the tokens TOON saved). Each answer's `[n]` link to source cards (the source URL and our stored copy); a question the pages cannot answer is refused as "Not in the sources". In GraphRAG mode the facts walked are listed, with a link to the graph. The thread stays while the tab is open, but each question is answered on its own (no memory).
 - **Graph** — find a node and draw its neighbourhood (1–3 hops) across the page; click a node to re-centre, click an edge or a fact to open a card over the graph with the pages and the exact text it was read from (Escape closes it).
 
 **Evaluation.** 30 checked questions in [eval/questions.json](eval/questions.json); the runner asks each through `/ask` and a judge model grades the answers (results and the comparison in [eval/results/](eval/results/), [rag-vs-graph.md](eval/results/rag-vs-graph.md)):

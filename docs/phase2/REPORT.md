@@ -11,7 +11,9 @@ Phase 2 answers questions about the pages the Phase 1 crawler collected from thr
 | Knowledge graph | 17,982 nodes, 72,236 edges (1,572 of them optional link edges), 199,354 evidence rows: 197,856 from selector fields, 1,498 from the LLM |
 | Evaluation (30 questions) | answerable score 62% with RAG, 69% with GraphRAG; multi-hop 38% → 62%; all 4 unanswerable questions refused in both modes |
 | Cost | $0: about 4.2 hours of local embedding on 4 workers, 0.6 M Groq tokens for answers and graph extraction |
-| Tests | 888 unit, 178 integration (real PostgreSQL with pgvector, and Redis) and 9 browser tests, 67 UI tests, all in CI |
+| Routing | the backend chooses RAG or GraphRAG per question (a small model, `gpt-oss-20b`): its choice was as good as the better mode on 93% of the 30 questions; answerable score 69% with 73% of questions on the faster RAG path |
+| TOON | GraphRAG's facts written as TOON tables: 26% fewer tokens over the 30 questions, 19% more facts within the same prompt budget |
+| Tests | 915 unit, 181 integration (real PostgreSQL with pgvector, and Redis) and 9 browser tests, 73 UI tests, all in CI |
 
 ## 1. Architecture
 
@@ -35,7 +37,7 @@ What Phase 2 added to the Phase 1 stack, all in the same `docker compose up`:
 - **pgvector in the same PostgreSQL**, not a separate vector store: a page's chunks and graph evidence point at its version, so a new version replaces them in the same transaction (DECISIONS, "vector store").
 - **An `index` queue** taken by the same workers as crawling: every new version is chunked, embedded and added to the graph without slowing the crawl job that stored it, with the Phase 1 retries and dead-letter queue.
 - **A `query-worker`**: the API never loads a model. `/ask` sends a job to the `query` queue and waits for the result; a search never waits behind an indexing job.
-- **One model interface** (`ai/client.py`): every call names a role (`answer`, `extract`, `judge`), goes through the shared rate limiter and is written to the `model_calls` ledger, so the cost is one SQL query.
+- **One model interface** (`ai/client.py`): every call names a role (`answer`, `extract`, `judge`, `route`), goes through the shared rate limiter and is written to the `model_calls` ledger, so the cost is one SQL query.
 
 ### From a URL to a cited answer
 
@@ -58,12 +60,15 @@ sequenceDiagram
     I->>PG: write facts, drop edges left without evidence
     Note over A,Q: later, a user asks
     A->>Q: rag.ask (query queue)
-    Q->>PG: keyword + vector search, RRF (graph mode: entities, walk)
+    Q->>L: route: RAG or GraphRAG? (gpt-oss-20b)
+    Q->>PG: keyword + vector search, RRF (graph mode: entities, walk, TOON facts)
     Q->>L: numbered sources + question
     L-->>Q: {"answer": "... [1] ... [2]", "refused": false}
     Q->>Q: drop citations of chunks not retrieved, attach URLs
-    Q-->>A: answer, citations (URL, our copy, snippet), subgraph
+    Q-->>A: answer, citations (URL, our copy, snippet), subgraph, route, steps
 ```
+
+Each step is also written to Redis as it happens (`GET /ask/progress/{id}`), so the page shows it while the model is still answering (section 8).
 
 ## 2. Phase 1 fixes before indexing
 
@@ -158,15 +163,44 @@ Three failures, examined against the graph and the stored pages:
 
 **Bonus: link edges.** Phase 1's links between two works' pages became 1,572 `LINKS_TO` edges. With them, multi-hop dropped from 62% to 44%: a show page links to every related work, and a link does not say how two works relate, so these edges crowd out the typed facts. They stay off by default (`links: true` turns them on).
 
-## 8. A changed page changes the answer
+## 8. The backend chooses, TOON saves tokens, the page shows each step
+
+**Routing.** The user no longer picks RAG or GraphRAG: section 7 showed each wins on different questions, and a user cannot be expected to know which. `POST /ask` now defaults to `mode: auto`. A small, fast model (Groq `openai/gpt-oss-20b`, role `route`, prompt `prompts/route_question.md`) reads the question and returns `rag` or `graph` with a one-sentence reason. The prompt states what the evaluation measured: chains of relations go to the graph, single facts and comparisons across sites to RAG. It is a different model from the one that answers, so routing does not spend the answer model's 8,000 tokens a minute. When it fails, a rule on the question's words decides instead (`rag/router.py`), and a site filter always means RAG, because the walk covers every site. On the 30 questions (`eval/results/route-auto.md`), each choice was scored against the two full runs of section 7:
+
+| | single fact | multi-source | multi-hop | listing | unanswerable | answerable | all |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RAG | 90% | **58%** | 38% | 25% | 100% | 62% | 67% |
+| GraphRAG | **100%** | 42% | **62%** | 25% | 100% | 69% | 73% |
+| Auto (the route model) | 90% | **58%** | **62%** | 25% | 100% | **69%** | **73%** |
+| Best of both, per question | 100% | 58% | 62% | 50% | 100% | 75% | 78% |
+
+The model sent seven of the eight multi-hop questions to the graph (the eighth, H04, both modes answer), and every comparison to RAG (one of them by the fallback rule, after a failed call). Its choice was as good as the better mode on 28 of 30 questions (93%). Auto mode scores as well as GraphRAG overall while answering 73% of the questions on the faster, cheaper RAG path (4 s against 16 s on average). The two misses: S07, a single fact that GraphRAG got right and RAG refused, went to RAG; and L01, the films one person directed, went to RAG, which refused, where the graph had half the answer. Lists of a person's works are what the prompt says the graph is for, so this is a miss of the model, not of the rule (which chose the graph). The fallback rule alone would have scored 67%. The score is computed from the two full runs, not from new answers, so these numbers cost 30 routing calls.
+
+**TOON for the graph facts.** TOON (Token-Oriented Object Notation, the official `toon-format` package) writes a list of objects as a table: the field names once, then one line per object. Most of a prompt is page text, which TOON cannot shorten. The one structured part is GraphRAG's facts, so each page's facts are now one table:
+
+```
+Dragon Ball GT (TV) > Graph facts
+facts[3]{subject,relation,object,evidence}:
+  Dragon Ball GT,sequel of,Dragon Ball Z,""
+  Osamu Kasai,Series Director of,Dragon Ball GT,""
+  Dragon Ball Z,sequel of,Dragon Ball,"(TV) (1989-04-19 to 1996-01-31, sequel)"
+```
+
+The first measurement was honest bad news. On the 30 questions, as a table with the same quotes, the facts took only 4% fewer tokens than the sentences they replaced (86,967 → 83,387, gpt-oss's tokenizer). TOON saves most against JSON, and our facts were already short sentences; most of their tokens were the quoted evidence. That quote mostly repeats the fact: a field fact quotes "Series Director: Osamu Kasai". So the `evidence` column now keeps only what the row does not already say, and is empty when the fact says it all (`rag/toon.py: rest_of`). The page and the exact quote stay in the database and in the UI. With that, the facts take **26% fewer tokens** (64,690), and since a graph prompt is limited by its token budget, not by the facts available, **19% more facts fit** in the same budget (1,349 → 1,604; `scripts/eval/toon_tokens.py`). The answer prompt explains the table in one sentence, only when a table is in it. The answers did not get worse: the full GraphRAG run again with TOON (`eval/results/graph-small-k8-toon.md`, fresh answers, same judge) scored 73% on answerable questions against 69%, with no errors and Recall@5 100%. Four verdicts changed. Three got better. L02 now lists all three films: Second Coming was among the facts that now fit. M04 gives each site its own episode count. H07 refuses instead of answering wrongly. H02 went from partial to incorrect for the same answer, the right predecessor with the episode count said to be missing: that is the judge grading it differently, and by its own prompt it is partial. Multi-hop therefore reads 56% instead of 62%. With 30 questions and a model that does not answer the same way twice, this shows that TOON costs no quality, not that it raises it.
+
+**Every step, live.** The worker records each step of an answer with its figures (`rag/trace.py`): the route and its reason, the question's embedding, the keyword and vector searches and their fusion, or for GraphRAG the entities found, the walk hop by hop, the facts and the tokens TOON saved, then the prompt, the model's answer and the citation check. Each step goes to a Redis list as it happens, which `GET /ask/progress/{id}` serves while the API still waits for the answer, and the whole trace comes with the answer. Section 10 shows how the page draws it.
+
+![The steps of a two-hop GraphRAG answer: the route and its reason, the entity, the walk with its two rings of hops, TOON's saving, the added passages, the prompt, the answer and the citation check](img/pipeline.png)
+
+## 9. A changed page changes the answer
 
 `scripts/demo/answer_update.py` edits the test site's Pricing page, re-crawls it and asks "How much does the basic plan cost per month?" before and after. Before: "The basic plan costs $10 per month [1]", citing the Pricing page. After the edit, the incremental crawl stores version 8, the index job replaces the page's chunks in one transaction, and the answer is "$19 per month [1]", citing the same page; no chunk of version 7 is left. A new version also replaces the page's graph evidence and deletes the edges no other page supports (integration test). The whole database, chunks, vectors and graph included, is in a dump that restores into an empty PostgreSQL (`scripts/dump_db.py`, section in the README): the 281 MB dump restored in 333 s into a new pgvector container with 1,736 pages, 3,840 versions, 34,509 chunks, 17,982 nodes, 72,236 edges and 199,354 evidence rows, and a second API started on it answered a search, a document and a graph query.
 
-## 9. The web UI
+## 10. The web UI
 
 Everything above can be used from the browser at http://localhost:9070 (logins `admin` / `admin-dev-password` and `viewer` / `viewer-dev-password`; both roles can ask and browse the graph).
 
-- **Ask** is a chat. The empty page offers four starting questions, one per kind: a single fact, a comparison of two sites, a two-hop question (which switches to GraphRAG) and a question the pages cannot answer. Each question is a turn: the robot's answer carries `[n]` links to source cards (the source URL, our stored copy, the site and the passage), a refusal is shown as "Not in the sources", and a GraphRAG answer lists the graph facts it walked, with a link to the graph. The conversation stays while the tab is open, but there is no memory: each question is answered on its own, which the page says. A 503 from the free model's per-minute limit shows "Try again" instead of an error page.
+- **Ask** is a chat. The empty page offers four starting questions, one per kind: a single fact, a comparison of two sites, a two-hop question and a question the pages cannot answer. There is no RAG / GraphRAG switch: the backend chooses (section 8). While the worker answers, the page shows how: a switch slides to the mode chosen, with the model's reason, then each step lights up as the worker reports it, with what it found. RAG shows its keyword and vector searches side by side and their fusion. GraphRAG shows the entities found, then draws the walk: the entities in the middle, each hop a ring further out, lines drawing outwards hop by hop. It also shows two bars for the tokens TOON saved. The steps stay folded above the answer and can be replayed. Motion uses only transform and opacity, and is switched off for people who ask their system for reduced motion. Each question is a turn: the robot's answer carries `[n]` links to source cards (the source URL, our stored copy, the site and the passage), a refusal is shown as "Not in the sources", and a GraphRAG answer lists the graph facts it walked, with a link to the graph. The conversation stays while the tab is open, but there is no memory: each question is answered on its own, which the page says. A 503 from the free model's per-minute limit shows "Try again" instead of an error page.
 - **Graph** draws a node's neighbourhood (1 to 3 hops) across the full width of the page. Clicking a node re-centres the graph; clicking an edge, or a fact in the list below, opens a card over the graph with each page the fact was read from, whether it came from a selector field or the LLM, and the quoted text. The node and depth are in the URL, so a view can be shared.
 - **Dashboard** gained an **Indexing** panel: the index queue, chunks per site, graph size and the model calls and tokens from the ledger.
 
@@ -174,6 +208,6 @@ Everything above can be used from the browser at http://localhost:9070 (logins `
 
 ![The Graph page: Dragon Ball GT's neighbourhood with the evidence card open](img/graph.png)
 
-## 10. Trying it
+## 11. Trying it
 
 `docker compose up -d --build`, then restore the dump (README, "Database dump") to get every page, chunk and graph fact without re-crawling or re-embedding. Answers need a free Groq key in `.env`; without one, crawling, search and the graph still work and Ask returns 503. The free tier allows about 8,000 tokens a minute, and a GraphRAG question uses about 5,000, so leave a minute between two graph questions. Anything in the four franchises can be asked: staff, studios, seasons, sequels, ratings on each site, and questions the pages do not cover, which should be refused.

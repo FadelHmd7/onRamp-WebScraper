@@ -44,6 +44,7 @@ x-model-env: &model-env
   EXTRACT_MODEL: ${EXTRACT_MODEL:-groq:openai/gpt-oss-120b}
   EXTRACT_OPTIONS: ${EXTRACT_OPTIONS:-}
   JUDGE_MODEL: ${JUDGE_MODEL:-groq:qwen/qwen3.8-27b}
+  ROUTE_MODEL: ${ROUTE_MODEL:-groq:openai/gpt-oss-20b}
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   GROQ_API_KEY: ${GROQ_API_KEY:-}
   OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}

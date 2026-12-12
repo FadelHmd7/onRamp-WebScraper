@@ -173,10 +173,17 @@ def index_version(job: dict[str, Any]) -> dict[str, Any]:
 
 @lru_cache
 def query_runner() -> "LocalQueryRunner":
+    from redis import Redis
+
     from onramp_scraper.rag.service import LocalQueryRunner
 
     ctx = index_context()
-    return LocalQueryRunner(ctx.sessions, ctx.models, settings.retrieval_setting)
+    return LocalQueryRunner(
+        ctx.sessions,
+        ctx.models,
+        settings.retrieval_setting,
+        progress_store=Redis.from_url(settings.redis_url),  # the steps of each answer, live
+    )
 
 
 @app.task(name="rag.embed_query", ignore_result=False)

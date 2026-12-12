@@ -26,12 +26,17 @@ from sqlalchemy.orm import Session
 
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.prompts import load
+from onramp_scraper.rag.chunker import count_tokens
 from onramp_scraper.rag.retrieval import (
+    RRF_K,
     Retrieved,
     cap_per_site,
     hybrid_search,
     rerank,
 )
+from onramp_scraper.rag.toon import FORMAT_NOTE
+from onramp_scraper.rag.toon import rows_of as toon_rows
+from onramp_scraper.rag.trace import Trace
 
 SNIPPET_CHARS = 300
 # A run of citations, such as " [1]", " [2][4]" or " [1, 3]", with its leading space.
@@ -73,15 +78,28 @@ class Answer:
 
 
 def snippet(source: Retrieved, limit: int = SNIPPET_CHARS) -> str:
-    """The chunk's text without its heading-path line, cut at a word boundary."""
-    body = source.text.split("\n", 1)[-1].replace("\n", " ").strip()
+    """The chunk's text without its heading-path line, cut at a word boundary.
+
+    A TOON facts table is read back into facts ("A sequel of B; ..."), for people.
+    """
+    body = source.text.split("\n", 1)[-1]
+    if source.chunk_id == 0 and body.startswith("facts["):
+        try:
+            rows = toon_rows(body, "facts")
+        except ValueError:
+            rows = []
+        if rows:
+            body = "; ".join(f"{r['subject']} {r['relation']} {r['object']}" for r in rows)
+    body = body.replace("\n", " ").strip()
     if len(body) <= limit:
         return body
     return body[:limit].rsplit(" ", 1)[0] + " …"
 
 
 def format_sources(sources: list[Retrieved]) -> str:
-    blocks = []
+    """Numbered sources; with a TOON facts table among them, a line on how to read it first."""
+    has_table = any("\nfacts[" in s.text for s in sources if s.chunk_id == 0)
+    blocks = [FORMAT_NOTE] if has_table else []
     for n, source in enumerate(sources, start=1):
         blocks.append(f"[{n}] site: {source.site_key} | url: {source.url}\n{source.text}")
     return "\n\n".join(blocks)
@@ -114,10 +132,32 @@ def check_citations(text: str, sources: list[Retrieved]) -> tuple[str, list[Cita
     return cleaned, citations, dropped
 
 
+def search_detail(sources: list[Retrieved]) -> dict[str, object]:
+    """For the trace: which side of hybrid search found each source, and the top ones."""
+    keyword = sum(1 for s in sources if s.keyword_rank is not None)
+    vector = sum(1 for s in sources if s.vector_rank is not None)
+    both = sum(1 for s in sources if s.keyword_rank is not None and s.vector_rank is not None)
+    sites: dict[str, int] = {}
+    for s in sources:
+        sites[s.site_key] = sites.get(s.site_key, 0) + 1
+    top = [
+        {"title": s.title, "site": s.site_key, "keyword_rank": s.keyword_rank,
+         "vector_rank": s.vector_rank, "score": round(s.fused_score, 4)}
+        for s in sources[:8]
+    ]  # fmt: skip
+    return {"keyword": keyword, "vector": vector, "both": both, "sites": sites, "top": top}
+
+
 def answer_from_sources(
-    models: ModelClient, question: str, sources: list[Retrieved], *, started: float | None = None
+    models: ModelClient,
+    question: str,
+    sources: list[Retrieved],
+    *,
+    started: float | None = None,
+    trace: Trace | None = None,
 ) -> Answer:
     started = time.monotonic() if started is None else started
+    trace = trace or Trace()
 
     def done(text: str, refused: bool, reason: RefusalReason | None, **kw: object) -> Answer:
         return Answer(
@@ -133,12 +173,28 @@ def answer_from_sources(
         )
 
     if not sources:
+        trace.step("cite", "Nothing was found to answer from", refused=True, kept=0, dropped=0)
         return done(REFUSALS["no_sources"], True, "no_sources")
-    prompt = load("answer_rag").format(sources=format_sources(sources), question=question)
+    formatted = format_sources(sources)
+    prompt = load("answer_rag").format(sources=formatted, question=question)
+    model = models.model_for("answer")
+    trace.step(
+        "prompt", f"Numbered {len(sources)} sources for the model",
+        sources=len(sources), tokens=count_tokens(prompt), facts_table=FORMAT_NOTE in formatted,
+        model=model,
+    )  # fmt: skip
+    asked = time.monotonic()
     reply = models.complete_json(
         "answer", [{"role": "user", "content": prompt}], ModelAnswer, purpose="answer:rag"
     )
+    trace.step("answer", "The model answered", model=model,
+               ms=round((time.monotonic() - asked) * 1000), refused=reply.refused)  # fmt: skip
     text, citations, dropped = check_citations(reply.answer, sources)
+    trace.step(
+        "cite", f"Checked the citations: {len(citations)} kept, {len(dropped)} dropped",
+        kept=len(citations), dropped=len(dropped), refused=reply.refused or not citations,
+        cited=[c.source.title for c in citations],
+    )  # fmt: skip
     if reply.refused:
         return done(text or "The sources do not contain the answer.", True, "not_in_sources",
                     citations=citations, dropped=dropped)  # fmt: skip
@@ -161,6 +217,7 @@ def ask(
     site: str | None = None,
     top_k: int = 8,
     rerank_pool: int | None = None,
+    trace: Trace | None = None,
 ) -> Answer:
     """Retrieve, then answer. Runs on a worker (the embedding and the LLM call).
 
@@ -168,7 +225,10 @@ def ask(
     by the cross-encoder first, then the per-site quota picks ``top_k`` of them.
     """
     started = time.monotonic()
+    trace = trace or Trace()
     vector = models.embed_query(question)
+    trace.step("embed", "Turned the question into a vector",
+               dimensions=len(vector), model=models.embedding_model)  # fmt: skip
     quota = site_quota(top_k)
     if rerank_pool:
         pool = hybrid_search(session, question, vector, setting=setting, site=site,
@@ -177,4 +237,11 @@ def ask(
     else:
         sources = hybrid_search(session, question, vector, setting=setting, site=site,
                                 limit=top_k, max_per_site=quota)  # fmt: skip
-    return answer_from_sources(models, question, sources, started=started)
+    detail = search_detail(sources)
+    trace.step("search", "Searched the chunks by keywords and by meaning", **detail)
+    trace.step(
+        "fuse", f"Fused both rankings and kept {len(sources)} sources",
+        kept=len(sources), per_site=quota, rrf_k=RRF_K, reranked=bool(rerank_pool),
+        sites=detail["sites"],
+    )  # fmt: skip
+    return answer_from_sources(models, question, sources, started=started, trace=trace)

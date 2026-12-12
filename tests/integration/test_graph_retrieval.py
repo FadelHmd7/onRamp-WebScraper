@@ -21,9 +21,12 @@ from onramp_scraper.ai.chat import Message
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.ai.fake import FakeChat, FakeEmbedder
 from onramp_scraper.ai.ledger import MemoryLedger
+from onramp_scraper.api.deps import get_query_runner
 from onramp_scraper.graph.ontology import Extraction, Fact, Mention, Origin
 from onramp_scraper.graph.retrieval import ask_graph, find_entities, traverse
 from onramp_scraper.graph.store import Page, write_facts
+from onramp_scraper.rag.service import LocalQueryRunner
+from onramp_scraper.rag.trace import MemoryList
 from onramp_scraper.storage.models import EMBEDDING_DIMENSIONS
 from tests.integration.conftest import VIEWER, login
 
@@ -128,8 +131,11 @@ def test_entities_are_found_by_their_longest_name(
     assert {(e.name, e.matched) for e in found} == {("Alpha", "alpha"), ("Pat Lee", "pat lee")}
 
 
+FACT = "Pat Lee,Director of,Beta"  # the fact's row in the TOON facts table
+
+
 def _answer(messages: Sequence[Message], json_mode: bool) -> str:
-    before = messages[0]["content"].split("Pat Lee worked on Beta as Director")[0]
+    before = messages[0]["content"].split(FACT)[0]
     number = re.findall(r"\[(\d+)\] site:", before)[-1]  # the source holding that fact
     return json.dumps({"answer": f"Pat Lee directed Beta [{number}].", "refused": False})
 
@@ -144,10 +150,69 @@ def test_graph_mode_answers_from_the_facts_and_returns_the_subgraph(
         found = ask_graph(session, models, "Who directed the sequel of Alpha?", setting="small")
     assert not found.answer.refused, found.answer.text
     assert found.answer.citations[0].source.url == URL
-    assert "Pat Lee worked on Beta as Director" in found.answer.citations[0].source.text
+    assert FACT in found.answer.citations[0].source.text
     assert "Music" not in found.answer.sources[0].text  # the role filter kept directors
     assert [e.name for e in found.subgraph.entities] == ["Alpha"]
     assert {"RELATED_TO", "WORKED_ON"} <= set(found.subgraph.edge_types)
+
+
+def test_ask_chooses_the_graph_and_streams_its_steps(
+    api: TestClient, sessions: sessionmaker[Session], graph: dict[str, int]
+) -> None:
+    route = FakeChat(
+        [json.dumps({"mode": "graph", "reason": "Two steps: the sequel, then its director."})]
+    )
+    models = ModelClient(
+        {"answer": FakeChat(_answer), "route": route},
+        FakeEmbedder(dim=EMBEDDING_DIMENSIONS),
+        MemoryLedger(),
+    )
+    store = MemoryList()
+    api.app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(  # type: ignore[attr-defined]
+        sessions, models, progress_store=store
+    )
+    headers = login(api, VIEWER)
+    progress_id = "5a3e1f2b-0c4d-4e5f-8a9b-0c1d2e3f4a5b"
+    response = api.post(
+        "/ask",
+        json={"question": "Who directed the sequel of Alpha?", "progress_id": progress_id},
+        headers=headers,
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["mode"] == "graph" and body["route"]["by"] == "model"
+    assert body["route"]["reason"] == "Two steps: the sequel, then its director."
+    steps = [s["step"] for s in body["trace"]]
+    assert steps == ["route", "embed", "entities", "walk", "facts", "search", "prompt", "answer",
+                     "cite"]  # fmt: skip
+    walk = body["trace"][3]["detail"]
+    assert walk["hops"][0]["depth"] == 1 and walk["hops"][0]["sample"]
+    facts = body["trace"][4]["detail"]
+    assert facts["toon_tokens"] < facts["sentence_tokens"]
+    live = api.get(f"/ask/progress/{progress_id}", headers=headers).json()
+    assert [s["step"] for s in live["steps"]] == steps
+    assert api.get("/ask/progress/bad id", headers=headers).status_code == 422
+
+
+def test_ask_with_a_site_filter_stays_rag_without_asking_the_route_model(
+    api: TestClient, sessions: sessionmaker[Session], graph: dict[str, int]
+) -> None:
+    route = FakeChat([])  # would fail if called
+    models = ModelClient(
+        {"answer": FakeChat(_answer), "route": route},
+        FakeEmbedder(dim=EMBEDDING_DIMENSIONS),
+        MemoryLedger(),
+    )
+    api.app.dependency_overrides[get_query_runner] = lambda: LocalQueryRunner(sessions, models)  # type: ignore[attr-defined]
+    response = api.post(
+        "/ask",
+        json={"question": "Who directed the sequel of Alpha?", "site": "ann"},
+        headers=login(api, VIEWER),
+    )
+    body = response.json()
+    assert response.status_code == 200, body
+    assert (body["mode"], body["route"]["by"]) == ("rag", "rule")
+    assert route.calls == []
 
 
 def test_graph_routes(api: TestClient, graph: dict[str, int]) -> None:

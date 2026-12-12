@@ -1,13 +1,17 @@
 // Ask questions as a chat: each answer comes only from the indexed pages, with
-// numbered citations. RAG reads the best-matching chunks; GraphRAG starts from
-// the knowledge graph's facts around the question's entities. Each question is
-// answered on its own (the model gets no earlier messages); the thread is kept
-// for this browser tab only, so it survives a visit to the graph and back.
+// numbered citations. The backend chooses how to answer (RAG: the best-matching
+// chunks; GraphRAG: the knowledge graph's facts around the question's
+// entities), and the page shows that choice and every step as the worker
+// reports it (components/ask/Pipeline.tsx). Each question is answered on its
+// own (the model gets no earlier messages); the thread is kept for this
+// browser tab only, so it survives a visit to the graph and back.
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
-import { type AskAnswer, type AskCitation, type AskMode, type Site, api, ApiError } from "../api";
+import { type AskAnswer, type AskCitation, type AskStep, type Site, api, ApiError } from "../api";
+import { Pipeline } from "../components/ask/Pipeline";
+import { MODE_NAMES } from "../components/ask/walkLayout";
 import { Icon } from "../components/Icon";
 import { Robot } from "../components/Robot";
 import { Spinner } from "../components/Spinner";
@@ -15,27 +19,50 @@ import { Spinner } from "../components/Spinner";
 interface Turn {
   id: number;
   question: string;
-  mode: AskMode;
   /** The site the question was limited to; "" means every site. */
   site: string;
   status: "pending" | "done" | "error";
   startedAt: number;
+  /** Sent with the question; the page polls GET /ask/progress/{id} with it. */
+  progressId: string;
+  /** The steps reported so far, while pending. */
+  steps?: AskStep[];
+  /** Answered while this page was open: its steps stay unfolded. */
+  fresh?: boolean;
   answer?: AskAnswer;
   error?: string;
 }
 
 const STORE = "onramp.ask.thread";
+const POLL_MS = 600;
 
-const SUGGESTIONS: { label: string; question: string; mode: AskMode }[] = [
-  { label: "One fact", question: "Who directed Dragon Ball Super: Broly?", mode: "rag" },
-  { label: "Two sites", question: "Compare One Piece's rating on ANN and aniSearch.", mode: "rag" },
+const SUGGESTIONS: { label: string; question: string; hint: string }[] = [
+  {
+    label: "One fact",
+    question: "Who directed Dragon Ball Super: Broly?",
+    hint: "one page has it",
+  },
+  {
+    label: "Two sites",
+    question: "Compare One Piece's rating on ANN and aniSearch.",
+    hint: "a value on each site",
+  },
   {
     label: "Two hops",
     question: "Who was the series director of the series Dragon Ball GT is a sequel to?",
-    mode: "graph",
+    hint: "sequel, then director",
   },
-  { label: "Not in the pages", question: "When was Akira Toriyama born?", mode: "rag" },
+  {
+    label: "Not in the pages",
+    question: "When was Akira Toriyama born?",
+    hint: "should refuse",
+  },
 ];
+
+function newProgressId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
 
 const REFUSALS: Record<string, string> = {
   no_sources: "No indexed passage matches this question.",
@@ -43,12 +70,10 @@ const REFUSALS: Record<string, string> = {
   not_in_sources: "The passages found do not contain the answer.",
 };
 
-const MODE_NAMES: Record<AskMode, string> = { rag: "RAG", graph: "GraphRAG" };
-
 function loadTurns(): Turn[] {
   try {
     const turns = JSON.parse(sessionStorage.getItem(STORE) ?? "[]") as Turn[];
-    return turns.filter((t) => t.status !== "pending");
+    return turns.filter((t) => t.status !== "pending").map((t) => ({ ...t, fresh: false }));
   } catch {
     return [];
   }
@@ -69,7 +94,6 @@ function describe(err: unknown): string {
 export function Ask() {
   const [turns, setTurns] = useState<Turn[]>(loadTurns);
   const [question, setQuestion] = useState("");
-  const [mode, setMode] = useState<AskMode>("rag");
   const [site, setSite] = useState("");
   const [sites, setSites] = useState<Site[]>([]);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -77,13 +101,19 @@ export function Ask() {
   const busy = turns.some((t) => t.status === "pending");
 
   useEffect(() => {
-    api.sites().then(setSites).catch(() => setSites([]));
+    api
+      .sites()
+      .then(setSites)
+      .catch(() => setSites([]));
   }, []);
 
   useEffect(() => {
     sessionStorage.setItem(STORE, JSON.stringify(turns.filter((t) => t.status !== "pending")));
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    end.current?.scrollIntoView?.({ behavior: still ? "auto" : "smooth", block: "end" });
+    end.current?.scrollIntoView?.({
+      behavior: still ? "auto" : "smooth",
+      block: "end",
+    });
   }, [turns]);
 
   // The box grows with the question, up to a limit.
@@ -98,19 +128,32 @@ export function Ask() {
     setTurns((all) => all.map((t) => (t.id === id ? { ...t, ...change } : t)));
   }
 
-  async function send(text: string, askMode: AskMode, askSite: string) {
+  async function send(text: string, askSite: string) {
     const q = text.trim();
     if (q.length < 3 || busy) return;
     const id = sentAt();
-    const turnSite = askMode === "rag" ? askSite : "";
+    const progressId = newProgressId();
     setTurns((all) => [
       ...all,
-      { id, question: q, mode: askMode, site: turnSite, status: "pending", startedAt: id },
+      {
+        id,
+        question: q,
+        site: askSite,
+        status: "pending",
+        startedAt: id,
+        progressId,
+        fresh: true,
+      },
     ]);
     setQuestion("");
     try {
-      const answer = await api.ask({ question: q, mode: askMode, site: turnSite || undefined });
-      update(id, { status: "done", answer });
+      const answer = await api.ask({
+        question: q,
+        mode: "auto",
+        site: askSite || undefined,
+        progress_id: progressId,
+      });
+      update(id, { status: "done", answer, steps: undefined });
     } catch (err: unknown) {
       update(id, { status: "error", error: describe(err) });
     }
@@ -118,12 +161,12 @@ export function Ask() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    void send(question, mode, site);
+    void send(question, site);
   }
 
   function retry(turn: Turn) {
     setTurns((all) => all.filter((t) => t.id !== turn.id));
-    void send(turn.question, turn.mode, turn.site);
+    void send(turn.question, turn.site);
   }
 
   function siteName(key: string): string {
@@ -131,8 +174,7 @@ export function Ask() {
   }
 
   function tag(turn: Turn): string {
-    if (turn.mode === "graph") return "GraphRAG · every site";
-    return `RAG · ${turn.site ? siteName(turn.site) : "every site"}`;
+    return turn.site ? `${siteName(turn.site)} only` : "every site";
   }
 
   return (
@@ -156,15 +198,16 @@ export function Ask() {
 
       <div className="chat-thread" aria-live="polite">
         {turns.length === 0 ? (
-          <Welcome
-            onPick={(s) => {
-              setMode(s.mode);
-              void send(s.question, s.mode, site);
-            }}
-          />
+          <Welcome onPick={(s) => void send(s.question, site)} />
         ) : (
           turns.map((turn) => (
-            <TurnView key={turn.id} turn={turn} tag={tag(turn)} onRetry={() => retry(turn)} />
+            <TurnView
+              key={turn.id}
+              turn={turn}
+              tag={tag(turn)}
+              onRetry={() => retry(turn)}
+              onSteps={(steps) => update(turn.id, { steps })}
+            />
           ))
         )}
         <div ref={end} />
@@ -197,35 +240,11 @@ export function Ask() {
           </button>
         </div>
         <div className="composer-tools">
-          <fieldset className="segmented">
-            <legend>Retrieval</legend>
-            <label className={mode === "rag" ? "on" : ""}>
-              <input
-                type="radio"
-                name="mode"
-                value="rag"
-                checked={mode === "rag"}
-                onChange={() => setMode("rag")}
-              />
-              RAG
-            </label>
-            <label className={mode === "graph" ? "on" : ""}>
-              <input
-                type="radio"
-                name="mode"
-                value="graph"
-                checked={mode === "graph"}
-                onChange={() => setMode("graph")}
-              />
-              GraphRAG
-            </label>
-          </fieldset>
           <select
             className="site-select"
             aria-label="Site"
-            value={mode === "rag" ? site : ""}
+            value={site}
             onChange={(e) => setSite(e.target.value)}
-            disabled={mode === "graph"}
             aria-describedby="mode-note"
           >
             <option value="">All sites</option>
@@ -236,10 +255,9 @@ export function Ask() {
             ))}
           </select>
           <p className="muted small composer-note" id="mode-note">
-            {mode === "rag"
-              ? "Best-matching passages by words and meaning."
-              : "Facts linked to the shows and people named, up to two hops, on every site."}{" "}
-            Each question is answered on its own.
+            <Icon name="split" size={14} /> The backend chooses RAG or GraphRAG for each question
+            {site ? " (one site: always RAG)" : ""}, and shows its steps. Each question is answered
+            on its own.
           </p>
         </div>
       </form>
@@ -262,7 +280,7 @@ function Welcome({ onPick }: { onPick: (s: (typeof SUGGESTIONS)[number]) => void
             <button type="button" className="suggestion" onClick={() => onPick(s)}>
               <span className="suggestion-label">
                 {s.label}
-                <span className="badge">{MODE_NAMES[s.mode]}</span>
+                <span className="suggestion-hint">{s.hint}</span>
               </span>
               <span className="suggestion-text">{s.question}</span>
             </button>
@@ -273,7 +291,43 @@ function Welcome({ onPick }: { onPick: (s: (typeof SUGGESTIONS)[number]) => void
   );
 }
 
-function TurnView({ turn, tag, onRetry }: { turn: Turn; tag: string; onRetry: () => void }) {
+function TurnView({
+  turn,
+  tag,
+  onRetry,
+  onSteps,
+}: {
+  turn: Turn;
+  tag: string;
+  onRetry: () => void;
+  onSteps: (steps: AskStep[]) => void;
+}) {
+  const pending = turn.status === "pending";
+  const report = useRef(onSteps);
+  useEffect(() => {
+    report.current = onSteps;
+  });
+  // While the worker answers, ask for its steps so far.
+  useEffect(() => {
+    if (!pending) return;
+    let stop = false;
+    let count = 0;
+    const timer = setInterval(() => {
+      api
+        .askProgress(turn.progressId)
+        .then((p) => {
+          if (!stop && p.steps.length !== count) {
+            count = p.steps.length;
+            report.current(p.steps);
+          }
+        })
+        .catch(() => undefined); // live steps are a nicety; the answer still comes
+    }, POLL_MS);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [pending, turn.progressId]);
   const mood =
     turn.status === "pending"
       ? "working"
@@ -293,7 +347,12 @@ function TurnView({ turn, tag, onRetry }: { turn: Turn; tag: string; onRetry: ()
           <Robot mood={mood} size={30} />
         </span>
         <div className="msg-body">
-          {turn.status === "pending" && <Typing startedAt={turn.startedAt} />}
+          {pending && (
+            <>
+              <Pipeline steps={turn.steps ?? []} live startedAt={turn.startedAt} />
+              <Typing startedAt={turn.startedAt} steps={turn.steps ?? []} />
+            </>
+          )}
           {turn.status === "error" && (
             <div className="bubble bot-error">
               <p role="alert">{turn.error}</p>
@@ -302,14 +361,16 @@ function TurnView({ turn, tag, onRetry }: { turn: Turn; tag: string; onRetry: ()
               </button>
             </div>
           )}
-          {turn.status === "done" && turn.answer && <AnswerView answer={turn.answer} turnId={turn.id} />}
+          {turn.status === "done" && turn.answer && (
+            <AnswerView answer={turn.answer} turnId={turn.id} fresh={Boolean(turn.fresh)} />
+          )}
         </div>
       </div>
     </article>
   );
 }
 
-function Typing({ startedAt }: { startedAt: number }) {
+function Typing({ startedAt, steps }: { startedAt: number; steps: AskStep[] }) {
   const [now, setNow] = useState(startedAt);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -324,19 +385,28 @@ function Typing({ startedAt }: { startedAt: number }) {
         <i />
       </span>
       <span>
-        <strong>Reading the sources…</strong>{" "}
-        <span className="muted small">
-          {seconds} s · a model on a worker writes the answer, usually in 5 to 30 s
-        </span>
+        <strong>
+          {steps.length > 0 ? steps[steps.length - 1]!.label : "Sending the question to a worker"}…
+        </strong>{" "}
+        <span className="muted small">{seconds} s · usually 5 to 30 s in all</span>
       </span>
     </div>
   );
 }
 
-function AnswerView({ answer, turnId }: { answer: AskAnswer; turnId: number }) {
+function AnswerView({
+  answer,
+  turnId,
+  fresh,
+}: {
+  answer: AskAnswer;
+  turnId: number;
+  fresh: boolean;
+}) {
   const prefix = `t${turnId}`;
   return (
     <>
+      {answer.trace && answer.trace.length > 0 && <Replay answer={answer} open={fresh} />}
       {answer.refused ? (
         <div className="bubble bot-answer refused">
           <h3>Not in the sources</h3>
@@ -369,6 +439,33 @@ function AnswerView({ answer, turnId }: { answer: AskAnswer; turnId: number }) {
       )}
       {answer.subgraph && answer.subgraph.edges.length > 0 && <SubgraphFacts answer={answer} />}
     </>
+  );
+}
+
+/** The steps of a finished answer, folded under one line; "Replay" plays them again. */
+function Replay({ answer, open }: { answer: AskAnswer; open: boolean }) {
+  const [run, setRun] = useState(0);
+  const steps = answer.trace ?? [];
+  const reason = answer.route?.reason;
+  return (
+    <details className="pipeline-replay" open={open}>
+      <summary>
+        <Icon name="split" size={15} />
+        <span>
+          <strong>{MODE_NAMES[answer.mode]}</strong>
+          {reason && <span className="muted"> · {reason}</span>}
+        </span>
+        <span className="muted small replay-count">{steps.length} steps</span>
+      </summary>
+      <Pipeline key={run} steps={steps} live={false} />
+      <button
+        type="button"
+        className="ghost small replay-button"
+        onClick={() => setRun((n) => n + 1)}
+      >
+        <Icon name="history" size={14} /> Replay
+      </button>
+    </details>
   );
 }
 

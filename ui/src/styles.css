@@ -3445,6 +3445,743 @@ dl.figures {
   }
 }
 
+/* ---------------------------------------------------------------- ask: how an answer is made */
+/* components/ask/Pipeline.tsx and HopWalk.tsx. Motion uses transform and opacity
+   only; every keyframe here is switched off under reduced motion (end of file). */
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.pipeline {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem 1.1rem;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--blue) 7%, transparent), transparent 55%),
+    var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow);
+  animation: pop-in 0.28s var(--ease-out);
+}
+
+/* The decision: RAG or GraphRAG, a thumb slides to the one chosen. */
+.route-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.route-title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--display);
+}
+
+.route-name {
+  color: var(--blue);
+}
+
+.chose-graph .route-name {
+  color: var(--dlq);
+}
+
+.route-switch {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 460px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  isolation: isolate;
+}
+
+.route-option {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.4rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  transition: color 0.25s ease;
+}
+
+.route-option small {
+  grid-column: 2;
+  font-weight: 400;
+  font-size: 0.72rem;
+  opacity: 0.8;
+}
+
+.route-thumb {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  transition: transform 0.5s var(--ease-in-out);
+}
+
+.deciding .route-thumb {
+  animation: route-scan 1.4s var(--ease-in-out) infinite alternate;
+}
+
+.chose-rag .route-option.rag,
+.chose-graph .route-option.graph {
+  color: var(--ink);
+}
+
+.chose-rag .route-thumb {
+  border: 1px solid color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+.chose-graph .route-thumb {
+  transform: translateX(100%);
+  border: 1px solid color-mix(in srgb, var(--dlq) 45%, transparent);
+}
+
+.chose-graph .route-option.graph .icon {
+  color: var(--dlq);
+}
+
+.chose-rag .route-option.rag .icon {
+  color: var(--blue);
+}
+
+@keyframes route-scan {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.route-reason {
+  margin: 0;
+  max-width: 70ch;
+  animation: rise-in 0.3s var(--ease-out) both;
+}
+
+/* The steps: a rail with a dot per step; done dots turn green, the next one pulses. */
+.pipe-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.pipe-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  transition: opacity 0.3s ease;
+}
+
+.pipe-step::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+
+.pipe-step::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 30px;
+  bottom: 0;
+  width: 2px;
+  background: var(--done);
+  transform: scaleY(0);
+  transform-origin: top;
+  transition: transform 0.45s var(--ease-out);
+}
+
+.pipe-step.done::after {
+  transform: scaleY(1);
+}
+
+.pipe-step:last-child {
+  padding-bottom: 0;
+}
+
+.pipe-step:last-child::before,
+.pipe-step:last-child::after {
+  display: none;
+}
+
+.pipe-step.waiting {
+  opacity: 0.42;
+}
+
+.pipe-dot {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.pipe-step.done .pipe-dot {
+  background: var(--done-bg);
+  border-color: var(--done);
+  color: var(--done);
+  animation: dot-pop 0.32s var(--ease-out);
+}
+
+.pipe-step.active .pipe-dot {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+
+.pipe-step.active .pipe-dot::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--blue);
+  animation: ring 1.3s var(--ease-out) infinite;
+}
+
+@keyframes ring {
+  from {
+    transform: scale(0.8);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes dot-pop {
+  from {
+    transform: scale(0.7);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.pipe-body {
+  min-width: 0;
+  padding-top: 0.2rem;
+}
+
+.pipe-title {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+
+.pipe-time {
+  font: 600 0.75rem/1 var(--mono);
+  color: var(--ink-soft);
+}
+
+.pipe-explain {
+  margin: 0.2rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  max-width: 75ch;
+}
+
+.pipe-step.done .fig {
+  animation: rise-in 0.35s var(--ease-out) both;
+}
+
+/* A finished answer replays its steps one after another. */
+.is-replay .pipe-step {
+  animation: rise-in 0.32s var(--ease-out) both;
+  animation-delay: calc(var(--i) * 110ms);
+}
+
+.is-replay .pipe-step.done .fig {
+  animation-delay: calc(var(--i) * 110ms + 120ms);
+}
+
+/* Figures: what each step found. */
+.fig {
+  margin: 0.55rem 0 0;
+}
+
+.fig-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.4rem;
+}
+
+.pipeline .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  padding: 0.28rem 0.6rem;
+}
+
+.pipeline .chip.strong {
+  background: var(--blue-bg);
+  border-color: color-mix(in srgb, var(--blue) 35%, transparent);
+}
+
+.pipeline .chip.ok {
+  background: var(--done-bg);
+  color: var(--done);
+  border-color: color-mix(in srgb, var(--done) 40%, transparent);
+}
+
+.pipeline .chip.warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.pipeline .chip.entity {
+  --c: var(--ink-soft);
+  font-size: 0.85rem;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--c) 55%, transparent);
+  animation: rise-in 0.3s var(--ease-out) both;
+  animation-delay: calc(var(--j) * 80ms);
+}
+
+.chip.entity small {
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.chip.type-Anime {
+  --c: var(--robot);
+}
+.chip.type-Person {
+  --c: var(--done);
+}
+.chip.type-Studio {
+  --c: var(--blue);
+}
+.chip.type-Franchise {
+  --c: var(--dlq);
+}
+
+/* The question as a vector: a row of bars of different heights. */
+.fig-vector {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+}
+
+.fig-vector i {
+  width: 6px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--blue), var(--dlq));
+  transform: scaleY(var(--h));
+  transform-origin: bottom;
+  animation: bar-grow 0.5s var(--ease-out) both;
+  animation-delay: calc(var(--j) * 18ms);
+}
+
+.fig-vector span {
+  margin-left: 0.5rem;
+  align-self: center;
+}
+
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0.05);
+  }
+}
+
+/* Hybrid search: keyword and vector lanes, merging below. */
+.fig-lanes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.search-lane {
+  min-width: 0;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.lane-title {
+  margin: 0 0 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+.search-lane ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.search-lane li {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: lane-in 0.35s var(--ease-out) both;
+  animation-delay: calc(var(--j) * 70ms);
+}
+
+.search-lane:first-child li {
+  --from: -10px;
+}
+
+.search-lane:last-child li {
+  --from: 10px;
+}
+
+@keyframes lane-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 0));
+  }
+}
+
+.lane-both {
+  grid-column: 1 / -1;
+  margin: 0;
+  text-align: center;
+}
+
+.lane-both::before {
+  content: "↘ merged by RRF ↙  ";
+  color: var(--blue);
+  font-weight: 700;
+}
+
+/* TOON's saving: two bars. */
+.fig-tokens {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 560px;
+}
+
+.fig-tokens p {
+  margin: 0;
+}
+
+.saving {
+  font-weight: 700;
+  color: var(--done);
+}
+
+.token-bar {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 6.5rem;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.token-track {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.token-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-soft);
+  transform: scaleX(var(--share));
+  transform-origin: left;
+  animation: fill-grow 0.7s var(--ease-out) both;
+}
+
+.token-bar.accent .token-fill {
+  background: linear-gradient(90deg, var(--done), var(--blue));
+  animation-delay: 0.15s;
+}
+
+@keyframes fill-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* GraphRAG's walk: rings per hop, lines drawing outwards, nodes popping in. */
+.hop-walk {
+  margin-top: 0.55rem;
+}
+
+.hop-walk svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  overflow: visible;
+}
+
+.hop-ring ellipse {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+
+.hop-ring text {
+  font: 600 10px var(--body);
+  fill: var(--ink-soft);
+}
+
+.hop-line {
+  stroke: color-mix(in srgb, var(--blue) 70%, var(--line));
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: hop-draw 0.55s var(--ease-out) both;
+  animation-delay: calc((var(--d) - 1) * 700ms + var(--j) * 70ms);
+}
+
+@keyframes hop-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.hop-node-inner {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: node-pop 0.3s var(--ease-out) both;
+  animation-delay: calc((var(--d) - 1) * 700ms + var(--j) * 70ms + 380ms);
+}
+
+@keyframes node-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.hop-node circle {
+  stroke: var(--surface);
+  stroke-width: 2;
+  fill: var(--blue);
+}
+
+.hop-node.depth-0 circle {
+  fill: var(--robot);
+  stroke: var(--robot-deep);
+}
+
+.hop-node.depth-2 circle {
+  fill: var(--dlq);
+}
+
+.hop-node.depth-3 circle {
+  fill: var(--done);
+}
+
+.hop-node text {
+  font: 600 10.5px var(--body);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.hop-node.depth-0 text {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hop-counts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.hop-counts .chip {
+  animation: rise-in 0.3s var(--ease-out) both;
+  animation-delay: calc((var(--d) - 1) * 700ms + 300ms);
+}
+
+/* A finished answer's steps, folded under one line. */
+.pipeline-replay {
+  border-radius: var(--r-md);
+}
+
+.pipeline-replay > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  list-style: none;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.9rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pipeline-replay > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pipeline-replay > summary:hover {
+  border-color: var(--ink-soft);
+  box-shadow: var(--shadow);
+}
+
+.pipeline-replay[open] > summary {
+  margin-bottom: 0.6rem;
+}
+
+.replay-count {
+  white-space: nowrap;
+}
+
+.replay-button {
+  margin-top: 0.4rem;
+}
+
+.suggestion-hint {
+  font: 400 0.75rem/1.2 var(--body);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-soft);
+  opacity: 0.85;
+}
+
+.composer-note .icon {
+  vertical-align: -3px;
+}
+
+@media (max-width: 640px) {
+  .fig-lanes {
+    grid-template-columns: 1fr;
+  }
+
+  .token-bar {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+  }
+
+  .token-bar > span:last-child {
+    grid-column: 2;
+  }
+
+  .route-option small {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- polish */
+/* Pages and cards arrive with a short rise; buttons press in. */
+
+.content > * {
+  animation: rise-in 0.3s var(--ease-out) backwards;
+}
+
+.content > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.content > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.content > *:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.source-card {
+  animation: rise-in 0.3s var(--ease-out) both;
+}
+
+.source-cards > .source-card:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.source-cards > .source-card:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.source-cards > .source-card:nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .panel,
+  .source-card {
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  }
+
+  .source-card:hover {
+    box-shadow: var(--shadow-lift);
+  }
+
+  a.cite {
+    transition: transform 0.15s ease;
+  }
+
+  a.cite:hover {
+    transform: translateY(-1px) scale(1.08);
+  }
+}
+
 /* ---------------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
@@ -3462,5 +4199,14 @@ dl.figures {
 
   .spinner {
     animation: spin 2.4s linear infinite !important;
+  }
+
+  .deciding .route-thumb,
+  .pipe-step.active .pipe-dot::after {
+    animation: none !important;
+  }
+
+  .hop-line {
+    stroke-dashoffset: 0;
   }
 }

@@ -66,6 +66,7 @@ def role_models(settings: Settings) -> dict[Role, str]:
         "answer": settings.answer_model,
         "extract": settings.extract_model,
         "judge": settings.judge_model,
+        "route": settings.route_model,
     }
 
 
@@ -75,7 +76,7 @@ def build_client(
     """With ``engine``, calls are recorded in ``model_calls``; with ``redis``,
     every worker shares the providers' rate limits."""
     models = role_models(settings)
-    options = {"extract": settings.extract_options}
+    options = {"extract": settings.extract_options, "route": settings.route_options}
     chats = {role: build_chat(settings, models[role], options.get(role)) for role in ROLES}
     ledger: Ledger = DbLedger(engine) if engine is not None else MemoryLedger()
     return ModelClient(

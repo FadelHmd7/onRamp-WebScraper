@@ -17,7 +17,7 @@ The crawler demos use our **local test site** (http://localhost:9050) as mock da
 | 3. A worker killed mid-page | 1:30–2:30 | 15–30 s: **TALK** |
 | 4. One fact | 2:30–3:20 | answer in 5–35 s: **PAUSE** if over 10 s |
 | 5. Two sites | 3:20–4:00 | answer in 5–30 s: **PAUSE** |
-| 6. Two hops, RAG then GraphRAG | 4:00–5:30 | each answer 10–30 s: **PAUSE** |
+| 6. Two hops: the backend picks GraphRAG | 4:00–5:30 | each answer 10–30 s: **PAUSE** |
 | 7. The graph view | 5:30–6:45 | 1–5 s: **TALK** |
 | 8. Not in the pages | 6:45–7:15 | 5–30 s: **PAUSE** |
 | 9. A changed page changes the answer | 7:15–8:30 | about 1–2 min: **FAST** |
@@ -74,13 +74,13 @@ docker compose up -d --scale worker=6 --no-deps worker
 
 **4. One fact (2:30–3:20).** Ask page. Show the welcome screen for a second: four starting questions, one per kind. Click **One fact** ("Who directed Dragon Ball Super: Broly?").
 
-**Wait: PAUSE** once the robot shows "Reading the sources…" and the seconds counter, if it passes 10 s. Resume when the answer is there.
+**Wait: PAUSE** once the steps of the answer start to appear under the question, if the seconds counter passes 10 s. Resume when the answer is there.
 
 Expected: Tatsuya Nagamine, with a yellow **1**. Click the **1**: the page jumps to source card 1 and highlights it. Hover the card to show the whole passage, then click **Our copy** (our stored page) and come back.
 
 **Say:** "Every page is split into chunks that follow its structure, so a table row or a show's card is never cut, and embedded on the CPU, for free. A question is answered from keyword search and vector search fused together. The model may only use the numbered sources, and the server removes any citation of a chunk it was not given. Each card links to the original page and to our stored copy."
 
-**5. Two sites (3:20–4:00).** Type in the box, mode **RAG**:
+**5. Two sites (3:20–4:00).** Type in the box (sites: **All sites**):
 
 > Compare One Piece's rating on ANN and aniSearch.
 
@@ -88,13 +88,13 @@ Expected: Tatsuya Nagamine, with a yellow **1**. Click the **1**: the page jumps
 
 **Say:** "The sites disagree and use different scales, so the answer gives each site's value with its own citation. Retrieval keeps at most half of the sources from one site, so that a comparison is possible at all."
 
-**6. Two hops: RAG against GraphRAG (4:00–5:30).** Type, mode still **RAG**:
+**6. Two hops: RAG against GraphRAG (4:00–5:30).** There is no mode switch: the backend chooses. To show plain RAG first, set the site filter under the box to **ann** (one site always means RAG), then type:
 
 > Who was the series director of the series Dragon Ball GT is a sequel to?
 
 **Wait: PAUSE.** Expected: RAG finds Dragon Ball GT's page but cannot name the director, or refuses.
 
-Now switch the mode under the box to **GraphRAG** and send the same question again. Tip: copy the question before recording, so both times are a quick paste (`Ctrl + V`, `Enter`).
+Now set the site filter back to **All sites** and send the same question again: the route card shows that the backend chose **GraphRAG**, and the steps show the walk, hop by hop. Tip: copy the question before recording, so both times are a quick paste (`Ctrl + V`, `Enter`).
 
 **Wait: PAUSE** (10–30 s). Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN lists Dragon Ball as the predecessor and AniChart lists Dragon Ball Z: both pages say so, and the answer cites each. Open **Graph walked: … facts from Dragon Ball GT** under the answer.
 
@@ -106,7 +106,7 @@ Now switch the mode under the box to **GraphRAG** and send the same question aga
 
 **Say:** "Six node types: anime, franchise, studio, person, genre and season. Most facts come for free from the fields Phase 1 already extracts by CSS selector; the language model only reads the chunks that list relations. Every edge carries its evidence: the page, the version and the exact text it was read from, here in the card. A new version of a page replaces its evidence, and an edge left without evidence is deleted."
 
-**8. Not in the pages (6:45–7:15).** Back on the Ask page, mode **RAG**:
+**8. Not in the pages (6:45–7:15).** Back on the Ask page:
 
 > When was Akira Toriyama born?
 

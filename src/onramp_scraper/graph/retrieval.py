@@ -28,9 +28,12 @@ from sqlalchemy.orm import Session
 
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.graph.identity import key_parts, normalize
-from onramp_scraper.rag.answer import Answer, answer_from_sources
+from onramp_scraper.rag import toon
+from onramp_scraper.rag.answer import Answer, answer_from_sources, search_detail
 from onramp_scraper.rag.chunker import count_tokens
 from onramp_scraper.rag.retrieval import Retrieved, hybrid_search, vector_literal
+from onramp_scraper.rag.toon import FACT_FIELDS
+from onramp_scraper.rag.trace import Trace
 from onramp_scraper.storage.models import KG_EDGE_TYPES
 
 MAX_DEPTH = 3
@@ -301,6 +304,30 @@ def _dated_name(node: dict[str, Any]) -> str:
     return f"{node['name']} ({year})" if year else str(node["name"])
 
 
+def fact_triple(edge: GraphEdge, nodes: dict[int, dict[str, Any]]) -> tuple[str, str, str]:
+    """The edge as (subject, relation, object), read left to right."""
+    source, target = nodes[edge.source]["name"], nodes[edge.target]["name"]
+    if source == target:  # Naruto (2002) and its OAV Naruto (2005)
+        source, target = _dated_name(nodes[edge.source]), _dated_name(nodes[edge.target])
+    if edge.type == "RELATED_TO":
+        kind = (edge.qualifier or "other").replace("_", "-")
+        if kind == "other":
+            return target, "is related to", source
+        return target, f"{kind} of", source
+    if edge.type == "WORKED_ON":
+        return source, f"{edge.qualifier or 'staff'} of", target
+    if edge.type == "LINKS_TO":
+        return f"the page about {source}", "links to", f"the page about {target}"
+    verbs = {
+        "CREATED": "created",
+        "PRODUCED_BY": "produced by",
+        "AIRED_IN": "aired in",
+        "HAS_GENRE": "has the genre",
+        "PART_OF": "is part of",
+    }
+    return source, verbs.get(edge.type, edge.type), target
+
+
 def fact_line(edge: GraphEdge, nodes: dict[int, dict[str, Any]]) -> str:
     source, target = nodes[edge.source]["name"], nodes[edge.target]["name"]
     if source == target:  # Naruto (2002) and its OAV Naruto (2005)
@@ -345,9 +372,21 @@ WHERE id = ANY(:ids) AND setting = :setting
 
 
 def graph_sources(
-    session: Session, graph: Subgraph, *, setting: str, max_pages: int
+    session: Session,
+    graph: Subgraph,
+    *,
+    setting: str,
+    max_pages: int,
+    facts: str = "toon",
+    stats: dict[str, int] | None = None,
 ) -> list[Retrieved]:
-    """Per evidence page, nearest first: its facts as one source, then its chunks."""
+    """Per evidence page, nearest first: its facts as one source, then its chunks.
+
+    ``facts`` is how the facts are written: ``toon``, one TOON table (``rag/toon.py``),
+    or ``lines``, one sentence per fact (before TOON; kept to measure the difference).
+    ``stats``, when given, gets the pages and facts used and the estimated tokens of
+    the facts both ways (for the trace: what TOON saved on this question).
+    """
     if not graph.edges:
         return []
     depth = {e.id: e.depth for e in graph.edges}
@@ -372,16 +411,31 @@ def graph_sources(
     chunks = {row.id: row for row in found}
     out: list[Retrieved] = []
     for page_id, page in chosen:
-        lines = [
+        ordered = sorted(page["facts"].items(), key=lambda f: (depth[f[0]], f[0]))
+        sentences = "\n".join(
             f'- {fact_line(by_id[e], graph.nodes)} (evidence: "{_short(span)}")'
-            for e, span in sorted(page["facts"].items(), key=lambda f: (depth[f[0]], f[0]))
-        ]
+            for e, span in ordered
+        )
+        if facts == "toon":
+            rows = []
+            for e, span in ordered:
+                triple = fact_triple(by_id[e], graph.nodes)
+                values = (*triple, toon.rest_of(_short(span), triple))
+                rows.append(dict(zip(FACT_FIELDS, values, strict=True)))
+            body = toon.table("facts", rows)
+        else:
+            body = sentences
+        if stats is not None:
+            stats["pages"] = stats.get("pages", 0) + 1
+            stats["facts"] = stats.get("facts", 0) + len(ordered)
+            stats["sentence_tokens"] = stats.get("sentence_tokens", 0) + count_tokens(sentences)
+            stats["toon_tokens"] = stats.get("toon_tokens", 0) + count_tokens(body)
         heading = (page["title"], "Graph facts")
         out.append(
             Retrieved(
                 chunk_id=0, page_id=page_id, version=page["version"], url=page["url"],
                 site_key=page["site"], title=page["title"], heading_path=heading,
-                text=" > ".join(heading) + "\n" + "\n".join(lines),
+                text=" > ".join(heading) + "\n" + body,
                 fused_score=1.0 / (1 + page["depth"]),
             )
         )  # fmt: skip
@@ -411,8 +465,20 @@ class GraphAnswer:
 
 
 def _cut_facts(source: Retrieved, budget: int) -> Retrieved:
-    """A facts source cut to its first (nearest) lines that fit ``budget``."""
-    heading, *lines = source.text.split("\n")
+    """A facts source cut to its first (nearest) facts that fit ``budget``."""
+    heading, body = source.text.split("\n", 1)
+    if body.startswith("facts["):  # a TOON table: keep whole rows, then re-count them
+        rows = toon.rows_of(body, "facts")
+        header, *lines = body.split("\n")  # the header names the count: it is rebuilt
+        used = count_tokens(heading) + count_tokens(header)
+        kept_rows = []
+        for row, line in zip(rows, lines, strict=False):
+            used += count_tokens(line)
+            if used > budget:
+                break
+            kept_rows.append(row)
+        return replace(source, text=heading + "\n" + toon.table("facts", kept_rows))
+    lines = body.split("\n")
     kept, used = [heading], count_tokens(heading)
     for line in lines:
         used += count_tokens(line)
@@ -448,6 +514,7 @@ def ask_graph(
     depth: int = 2,
     fill: bool = True,
     links: bool = False,
+    trace: Trace | None = None,
 ) -> GraphAnswer:
     """Graph facts and their chunks first (up to ``top_k`` pages), then hybrid search.
 
@@ -456,16 +523,84 @@ def ask_graph(
     within ``GRAPH_TOKENS`` and ``CONTEXT_TOKENS``.
     """
     started = time.monotonic()
+    trace = trace or Trace()
     vector = models.embed_query(question)
+    trace.step("embed", "Turned the question into a vector",
+               dimensions=len(vector), model=models.embedding_model)  # fmt: skip
     graph = subgraph(session, question, vector, depth=depth, links=links)
-    found = graph_sources(session, graph, setting=setting, max_pages=top_k)[: 2 * top_k]
-    sources = fit_budget(found, GRAPH_TOKENS)
+    names = ", ".join(e.name for e in graph.entities[:3]) or "none"
+    trace.step(
+        "entities", f"Found the question's entities: {names}",
+        entities=[{"id": e.id, "name": e.name, "type": e.type, "matched": e.matched}
+                  for e in graph.entities],
+    )  # fmt: skip
+    trace.step("walk", walk_label(graph, depth), **walk_detail(graph, depth))
+    stats: dict[str, int] = {}
+    found = graph_sources(session, graph, setting=setting, max_pages=top_k, stats=stats)
+    sources = fit_budget(found[: 2 * top_k], GRAPH_TOKENS)
+    saved = stats.get("sentence_tokens", 0) - stats.get("toon_tokens", 0)
+    trace.step(
+        "facts", f"Wrote {stats.get('facts', 0)} facts from {stats.get('pages', 0)} pages as TOON",
+        pages=stats.get("pages", 0), facts=stats.get("facts", 0),
+        sentence_tokens=stats.get("sentence_tokens", 0), toon_tokens=stats.get("toon_tokens", 0),
+        saved_tokens=saved, kept_sources=len(sources),
+    )  # fmt: skip
     if fill:
         seen = {s.chunk_id for s in sources}
         extra = hybrid_search(session, question, vector, setting=setting, limit=top_k)
         room = 2 * top_k - len(sources)
         extra = [s for s in extra if s.chunk_id not in seen][: max(room, top_k // 2)]
         used = sum(count_tokens(s.text) for s in sources)
-        sources += fit_budget(extra, CONTEXT_TOKENS - used)
-    answer = answer_from_sources(models, question, sources, started=started)
+        extra = fit_budget(extra, CONTEXT_TOKENS - used)
+        trace.step("search", f"Added {len(extra)} passages from hybrid search",
+                   **search_detail(extra))  # fmt: skip
+        sources += extra
+    answer = answer_from_sources(models, question, sources, started=started, trace=trace)
     return GraphAnswer(answer, graph)
+
+
+WALK_SAMPLE = 8  # edges per hop shown in the trace
+
+
+def walk_label(graph: Subgraph, depth: int) -> str:
+    if not graph.edges:
+        return "Walked the graph: no facts around these entities"
+    hops = max(e.depth for e in graph.edges)
+    return f"Walked {hops} hop{'s' if hops > 1 else ''} and found {len(graph.edges)} facts"
+
+
+def walk_detail(graph: Subgraph, depth: int) -> dict[str, Any]:
+    """Per hop, how many edges were found and the first few, as the page draws them."""
+    by_depth: dict[int, list[GraphEdge]] = defaultdict(list)
+    for edge in graph.edges:
+        by_depth[edge.depth].append(edge)
+    hops = []
+    for d in sorted(by_depth):
+        # First the edges that lead on to the next hop (the paths the walk took),
+        # relations between works before staff, so the drawing shows the chain.
+        onward = {n for e in by_depth.get(d + 1, []) for n in (e.source, e.target)}
+        ranked = sorted(
+            by_depth[d],
+            key=lambda e: (
+                not ({e.source, e.target} & onward),
+                e.type != "RELATED_TO",
+            ),
+        )
+        sample = []
+        for edge in ranked[:WALK_SAMPLE]:
+            subject, relation, obj = fact_triple(edge, graph.nodes)
+            sample.append({
+                "id": edge.id, "type": edge.type, "source": edge.source, "target": edge.target,
+                "source_name": graph.nodes[edge.source]["name"],
+                "target_name": graph.nodes[edge.target]["name"],
+                "fact": f"{subject} — {relation} — {obj}",
+            })  # fmt: skip
+        hops.append({"depth": d, "edges": len(by_depth[d]), "sample": sample})
+    return {
+        "max_depth": depth,
+        "edge_types": graph.edge_types,
+        "roles": graph.roles,
+        "nodes": len(graph.nodes),
+        "edges": len(graph.edges),
+        "hops": hops,
+    }

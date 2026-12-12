@@ -207,6 +207,23 @@ export interface RawPage {
 
 export type AskMode = "rag" | "graph";
 
+/** How the backend chose RAG or GraphRAG for a question. */
+export interface AskRoute {
+  mode: AskMode;
+  reason: string;
+  /** model: the route model chose; rule: the fallback rule; request: the request named it. */
+  by: "model" | "rule" | "request";
+  model: string | null;
+}
+
+/** One step of an answer, as the worker recorded it. */
+export interface AskStep {
+  step: string;
+  label: string;
+  at_ms: number;
+  detail: Record<string, unknown>;
+}
+
 export interface AskCitation {
   /** The [n] in the answer. */
   number: number;
@@ -267,6 +284,8 @@ export interface AskAnswer {
   model: string;
   elapsed_ms: number;
   subgraph?: Subgraph | null;
+  route?: AskRoute | null;
+  trace?: AskStep[];
 }
 
 export interface NodeHit extends GraphNode {
@@ -444,8 +463,16 @@ export const api = {
   raw: (pageId: number) => request<RawPage>(`/pages/${pageId}/raw`),
   version: (id: number, version: number) =>
     request<Version>(`/documents/${id}/versions/${version}`),
-  ask: (body: { question: string; mode: AskMode; site?: string; top_k?: number; depth?: number }) =>
-    request<AskAnswer>("/ask", { method: "POST", body }),
+  ask: (body: {
+    question: string;
+    mode?: AskMode | "auto";
+    site?: string;
+    progress_id?: string;
+    top_k?: number;
+    depth?: number;
+  }) => request<AskAnswer>("/ask", { method: "POST", body }),
+  askProgress: (progressId: string) =>
+    request<{ progress_id: string; steps: AskStep[] }>(`/ask/progress/${progressId}`),
   graphNodes: (q: string, limit = 12) =>
     request<{ query: string; items: NodeHit[] }>("/graph/nodes", { query: { q, limit } }),
   neighbours: (id: number, depth: number, limit = 150) =>

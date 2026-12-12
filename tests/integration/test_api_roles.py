@@ -37,6 +37,7 @@ MATRIX: dict[tuple[str, str], Access] = {
     ("GET", "/search"): "viewer",
     ("GET", "/search/hybrid"): "viewer",
     ("POST", "/ask"): "viewer",
+    ("GET", "/ask/progress/{progress_id}"): "viewer",
     ("GET", "/graph/nodes"): "viewer",
     ("GET", "/graph/nodes/{node_id}/neighbors"): "viewer",
     ("GET", "/graph/edges/{edge_id}"): "viewer",
@@ -55,6 +56,7 @@ PATH_VALUES = {
     "dead_letter_id": "999999",
     "node_id": "999999",
     "edge_id": "999999",
+    "progress_id": "00000000-0000-0000-0000-000000000000",
 }
 BODIES = {
     ("POST", "/crawls"): {"site": "no-such-site"},

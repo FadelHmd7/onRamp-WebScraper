@@ -1,7 +1,8 @@
 """``ModelClient``: the one interface for every model call in the project.
 
 Callers name a *role*, not a model: ``answer`` (cited answers), ``extract``
-(graph extraction) or ``judge`` (grading the evaluation). Which provider and
+(graph extraction), ``judge`` (grading the evaluation) or ``route`` (choosing
+RAG or GraphRAG for a question). Which provider and
 model plays each role is configuration. Every call:
 
 1. waits for a slot from the shared rate limiter, so N workers together stay
@@ -30,8 +31,8 @@ from onramp_scraper.ai.errors import (
 from onramp_scraper.ai.ledger import CallRecord, Ledger
 from onramp_scraper.ai.rerank import Reranker
 
-Role = Literal["answer", "extract", "judge"]
-ROLES: tuple[Role, ...] = ("answer", "extract", "judge")
+Role = Literal["answer", "extract", "judge", "route"]
+ROLES: tuple[Role, ...] = ("answer", "extract", "judge", "route")
 
 
 class Limiter(Protocol):
@@ -65,6 +66,9 @@ class ModelClient:
         self._reranker = reranker
 
     # ------------------------------------------------------------ chat
+
+    def has_role(self, role: Role) -> bool:
+        return role in self._chats
 
     def model_for(self, role: Role) -> str:
         chat = self._chats[role]

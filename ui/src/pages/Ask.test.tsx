@@ -53,7 +53,7 @@ describe("Ask", () => {
     );
     expect(within(citations).getByText(/Series Director/)).toBeInTheDocument();
     expect(api.calls.find((c) => c.path === "/ask")?.body).toEqual({
-      question: "Who directed Dragon Ball Z?", mode: "rag",
+      question: "Who directed Dragon Ball Z?", mode: "auto", progress_id: expect.any(String),
     });
   });
 
@@ -71,11 +71,20 @@ describe("Ask", () => {
     expect(screen.queryByRole("region", { name: "Citations" })).not.toBeInTheDocument();
   });
 
-  it("asks in graph mode without a site, and shows the facts walked", async () => {
+  it("shows the way the backend chose and the facts walked", async () => {
     const api = fakeApi({
       "/sites": SITES,
       "POST /ask": answer({
         mode: "graph",
+        route: { mode: "graph", reason: "Two steps: the sequel, then its director.", by: "model",
+                 model: "groq:openai/gpt-oss-20b" },
+        trace: [
+          { step: "route", label: "Chose GraphRAG", at_ms: 700,
+            detail: { mode: "graph", reason: "Two steps: the sequel, then its director.",
+                      by: "model", model: "groq:openai/gpt-oss-20b" } },
+          { step: "embed", label: "Turned the question into a vector", at_ms: 900,
+            detail: { dimensions: 384 } },
+        ],
         subgraph: {
           entities: [{ id: 5, type: "Anime", name: "Dragon Ball GT", matched: "dragon ball gt" }],
           edge_types: ["RELATED_TO", "WORKED_ON"], roles: ["director"],
@@ -86,18 +95,28 @@ describe("Ask", () => {
       }),
     });
     renderAt("/ask", <Ask />);
-    await screen.findByRole("option", { name: "Anime News Network" });
-    await userEvent.selectOptions(screen.getByLabelText("Site"), "ann");
-    await userEvent.click(screen.getByRole("radio", { name: "GraphRAG" }));
-    expect(screen.getByLabelText("Site")).toBeDisabled();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument(); // the user does not choose
     await ask("Dragon Ball GT is a sequel to which series?");
     expect(await screen.findByText(/Graph walked: 1 fact from Dragon Ball GT/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open Dragon Ball GT in the graph" })).toHaveAttribute(
       "href", "/graph?node=5",
     );
-    expect(api.calls.find((c) => c.path === "/ask")?.body).toEqual({
-      question: "Dragon Ball GT is a sequel to which series?", mode: "graph",
-    });
+    const steps = screen.getByRole("region", { name: "How this answer is made" });
+    expect(within(steps).getByText("Answered with")).toBeInTheDocument();
+    expect(within(steps).getByText(/Decided by groq:openai\/gpt-oss-20b/)).toBeInTheDocument();
+    expect(within(steps).getByText("Embed the question")).toBeInTheDocument();
+    expect(api.calls.find((c) => c.path === "/ask")?.body).toMatchObject({ mode: "auto" });
+  });
+
+  it("sends a chosen site with the question", async () => {
+    const api = fakeApi({ "/sites": SITES, "POST /ask": answer() });
+    renderAt("/ask", <Ask />);
+    await screen.findByRole("option", { name: "Anime News Network" });
+    await userEvent.selectOptions(screen.getByLabelText("Site"), "ann");
+    expect(screen.getByText(/one site: always RAG/)).toBeInTheDocument();
+    await ask("Who directed Dragon Ball Z?");
+    await screen.findByRole("link", { name: "Source 1" });
+    expect(api.calls.find((c) => c.path === "/ask")?.body).toMatchObject({ site: "ann" });
   });
 
   it("explains a busy model instead of failing silently", async () => {
@@ -130,13 +149,15 @@ describe("Ask", () => {
     expect(screen.getByRole("heading", { name: "What would you like to know?" })).toBeInTheDocument();
   });
 
-  it("sends a suggestion at once, in the mode it needs", async () => {
+  it("sends a suggestion at once and lets the backend choose the way", async () => {
     const api = fakeApi({ "/sites": SITES, "POST /ask": answer({ mode: "graph" }) });
     renderAt("/ask", <Ask />);
     await userEvent.click(screen.getByRole("button", { name: /Two hops/ }));
     await screen.findByRole("link", { name: "Source 1" });
-    expect(api.calls.find((c) => c.path === "/ask")?.body).toMatchObject({ mode: "graph" });
-    expect(screen.getByRole("radio", { name: "GraphRAG" })).toBeChecked();
+    expect(api.calls.find((c) => c.path === "/ask")?.body).toMatchObject({
+      question: "Who was the series director of the series Dragon Ball GT is a sequel to?",
+      mode: "auto",
+    });
   });
 
   it("asks a failed question again from the thread", async () => {

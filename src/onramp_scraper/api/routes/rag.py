@@ -6,9 +6,9 @@ here, in PostgreSQL); for ``/ask`` the whole retrieve-and-answer. 503 when no
 worker answers in time or the model fails.
 """
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
 
 from onramp_scraper.api.deps import CurrentUser, SessionDep, SettingsDep, get_query_runner
@@ -105,10 +105,17 @@ def search_hybrid(
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
-    mode: Literal["rag", "graph"] = Field(
-        "rag",
-        description="rag: hybrid retrieval over chunks; graph: the knowledge graph's facts "
-        "around the question's entities, with their evidence, then hybrid retrieval",
+    mode: Literal["auto", "rag", "graph"] = Field(
+        "auto",
+        description="auto: a model chooses rag or graph from the question (the response's "
+        "`route` says which and why); rag: hybrid retrieval over chunks; graph: the knowledge "
+        "graph's facts around the question's entities, with their evidence, then hybrid retrieval",
+    )
+    progress_id: str | None = Field(
+        None,
+        pattern=r"^[A-Za-z0-9-]{8,64}$",
+        description="A new random id (a UUID) chosen by the caller: while the answer is being "
+        "made, GET /ask/progress/{progress_id} returns its steps so far",
     )
     site: str | None = Field(None, description="Only this site's pages (rag mode)")
     setting: str | None = Field(None, description=f"Chunking setting: {', '.join(SETTINGS)}")
@@ -182,9 +189,33 @@ class Subgraph(BaseModel):
     edges: list[SubgraphEdge]
 
 
+class AskRoute(BaseModel):
+    mode: Literal["rag", "graph"] = Field(description="The way the question was answered")
+    reason: str = Field(description="Why, in one sentence")
+    by: Literal["model", "rule", "request"] = Field(
+        description="model: the route model chose; rule: the fallback rule (no route model, "
+        "it failed, or a site filter); request: the request named the mode"
+    )
+    model: str | None = Field(None, description="The route model, when it chose")
+
+
+class AskStep(BaseModel):
+    step: str = Field(
+        description="route, embed, search, fuse, entities, walk, facts, prompt, answer or cite"
+    )
+    label: str
+    at_ms: int = Field(description="Milliseconds since the question arrived at the worker")
+    detail: dict[str, Any] = Field(description="The step's own figures")
+
+
+class AskProgress(BaseModel):
+    progress_id: str
+    steps: list[AskStep]
+
+
 class AskResponse(BaseModel):
     question: str
-    mode: str
+    mode: str = Field(description="rag or graph: the way it was answered")
     answer: str
     refused: bool = Field(description="True when the sources do not contain the answer")
     refusal_reason: Literal["no_sources", "not_in_sources", "uncited"] | None
@@ -194,6 +225,10 @@ class AskResponse(BaseModel):
     model: str
     elapsed_ms: int
     subgraph: Subgraph | None = Field(None, description="Graph mode: the facts walked")
+    route: AskRoute | None = Field(None, description="How rag or graph was chosen")
+    trace: list[AskStep] = Field(
+        default_factory=list, description="Every step of the answer, in order"
+    )
 
 
 @router.post("/ask", response_model=AskResponse)
@@ -207,3 +242,20 @@ def ask(_: CurrentUser, runner: RunnerDep, body: AskRequest) -> AskResponse:
         return AskResponse.model_validate(runner.ask(request))
     except QueryUnavailable as exc:
         raise unavailable(exc) from None
+
+
+@router.get("/ask/progress/{progress_id}", response_model=AskProgress)
+def ask_progress(
+    _: CurrentUser,
+    runner: RunnerDep,
+    progress_id: Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{8,64}$")],
+) -> AskProgress:
+    """The steps of an answer still being made (POST /ask with this progress_id).
+
+    Empty until the worker starts; kept for 10 minutes. Poll it while waiting.
+    """
+    try:
+        steps = runner.progress(progress_id)
+    except QueryUnavailable as exc:
+        raise unavailable(exc) from None
+    return AskProgress(progress_id=progress_id, steps=[AskStep.model_validate(s) for s in steps])

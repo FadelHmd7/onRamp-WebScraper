@@ -78,6 +78,10 @@ class Settings(BaseSettings):
     # at the default effort it skims long lists; "low" keeps whole lists (G4).
     extract_options: dict[str, Any] = Field(default_factory=lambda: {"reasoning_effort": "low"})
     judge_model: str = "groq:qwen/qwen3.8-27b"
+    # Chooses RAG or GraphRAG per question (A2): a small, fast model, not the
+    # answer model, so routing does not spend the answer model's tokens a minute.
+    route_model: str = "groq:openai/gpt-oss-20b"
+    route_options: dict[str, Any] = Field(default_factory=lambda: {"reasoning_effort": "low"})
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
@@ -127,7 +131,7 @@ class Settings(BaseSettings):
             raise ValueError("RETRIEVAL_SETTING must be one of CHUNK_SETTINGS")
         return self
 
-    @field_validator("answer_model", "extract_model", "judge_model")
+    @field_validator("answer_model", "extract_model", "judge_model", "route_model")
     @classmethod
     def model_spec_names_a_provider(cls, value: str) -> str:
         from onramp_scraper.ai.providers import parse_model_spec

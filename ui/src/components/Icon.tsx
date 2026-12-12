@@ -26,6 +26,13 @@ const PATHS = {
   send: "M12 19V5M5.5 11.5L12 5l6.5 6.5",
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
+  split: "M12 21v-7M12 14L6 8M12 14l6-6M3.5 5.5L6 8l2.5-2.5M15.5 5.5L18 8l2.5-2.5",
+  vector: "M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01",
+  merge: "M6 4v4a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4M12 14v7",
+  table: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
+  shield: "M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-5",
+  target: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 11.5v1",
+  chat: "M5 5h14v10H9l-4 4z",
 } as const;
 
 export type IconName = keyof typeof PATHS;
