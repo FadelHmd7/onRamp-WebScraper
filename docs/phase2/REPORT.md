@@ -70,6 +70,48 @@ sequenceDiagram
 
 Each step is also written to Redis as it happens (`GET /ask/progress/{id}`), so the page shows it while the model is still answering (section 8).
 
+### How RAG and GraphRAG are built, step by step
+
+**The idea.** A language model answers from what it learned in training, and it can invent a confident answer when it does not know. Retrieval-augmented generation (RAG) changes the question: before the model answers, the system finds the passages of our own pages that answer it and gives the model only those, numbered, with the rule "use only these, and cite them". The answer then comes from the crawled pages, can be checked against them, and changes when they change (section 9). GraphRAG adds a second index, a graph of the things the pages talk about (shows, people, studios) and how they are related, because some answers are spread over pages that do not look like the question at all (section 7).
+
+**RAG, when a page is indexed** (an `index.version` job, `rag/indexing.py`):
+
+1. **Clean.** Phase 1 already turned the HTML into ordered, typed blocks (headings, paragraphs, lists, tables) without menus and footers (`processing/clean.py`). The site rules removed what is not content, such as aniSearch's 300-genre filter panel (section 2).
+2. **Chunk** (`rag/chunker.py`). A page is too long to give the model whole, and one vector for a whole page blurs everything it says. So each page is cut into chunks of about **200 tokens**, with **30 tokens of overlap** between neighbours, so that a sentence cut at a boundary is still whole in one of them. The cut follows the page's structure: a chunk never crosses a section, a table is split only between rows with its header repeated, an AniChart card is never cut, and every chunk starts with its heading path ("Dragon Ball Z (TV) > Staff") so it still says what it is about on its own. The page's selector fields (staff, genres, rating) become a "Facts" section. Why 200: the embedding model reads at most 512 tokens and ignores the rest, and small chunks leave room for more pages in a prompt; a 450-token setting was indexed too and compared (section 3).
+3. **Embed.** Each chunk becomes a vector of **384 numbers** that captures its meaning (`BAAI/bge-small-en-v1.5`, run locally on the CPU with fastembed: free, no quota). Chunks that mean similar things get vectors that are close together. A cache keyed by the model and the text's hash means a re-crawl only embeds text that changed.
+4. **Store.** The chunks, their vectors and their text go into PostgreSQL in one transaction that replaces the page's old chunks (`storage/chunks.py`). Two indexes serve the two searches: **HNSW** on the vectors (an approximate nearest-neighbour index, so a search does not compare the question with all 22,431 chunks) and **GIN** on a generated full-text column.
+
+**RAG, when a question is asked** (`rag/answer.py: ask`, on the query worker):
+
+5. **Embed the question** with the same model, so the question and the chunks live in the same space.
+6. **Search two ways**, 50 candidates each. *Keyword search* (PostgreSQL full text) finds the question's exact words, names and numbers; it ranks a chunk by how many different question words it contains, then by how much of its page title is in the question. *Vector search* finds chunks that mean the same thing in other words. Each catches what the other misses: keywords find "Tatsuya Nagamine" exactly, meaning finds "who made the film" when the page says "Director".
+7. **Fuse the two rankings** with Reciprocal Rank Fusion: a chunk scores 1 / (60 + its rank) in each list, so one found by both rises to the top, and the two incompatible scores (text rank and cosine similarity) never need to be compared. At most half the places go to one site, so an answer can compare sites. Optionally, a local cross-encoder re-orders the top 30 (section 3).
+8. **Build the prompt.** The fixed rules come first, then the top 8 chunks, numbered [1] to [8], each with its page and section, then the question (`prompts/answer_rag.md`). The rules: use only these sources, cite each fact, give each site's value when sites disagree, and say what is missing instead of guessing.
+9. **Answer and check.** The model (Groq `gpt-oss-120b`) answers in JSON. The server removes any citation of a number it did not send, attaches each citation's URL, our stored copy and the quoted passage, and shows an answer with no citation left as "not in the sources".
+
+**GraphRAG, when a page is indexed** (`graph/jobs.py`, after the page's chunks):
+
+1. **An ontology first** (`graph/ontology.md`, section 5): six node types (Anime, Person, Studio, Franchise, Season, Genre) and seven edge types (`RELATED_TO {sequel, side story…}`, `WORKED_ON {role}`, `PRODUCED_BY`, `AIRED_IN`, `HAS_GENRE`, `PART_OF`, `CREATED`), each with its allowed ends. Naming the types is what keeps the extraction consistent.
+2. **Facts from the selector fields, with no model**: Phase 1 already extracts ANN's staff and genres, aniSearch's studio and season and AniChart's cards by CSS selector. That gives 197,856 of the 199,354 pieces of evidence, exact and free.
+3. **Facts from text, with the model, only where the relations are**: the chunks that list related works (ANN's "Related anime", aniSearch's relations box). The model returns facts as JSON, each with the exact sentence it came from (`prompts/extract_graph.md`). A fact is kept only if it fits the ontology and its quote is really in the chunk; the rest are logged in `kg_rejections`.
+4. **Resolve names** (`graph/identity.py`, `graph/resolve.py`): "Dragon Ball Z", "DBZ" and "Bola de Dragón Z" must be one node (it has 8 names in the graph), or the path breaks. Names are normalised (case, accents, punctuation), an Anime's key is its title and first year (`dragon ball z|1989`), so a remake or a film of the same name stays a separate node, and looser merges are tagged with the rule that made them and were checked by hand (section 5).
+5. **Store with evidence**: every edge keeps the page, version, chunk or field and the quoted text it came from (`kg_evidence`). A new version replaces its page's evidence, and an edge left with none is deleted, so the graph follows the pages. Node names are embedded too, to find nodes by meaning.
+
+**GraphRAG, when a question is asked** (`graph/retrieval.py: ask_graph`):
+
+6. **Find the question's entities**: its word groups (longest first) against every node name and alias, plus node names whose vector is very close to the question's. "Who was the series director of the series Dragon Ball GT is a sequel to?" finds the node *Dragon Ball GT*.
+7. **Choose the edge types** the question points at: "sequel" means `RELATED_TO`, "director" means `WORKED_ON` with a director role. Other edges are not walked.
+8. **Walk the graph, hop by hop**, in one recursive SQL query. A **hop** is one step along an edge:
+   - *1 hop* from Dragon Ball GT reaches what it is directly related to: Dragon Ball and Dragon Ball Z (it is their sequel) and its own staff.
+   - *2 hops* reach their neighbours: the staff of Dragon Ball and Dragon Ball Z, among them **Daisuke Nishio**, their series director. That is the answer, and no page about Dragon Ball GT mentions him.
+   - *3 hops* would go on to Daisuke Nishio's other works. Each hop multiplies the facts (here 9, then 59), so the default is 2 and the maximum 3.
+   
+   The walk never visits a node twice on one path, never walks *through* a hub (a studio, a genre, a season: thousands of shows share "Toei Animation"), expands at most 40 edges per node, the most useful kinds first, and keeps at most 400 edges, nearest first.
+9. **Write the facts** for the model as one TOON table per page (subject, relation, object, and the part of the quote the row does not already say), within a token budget, followed by the chunks the facts came from, then hybrid search results to fill the rest (section 8).
+10. **Answer and check** exactly as in RAG: numbered sources, the same rules, the same citation check, so every graph fact the answer uses is cited back to the page it was read from.
+
+**Which one answers?** Since section 8, a small fast model (`gpt-oss-20b`) reads each question first and chooses: chains of relations ("the director of the series X is a sequel to") go to GraphRAG, single facts and comparisons between sites to RAG, with a rule on the question's words as a fallback.
+
 ## 2. Phase 1 fixes before indexing
 
 Indexing needs clean, complete documents, so Phase 2 began with an audit of what Phase 1 stored (tracker Q3):
@@ -223,3 +265,9 @@ Everything above can be used from the browser at http://localhost:9070 (logins `
 ## 11. Trying it
 
 `docker compose up -d --build`, then restore the dump (README, "Database dump") to get every page, chunk and graph fact without re-crawling or re-embedding. Answers need a free Groq key in `.env`; without one, crawling, search and the graph still work and Ask returns 503. The free tier allows about 8,000 tokens a minute, and a GraphRAG question uses about 5,000, so leave a minute between two graph questions. Anything in the four franchises can be asked: staff, studios, seasons, sequels, ratings on each site, and questions the pages do not cover, which should be refused.
+
+## 12. What the course taught, and where it is applied
+
+All 16 course handbooks were checked against the code (`docs/phase2/LESSONS.md`: each lesson, where the project applies it, or why not). The RAG and GraphRAG sessions are followed closely: hybrid search fused by RRF, a generated full-text column, HNSW, one embedding model, grounding rules with a refusal path, retrieval tested by Recall@5, the graph as two tables in PostgreSQL, an ontology before extraction, evidence on every edge, names cleaned and matched with their type, and either both retrievals together or a router. Where the project differs, it was measured: 200-token chunks because the embedding model reads only 512, extraction requests of up to 600 tokens, Neo4j not needed at this size.
+
+The check found two real bugs, both fixed: the API held a database connection while waiting for an answer (up to 180 s), and nginx gave up after 60 s, before the API did. Open points, each with its reason, are listed at the end of LESSONS: follow-up questions are not rewritten with the conversation, the login token is in `sessionStorage` and login is not rate-limited, no temperature is set, there is no distance threshold, and there are no graph communities for big-picture questions.

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
-from onramp_scraper.api.deps import require_admin
+from onramp_scraper.api.deps import current_user, require_admin
 from onramp_scraper.api.security import create_token
 from onramp_scraper.config import get_settings
 from onramp_scraper.storage.users import SeedUser, seed_users
@@ -115,3 +115,17 @@ def test_swagger_and_openapi_are_published_with_bearer_auth(api: TestClient) -> 
 
 def test_health_needs_no_token(api: TestClient) -> None:
     assert api.get("/health").status_code == 200
+
+
+def test_the_user_check_gives_its_connection_back(
+    api: TestClient, sessions: sessionmaker[Session]
+) -> None:
+    """A route that waits on a worker (/ask, up to QUERY_TIMEOUT) must not hold a
+    pooled connection idle in a transaction while it waits."""
+    settings = get_settings()
+    token, _ = create_token(ADMIN[0], "admin", settings)
+    with sessions() as session:
+        user = current_user(token, session, settings)
+        assert not session.in_transaction()
+        assert (user.username, user.role) == (ADMIN[0], "admin")  # still readable
+        assert session.execute(text("SELECT 1")).scalar() == 1  # and the session still works

@@ -9,7 +9,7 @@ Rules (same as Phase 1):
 
 Spec: `docs/phase2/SPEC.md`. Track: **1 — GraphRAG**.
 
-**Now:** M6 (12 December): task 1 (A1–A5) done, waiting for the user's check; task 2 (L1–L4) starts after the user checks task 1. H6 (pull request, merge and tag) is the user's, after M6.
+**Now:** M6 (12 December): task 1 (A1–A5) and N1 done; task 2 (L1–L4) done, waiting for the user's check. H6 (pull request, merge and tag) is the user's, after M6.
 
 ---
 
@@ -185,7 +185,11 @@ Task 1 comes first. Task 2 starts only after the user has checked task 1.
 
 ### Task 2: the course sessions against the project
 
-- [ ] **L1 — Read the sessions.** Go through every PDF in the course's `sessions` folder and list what each teaches.
-- [ ] **L2 — Check the implementation against them.** For each lesson, where the project applies it and whether it is done the way the course teaches; fix or explain any gap.
-- [ ] **L3 — Report: how RAG and GraphRAG were built.** Chunks and why, embeddings, hybrid search, fusion, the prompt and citations; the ontology, extraction, resolution, the walk and its hops; each tied to the lesson it applies.
-- [ ] **L4 — Video script.** Explain the basics as we go: what RAG is, what a chunk is and why ours are cut that way, what a hop is (1, 2, 3 hops), with "I applied this because the course taught that" moments.
+- [x] **L1 — Read the sessions.** Go through every PDF in the course's `sessions` folder and list what each teaches.
+  *Result:* 16 handbooks read in full (14 as text; sessions 1 and 2 are scans, read as page images): introduction and ways of working, Node.js/REST/Agile, auth and queuing, backend engineering, backend reliability, data and databases, database performance, databases and data architecture, Docker, engineering workflow, React, LLM fundamentals, LLM engineering, RAG engineering, quality engineering (session 17), GraphRAG (session 18). What each teaches is in `docs/phase2/LESSONS.md`.
+- [x] **L2 — Check the implementation against them.** For each lesson, where the project applies it and whether it is done the way the course teaches; fix or explain any gap.
+  *Result:* `docs/phase2/LESSONS.md`: every lesson against the code, with the file that applies it or the reason it does not. Two real bugs found and fixed: the API held a pooled database connection idle in a transaction while `/ask` waited up to 180 s (`api/deps.py: current_user` now gives it back; a new integration test fails without the fix), and nginx's default 60 s read timeout cut `/ask` off before the API's 180 s (`proxy_read_timeout 200s`). Seven open points ranked with their reasons (G3–G9: question rewriting, token storage and rate limits, temperature, distance threshold, two foreign-key indexes, graph communities, image pinning), left for the user to decide.
+- [x] **L3 — Report: how RAG and GraphRAG were built.** Chunks and why, embeddings, hybrid search, fusion, the prompt and citations; the ontology, extraction, resolution, the walk and its hops; each tied to the lesson it applies.
+  *Result:* report section 1, "How RAG and GraphRAG are built, step by step" (clean, chunk and why 200 tokens, embed, store; search two ways, RRF, prompt, citation check; ontology, selector facts, LLM extraction with quotes, name resolution, evidence; entities, edge types, the walk with 1, 2 and 3 hops on the Dragon Ball GT example, TOON facts); section 12 ties it to the lessons. PDF rebuilt.
+- [x] **L4 — Video script.** Explain the basics as we go: what RAG is, what a chunk is and why ours are cut that way, what a hop is (1, 2, 3 hops), with "I applied this because the course taught that" moments.
+  *Result:* `docs/phase2/VIDEO.md` rewritten (about 9¾ minutes): the basics are explained over the Ask page's live steps while answers load (RAG, embedding, chunks and why they are cut that way, RRF; knowledge graph, hops 1–3 on the walk's rings, TOON), and each scene has a **Lesson** line naming the session it applies (backend, auth and queuing, RAG, GraphRAG, quality).

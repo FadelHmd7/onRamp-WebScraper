@@ -1,6 +1,8 @@
 # Video script (Phases 1 and 2, at most 10 minutes)
 
-The instructor's guidance: **a mix of both phases, skip the basic stuff, only the interesting parts**. Phase 1 gets about two and a half minutes (scaling and a killed worker), Phase 2 the rest. The plan is about 9½ minutes. Say the narration in your own words; it is written out so nothing important is forgotten.
+The instructor's first guidance was **a mix of both phases, only the interesting parts**. The video now also explains the basics of Phase 2, because the reviewers ask to see that they are understood: what RAG is, what a chunk is and why ours are cut that way, what an embedding is, and for GraphRAG what a hop is (1, 2, 3 hops). They are explained **while answers load**, over the Ask page's live steps, so they cost little extra time. Phase 1 gets about two minutes (scaling and a killed worker), Phase 2 the rest; the plan is about 9¾ minutes. Say the narration in your own words; it is written out so nothing important is forgotten.
+
+**Lesson** lines are the "I applied this because the course taught it" moments: say them as written, they name the session. The full map of lessons to code is `docs/phase2/LESSONS.md`.
 
 The crawler demos use our **local test site** (http://localhost:9050) as mock data: 630 pages we control, so we can scale, break and edit them on camera without touching the real sites. The questions use the real crawled data (ANN, AniChart, aniSearch). Viewers can try anything else themselves: `docker compose up`, restore the dump, open http://localhost:9070.
 
@@ -13,16 +15,16 @@ The crawler demos use our **local test site** (http://localhost:9050) as mock da
 | Scene | Time | Longest wait |
 | --- | --- | --- |
 | 1. What it is | 0:00–0:30 | none |
-| 2. Scaling mid-crawl | 0:30–1:30 | new workers appear after about 25 s: **TALK** |
-| 3. A worker killed mid-page | 1:30–2:30 | 15–30 s: **TALK** |
-| 4. One fact | 2:30–3:20 | answer in 5–35 s: **PAUSE** if over 10 s |
-| 5. Two sites | 3:20–4:00 | answer in 5–30 s: **PAUSE** |
-| 6. Two hops: the backend picks GraphRAG | 4:00–5:30 | each answer 10–30 s: **PAUSE** |
-| 7. The graph view | 5:30–6:45 | 1–5 s: **TALK** |
-| 8. Not in the pages | 6:45–7:15 | 5–30 s: **PAUSE** |
-| 9. A changed page changes the answer | 7:15–8:30 | about 1–2 min: **FAST** |
-| 10. Evaluation | 8:30–9:30 | none |
-| 11. Try it yourself | 9:30–9:50 | none |
+| 2. Scaling mid-crawl | 0:30–1:20 | new workers appear after about 25 s: **TALK** |
+| 3. A worker killed mid-page | 1:20–2:10 | 15–30 s: **TALK** |
+| 4. RAG, step by step: one fact | 2:10–3:40 | answer in 5–35 s: **TALK** over the steps |
+| 5. Two sites | 3:40–4:10 | answer in 5–30 s: **PAUSE** |
+| 6. GraphRAG and hops: two hops | 4:10–6:10 | each answer 10–30 s: **TALK** over the steps |
+| 7. The graph view | 6:10–7:00 | 1–5 s: **TALK** |
+| 8. Not in the pages | 7:00–7:20 | 5–30 s: **PAUSE** |
+| 9. A changed page changes the answer | 7:20–8:20 | about 1–2 min: **FAST** |
+| 10. Evaluation, and what was measured | 8:20–9:30 | none |
+| 11. Try it yourself | 9:30–9:45 | none |
 
 | The Phase 2 spec asks to show | Where |
 | --- | --- |
@@ -44,13 +46,13 @@ The crawler demos use our **local test site** (http://localhost:9050) as mock da
 - **The free model's limit.** Groq's free tier allows about 8,000 tokens a minute, and a GraphRAG question uses about 5,000. Leave **at least a minute between two GraphRAG questions** (the script already does: the RAG questions sit in between). A 503 shows **Try again** under the question: pause, wait 30 s, click it.
 - **Tabs, in order:** the dashboard (signed in as `admin` / `admin-dev-password`), the Ask page, `docs/phase2/REPORT.pdf` open at section 1, and a terminal in the project folder.
 
-## Phase 1: the interesting parts (0:00–2:30)
+## Phase 1: the interesting parts (0:00–2:10)
 
 **1. What it is (0:00–0:30).** The Phase 2 report, section 1: the architecture diagram.
 
 **Say:** "This is a distributed web crawler for three anime websites, Anime News Network, AniChart and aniSearch, that also answers questions about what it crawled, with citations. Phase 1 is the crawler: stateless workers on a RabbitMQ queue, Redis for the shared state, PostgreSQL for every version of every page. Phase 2 adds retrieval and a knowledge graph on top of the same database."
 
-**2. Scaling mid-crawl (0:30–1:30).** Dashboard: choose **Local test site**, **Full**, **Start crawl**. Then at once in the terminal:
+**2. Scaling mid-crawl (0:30–1:20).** Dashboard: choose **Local test site**, **Full**, **Start crawl**. Then at once in the terminal:
 
 ```
 docker compose up -d --scale worker=6 --no-deps worker
@@ -58,9 +60,11 @@ docker compose up -d --scale worker=6 --no-deps worker
 
 **Wait: TALK.** The two new robots walk into the yard about 25 seconds later; the narration fills that time. Afterwards, set it back with `docker compose up -d --scale worker=4 --no-deps worker` (off camera).
 
-**Say:** "This is our own test site, so we can push it as hard as we like. Each robot is a worker container, and each one is walking to the page it is fetching. I'm adding two more workers to the crawl that is already running. They take jobs from the same queue and share the same per-site rate limit in Redis, so six workers together never go faster than the site allows. On this site: 396 pages a minute with one worker, 1,083 with four."
+**Say:** "Each robot is a worker container, walking to the page it is fetching. I'm adding two more workers to the crawl that is already running. They take jobs from the same queue and share one rate limit per site, so six workers together never go faster than the site allows. On this site: 396 pages a minute with one worker, 1,083 with four."
 
-**3. A worker killed mid-page (1:30–2:30).**
+**Lesson (Backend Engineering):** "The rate limit is a token bucket in Redis, run as one Lua script, so two workers can never both read 'one token left' and both take it: the race the backend session warned about."
+
+**3. A worker killed mid-page (1:20–2:10).**
 
 ```
 .venv\Scripts\python.exe scripts\demo\kill_worker.py
@@ -68,19 +72,29 @@ docker compose up -d --scale worker=6 --no-deps worker
 
 **Wait: TALK.** The script waits for a worker to take a page that takes 15 seconds to load, kills that container, and another worker finishes the page 5–12 seconds later. About 30 seconds in all.
 
-**Say:** "This kills the container that is fetching a slow page, in the middle of the fetch. A job is acknowledged only after it finishes, so RabbitMQ gives it to another worker, and every write is idempotent, so the page is stored exactly once. Docker restarts the killed worker on its own." Point at the robot that disappears and the one that takes over.
+**Say:** "This kills the container that is fetching a slow page, in the middle of the fetch. Docker restarts it on its own." Point at the robot that disappears and the one that takes over.
 
-## Phase 2: questions with citations (2:30–9:30)
+**Lesson (Auth and Queuing):** "A job is acknowledged only after it finishes, so RabbitMQ gives it to another worker; and because a job can run twice, every write is idempotent, keyed on a natural unique key. The page is stored exactly once."
 
-**4. One fact (2:30–3:20).** Ask page. Show the welcome screen for a second: four starting questions, one per kind. Click **One fact** ("Who directed Dragon Ball Super: Broly?").
+## Phase 2: questions with citations (2:10–9:45)
 
-**Wait: PAUSE** once the steps of the answer start to appear under the question, if the seconds counter passes 10 s. Resume when the answer is there.
+**4. RAG, step by step: one fact (2:10–3:40).** Ask page. Show the welcome screen for a second: four starting questions, one per kind. Click **One fact** ("Who directed Dragon Ball Super: Broly?").
+
+**Wait: TALK.** The steps appear under the question one by one while the model works (5–35 s): explain them as they come. If the answer is not back when you finish, **PAUSE**.
+
+**Say**, pointing at each step as it lights up:
+- The route card: "First, a small model reads the question and chooses: plain RAG for a single fact like this one."
+- "**RAG** means the model does not answer from memory. We first *retrieve* the passages of our own pages that answer the question, and give the model only those, numbered, with the rule: use only these, and cite them."
+- *Embed the question*: "An **embedding** turns text into 384 numbers that capture its meaning, so texts that mean the same thing get numbers that are close. The model runs locally, on the CPU, for free."
+- *Search two ways*: "Every page was cut into **chunks** of about 200 tokens. One vector for a whole page would blur everything it says, and the embedding model reads only 512 tokens. Our cuts follow the page: a chunk never crosses a section, a table row or a show's card is never cut, and neighbouring chunks overlap by 30 tokens so a sentence on the edge is whole in one of them. Now two searches run: keywords find exact names, vectors find the same meaning in other words."
+- *Fuse*: "Reciprocal Rank Fusion merges the two lists by rank, so a chunk found by both rises to the top."
+- *Answer, citations*: "The model answers with numbered citations, and the server removes any citation of a chunk it was not given."
 
 Expected: Tatsuya Nagamine, with a yellow **1**. Click the **1**: the page jumps to source card 1 and highlights it. Hover the card to show the whole passage, then click **Our copy** (our stored page) and come back.
 
-**Say:** "Every page is split into chunks that follow its structure, so a table row or a show's card is never cut, and embedded on the CPU, for free. A question is answered from keyword search and vector search fused together. The model may only use the numbered sources, and the server removes any citation of a chunk it was not given. Each card links to the original page and to our stored copy."
+**Lesson (RAG Engineering):** "Hybrid search fused with RRF, k = 60; the same embedding model for the pages and the question; chunks with overlap on natural boundaries; and a grounding rule with a way to say 'I don't know': each is a point of the RAG session's checklist."
 
-**5. Two sites (3:20–4:00).** Type in the box (sites: **All sites**):
+**5. Two sites (3:40–4:10).** Type in the box (sites: **All sites**):
 
 > Compare One Piece's rating on ANN and aniSearch.
 
@@ -88,33 +102,43 @@ Expected: Tatsuya Nagamine, with a yellow **1**. Click the **1**: the page jumps
 
 **Say:** "The sites disagree and use different scales, so the answer gives each site's value with its own citation. Retrieval keeps at most half of the sources from one site, so that a comparison is possible at all."
 
-**6. Two hops: RAG against GraphRAG (4:00–5:30).** There is no mode switch: the backend chooses. To show plain RAG first, set the site filter under the box to **ann** (one site always means RAG), then type:
+**6. GraphRAG and hops: two hops (4:10–6:10).** The backend chooses the mode; to show plain RAG first, set the site filter under the box to **ann** (one site always means RAG), then type:
 
 > Who was the series director of the series Dragon Ball GT is a sequel to?
 
 **Wait: PAUSE.** Expected: RAG finds Dragon Ball GT's page but cannot name the director, or refuses.
 
-Now set the site filter back to **All sites** and send the same question again: the route card shows that the backend chose **GraphRAG**, and the steps show the walk, hop by hop. Tip: copy the question before recording, so both times are a quick paste (`Ctrl + V`, `Enter`).
+**Say:** "Plain RAG fails here, and the GraphRAG session explains why: the answer is on Dragon Ball Z's staff list, and that page has no word in common with the question. No chunk size and no bigger top-k fixes that; the link between the two pages is missing."
 
-**Wait: PAUSE** (10–30 s). Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN lists Dragon Ball as the predecessor and AniChart lists Dragon Ball Z: both pages say so, and the answer cites each. Open **Graph walked: … facts from Dragon Ball GT** under the answer.
+Set the site filter back to **All sites** and send the same question again (copy it before recording: `Ctrl + V`, `Enter`).
 
-**Say:** "Plain retrieval finds Dragon Ball GT's page, but never Dragon Ball Z's staff list: that page has nothing in common with the question's words. The knowledge graph walks from Dragon Ball GT to Dragon Ball Z through the sequel edge, then to its series director, and gives the model those facts with the pages they came from. On our 30 test questions, multi-hop answers went from 38% to 62%."
+**Wait: TALK** (10–30 s). The route card says **GraphRAG** with the router's reason. Explain over the steps:
+- "A **knowledge graph** is two tables: nodes, the things (shows, people, studios), and edges, how they are related: Dragon Ball GT *is a sequel of* Dragon Ball Z; Daisuke Nishio *was series director of* Dragon Ball Z."
+- *Find the entities*: "It finds the question's entity, Dragon Ball GT, by its names."
+- *Walk the graph*, pointing at the rings: "A **hop** is one step along an edge. **One hop** from Dragon Ball GT reaches what it is directly linked to: Dragon Ball and Dragon Ball Z, and its own staff, the inner ring. **Two hops** reach *their* neighbours, the outer ring: among them Daisuke Nishio, the series director of the show it continues. **Three hops** would go on to his other works; each hop multiplies the facts, here 9 then 59, so two is the default and three the maximum. The walk never goes *through* a hub like a studio or a genre, which thousands of shows share."
+- *Write the facts as TOON*: "The facts go to the model as a compact table, a quarter fewer tokens than sentences, so more facts fit in the free tier's budget."
 
-**7. The graph view (5:30–6:45).** Under the answer, click **Open Dragon Ball GT in the graph**.
+Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN lists Dragon Ball as the predecessor and AniChart lists Dragon Ball Z: both pages say so, and the answer cites each.
 
-**Wait: TALK** (1–3 s to draw). Show the one-line hint above the graph, then click the line from Dragon Ball GT to **Dragon Ball Z** (the sequel edge): a card opens over the graph with the page and the exact text, "Sequel to Dragon Ball Z". Close it with **Escape**. Click the **Dragon Ball Z** node: the graph re-centres on it. Optionally set **Depth** to 2 (2–5 s).
+**Lesson (GraphRAG, session 18):** "The session said: keep the graph as a nodes table and an edges table in an ordinary database, and either run both retrievals or put a router first. I did both: graph facts plus hybrid search in one prompt, and a small model routing each question. On our 30 test questions, multi-hop answers went from 38% to 62%."
 
-**Say:** "Six node types: anime, franchise, studio, person, genre and season. Most facts come for free from the fields Phase 1 already extracts by CSS selector; the language model only reads the chunks that list relations. Every edge carries its evidence: the page, the version and the exact text it was read from, here in the card. A new version of a page replaces its evidence, and an edge left without evidence is deleted."
+**7. The graph view (6:10–7:00).** Under the answer, click **Open Dragon Ball GT in the graph**.
 
-**8. Not in the pages (6:45–7:15).** Back on the Ask page:
+**Wait: TALK** (1–3 s to draw). Click the line from Dragon Ball GT to **Dragon Ball Z** (the sequel edge): a card opens over the graph with the page and the exact text, "Sequel to Dragon Ball Z". Close it with **Escape**. Click the **Dragon Ball Z** node: the graph re-centres on it.
+
+**Say:** "Six node types, defined before any extraction. Most facts come for free from the fields Phase 1 already extracts by CSS selector; the language model only reads the chunks that list relations, and a fact is kept only if its quote is really in the chunk."
+
+**Lesson (GraphRAG):** "Store the source on every edge, so an answer can be traced back: here is the page, the version and the exact text. And merge names carefully: 'DBZ' and 'Dragon Ball Z' are one node, but a film and a TV series of the same name stay two, because a wrong merge gives confident wrong answers."
+
+**8. Not in the pages (7:00–7:20).** Back on the Ask page:
 
 > When was Akira Toriyama born?
 
 **Wait: PAUSE.** Expected: a yellow card, **Not in the sources**.
 
-**Say:** "None of the crawled pages gives a birth date, so it says so instead of answering from the model's memory."
+**Say:** "None of the crawled pages gives a birth date, so it says so instead of answering from the model's memory: a grounded answer, even if the model happens to know the date."
 
-**9. A changed page changes the answer (7:15–8:30).** Terminal:
+**9. A changed page changes the answer (7:20–8:20).** Terminal:
 
 ```
 .venv\Scripts\python.exe scripts\demo\answer_update.py
@@ -124,11 +148,13 @@ Now set the site filter back to **All sites** and send the same question again: 
 
 **Say** while it starts: "This edits a page on our test site, from $10 to $19 a month, re-crawls it and asks the same question before and after." When it ends: "Before: $10, citing the Pricing page. The crawl stored a new version, the index job replaced that page's chunks in one transaction, and now the answer is $19, with no chunk of the old version left."
 
-**10. The evaluation (8:30–9:30).** The Phase 2 report, sections 6 and 7 (the table per category, then RAG vs GraphRAG).
+**10. Evaluation, and what was measured (8:20–9:30).** The Phase 2 report, sections 6 to 8 (the table per category, RAG vs GraphRAG, routing).
 
-**Say:** "Thirty questions checked against the pages, graded by a model from another family, which I checked against my own grades. GraphRAG wins where it should: multi-hop questions go from 38% to 62%, and it refuses far less often. It loses on comparisons between sites, whose figures sit in page text. The free tier also set a real limit: it refuses requests over 8,000 tokens, so graph prompts have a budget, and the report shows what that costs. Everything runs on free models, total cost zero; on a paid tier the same calls would cost about 23 cents."
+**Say:** "Thirty questions checked against the pages, graded by a model from another family. Every claim here was measured, not assumed: GraphRAG wins multi-hop and loses comparisons between sites, so the router sends three questions in four to plain RAG and scores as well as GraphRAG. I also ran Neo4j in Docker with the whole graph: the same facts, about nine times slower at this size, so the graph stays in PostgreSQL. Everything runs on free models, total cost zero."
 
-**11. Try it yourself (9:30–9:50).** The README's Phase 2 section.
+**Lesson (Quality Engineering):** "Retrieval is tested like unit tests, with the expected page in the top five; integration tests run on a real PostgreSQL, never a mock; and a new test is first broken on purpose, to prove it can fail."
+
+**11. Try it yourself (9:30–9:45).** The README's Phase 2 section.
 
 **Say:** "Everything is in one `docker compose up`. Restore the database dump and you have every page, chunk and graph fact; then ask it anything about these four franchises."
 

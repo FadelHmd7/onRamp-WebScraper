@@ -67,6 +67,11 @@ def current_user(
     except jwt.InvalidTokenError:
         raise _unauthorized("Invalid or expired token") from None
     user = get_user(session, claims.username)
+    # Give the connection back now: /ask and /search/hybrid then wait up to
+    # QUERY_TIMEOUT for a worker, and an idle transaction would hold a pooled
+    # connection all that time. The user stays readable, detached; a route that
+    # uses the session again starts a new transaction.
+    session.close()
     if user is None:
         raise _unauthorized("User no longer exists")
     return user  # the role comes from the database, not from the token
