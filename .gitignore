@@ -17,3 +17,6 @@ backups/
 
 # Evaluation cache (answers and judge verdicts); results themselves are committed
 eval/results/cache/
+
+# The recorded demo video and its segments (scripts/video/)
+/video/

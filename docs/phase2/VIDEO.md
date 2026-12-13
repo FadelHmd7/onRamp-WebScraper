@@ -12,26 +12,27 @@ The crawler demos use our **local test site** (http://localhost:9050) as mock da
 - **PAUSE** — pause the recording (OBS: the Pause button, or `Win + Alt + R` to stop and start a new clip), resume when the result is on screen. Or cut it later in the editor.
 - **FAST** — keep recording, and speed that stretch up 4–8× in the editor.
 
-| Scene | Time | Longest wait |
+| Scene | Time in the recorded video | Longest wait |
 | --- | --- | --- |
-| 1. What it is | 0:00–0:30 | none |
-| 2. Scaling mid-crawl | 0:30–1:20 | new workers appear after about 25 s: **TALK** |
-| 3. A worker killed mid-page | 1:20–2:10 | 15–30 s: **TALK** |
-| 4. RAG, step by step: one fact | 2:10–3:40 | answer in 5–35 s: **TALK** over the steps |
-| 5. Two sites | 3:40–4:10 | answer in 5–30 s: **PAUSE** |
-| 6. GraphRAG and hops: two hops | 4:10–6:10 | each answer 10–30 s: **TALK** over the steps |
-| 7. The graph view | 6:10–7:00 | 1–5 s: **TALK** |
-| 8. Not in the pages | 7:00–7:20 | 5–30 s: **PAUSE** |
-| 9. A changed page changes the answer | 7:20–8:20 | about 1–2 min: **FAST** |
-| 10. Evaluation, and what was measured | 8:20–9:30 | none |
-| 11. Try it yourself | 9:30–9:45 | none |
+| 1. What it is | 0:00–0:26 | none |
+| 2. Scaling mid-crawl | 0:26–1:12 | new workers appear after about 25 s: **TALK** |
+| 3. A worker killed mid-page | 1:12–1:42 | 15–30 s: **TALK** |
+| 4. RAG, step by step: one fact | 1:42–3:36 | answer in 5–35 s: **TALK** over the steps |
+| 5. Two sites | 3:36–3:56 | answer in 5–30 s: **PAUSE** |
+| 6. GraphRAG and hops: two hops | 3:56–6:16 | each answer 10–30 s: **TALK** over the steps |
+| 7. The graph view | 6:16–6:58 | 1–5 s: **TALK** |
+| 8. Not in the pages | 6:58–7:16 | 5–30 s: **PAUSE** |
+| 8b. Off topic, big picture, follow-up | 7:16–8:13 | each answer 5–30 s: **PAUSE** |
+| 9. A changed page changes the answer | 8:13–8:49 | about 1–2 min: **FAST** |
+| 10. Evaluation, and what was measured | 8:49–9:36 | none |
+| 11. Try it yourself | 9:36–9:49 | none |
 
 | The Phase 2 spec asks to show | Where |
 | --- | --- |
 | a single-fact question with working citations | scene 4 |
 | a multi-source question with working citations | scene 5 |
 | a multi-hop question with working citations | scene 6 |
-| an unanswerable question refused | scene 8 |
+| an unanswerable question refused | scene 8 (and an off-topic one in 8b) |
 | a changed page updating the answer | scene 9 |
 | the graph view | scene 7 |
 | the evaluation results | scene 10 |
@@ -48,7 +49,7 @@ The crawler demos use our **local test site** (http://localhost:9050) as mock da
 
 ## Phase 1: the interesting parts (0:00–2:10)
 
-**1. What it is (0:00–0:30).** The Phase 2 report, section 1: the architecture diagram.
+**1. What it is (0:00–0:30).** The dashboard: the robots at the dock, one building per website, **All systems up**, and the Ask and Graph tabs.
 
 **Say:** "This is a distributed web crawler for three anime websites, Anime News Network, AniChart and aniSearch, that also answers questions about what it crawled, with citations. Phase 1 is the crawler: stateless workers on a RabbitMQ queue, Redis for the shared state, PostgreSQL for every version of every page. Phase 2 adds retrieval and a knowledge graph on top of the same database."
 
@@ -138,7 +139,31 @@ Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN l
 
 **Say:** "None of the crawled pages gives a birth date, so it says so instead of answering from the model's memory: a grounded answer, even if the model happens to know the date."
 
-*Optional, if time allows (about 40 s, taken from scene 10):* ask "What is the capital of France?": the search step shows **closest 0.58 · threshold 0.60** and the answer is refused without calling the model (the distance threshold). Then pick the suggestion **Big picture** ("Besides the four main franchises, what other groups of anime does the collection cover?"): the switch slides to **Global** and the answer cites one community report per group, each with its studio. Then ask "When did Dragon Ball Z first air?" followed by "Who directed it?": the route card shows **Read with the conversation as: "Who directed Dragon Ball Z?"** (follow-up rewriting).
+**8b. Off topic, big picture, follow-up (about 50 s).** Three more questions, typed one after the other:
+
+> What is the capital of France?
+
+Expected: refused at once; the search step shows **closest 0.58 · threshold 0.60** and the later steps are greyed out.
+
+**Say:** "A question about something else is stopped before the model: the closest passage scores 0.58, under the threshold of 0.60, so no tokens are spent."
+
+> Besides the four main franchises, what other groups of anime does the collection cover?
+
+**Wait: PAUSE.** Expected: the switch slides to **Global**, and the answer cites one community report per group.
+
+**Say:** "For a big-picture question the router picks global search: the graph is grouped into communities, each with a short report, and the answer cites one report per group."
+
+> When did Dragon Ball Z first air?
+
+then
+
+> Who directed it?
+
+**Wait: PAUSE** for each. Expected: the route card of the second shows **Read with the conversation as: "Who directed Dragon Ball Z?"**.
+
+**Say:** "And a follow-up is read with the conversation: 'Who directed it?' is searched as 'Who directed Dragon Ball Z?'"
+
+**Lesson (RAG Engineering):** "Always apply a distance threshold, and rewrite a follow-up with a small model before retrieval."
 
 **9. A changed page changes the answer (7:20–8:20).** Terminal:
 
@@ -150,15 +175,26 @@ Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN l
 
 **Say** while it starts: "This edits a page on our test site, from $10 to $19 a month, re-crawls it and asks the same question before and after." When it ends: "Before: $10, citing the Pricing page. The crawl stored a new version, the index job replaced that page's chunks in one transaction, and now the answer is $19, with no chunk of the old version left."
 
-**10. Evaluation, and what was measured (8:20–9:30).** The Phase 2 report, sections 6 to 8 (the table per category, RAG vs GraphRAG, routing).
+**10. Evaluation, and what was measured (8:20–9:30).** The Phase 2 report: the table per category (section 9), the routing table (section 4), the Neo4j suggestion (section 13) and the cost (section 7). The only scene outside the app: the app has no page with the evaluation scores.
 
-**Say:** "Thirty questions checked against the pages, graded by a model from another family. Every claim here was measured, not assumed: GraphRAG wins multi-hop and loses comparisons between sites, so the router sends three questions in four to plain RAG and scores as well as GraphRAG. I also ran Neo4j in Docker with the whole graph: the same facts, about nine times slower at this size, so the graph stays in PostgreSQL. Everything runs on free models, total cost zero."
+**Say:** "Thirty questions checked against the pages, graded by a model from another family. Every claim here was measured, not assumed: GraphRAG wins multi-hop and loses comparisons between sites, so the router sends three questions in four to plain RAG and scores as well as GraphRAG. I also ran Neo4j in Docker with the whole graph: the same facts, about eight times slower at this size, so the graph stays in PostgreSQL. Everything runs on free models, total cost zero."
 
 **Lesson (Quality Engineering):** "Retrieval is tested like unit tests, with the expected page in the top five; integration tests run on a real PostgreSQL, never a mock; and a new test is first broken on purpose, to prove it can fail."
 
-**11. Try it yourself (9:30–9:45).** The README's Phase 2 section.
+**11. Try it yourself (9:30–9:45).** The Ask page's welcome screen: the starting questions and the question box.
 
 **Say:** "Everything is in one `docker compose up`. Restore the database dump and you have every page, chunk and graph fact; then ask it anything about these four franchises."
+
+## Recording it automatically
+
+The video can be shot without a person at the keyboard: `scripts/video/record.py` drives the running app in a headless Chromium (Playwright) scene by scene, exactly as written above, with a drawn pointer, a spotlight on what each line is about, and the narration as captions under the picture. `scripts/video/assemble.py` joins the takes with ffmpeg (from the `imageio-ffmpeg` package, nothing to install).
+
+```
+.venv\Scripts\python.exe scripts/video/record.py              # every scene (or name some: s04 s06)
+uv run --no-project --with imageio-ffmpeg python scripts/video/assemble.py
+```
+
+Output, in `video/` (not committed): `onramp-demo.mp4` (1920×1080, 30 fps), `onramp-demo.srt` and `TRANSCRIPT.md`, which lists each line of the narration with the second it starts and ends, for the voice-over. Everything shown is real: the answers come from the model while recording, and the terminal panel shows the real output of the commands. Waits for the model are cut, the re-crawl of scene 9 plays 8× faster, and stretches without narration (typing, scrolling) play 1.75× faster. Captions are timed at 2.7 words a second.
 
 ## If something goes wrong
 

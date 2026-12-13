@@ -76,6 +76,9 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # assert is how pytest works; test credentials are fake
+# The video recorder: the dev login (README) and asserts on its own tasks; the
+# pages it writes hold long CSS and JavaScript lines.
+"scripts/video/**" = ["S101", "S107", "E501"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]

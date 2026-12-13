@@ -120,6 +120,28 @@ def route_by_rule(question: str) -> Route:
     return Route("rag", "One fact that a work's own page states.", "rule", question=question)
 
 
+# A question that points back at the conversation: a pronoun, "the first one",
+# "and on aniSearch?", or one too short to stand alone.
+_REFERS = re.compile(
+    r"\b(it|its|he|him|his|she|her|hers|they|them|their|theirs|that one|this one|those|these|"
+    r"the (first|second|last|other|same|former|latter)( one)?|there|then)\b|"
+    r"^(and|but|what about|how about|also)\b",
+    re.IGNORECASE,
+)
+SHORT_WORDS = 5
+
+
+def refers_back(question: str) -> bool:
+    """Whether the question can need the conversation to be understood.
+
+    Only such a question may be rewritten: one that names its own subject is
+    searched as asked. Without this guard the route model once replaced "the
+    series Dragon Ball GT is a sequel to" with a name taken from the previous
+    answer, which changes the question and trusts an answer that may be wrong.
+    """
+    return bool(_REFERS.search(question.strip())) or len(question.split()) <= SHORT_WORDS
+
+
 def conversation(history: Sequence[Turn]) -> str:
     """The last turns, for the prompt: citations and long answers trimmed."""
     lines = []
@@ -141,6 +163,10 @@ def choose_route(
 ) -> Route:
     """``mode`` "rag", "graph" or "global" is kept (the API and the evaluation can
     force one). With ``history``, the question is also rewritten to stand alone."""
+    if not refers_back(question):
+        # It stands alone: routed exactly as a first question, without the
+        # conversation, which would otherwise sway the choice of mode too.
+        history = ()
     forced: Route | None = None
     if mode in ("rag", "graph", "global"):
         forced = Route(mode, "Chosen in the request.", "request", question=question)  # type: ignore[arg-type]
@@ -159,8 +185,15 @@ def choose_route(
         )  # fmt: skip
     except ModelError:
         return forced or route_by_rule(question)
-    standalone = reply.question.strip() or question
+    standalone = (reply.question.strip() if history else "") or question
     if forced is not None:  # the model only rewrote the question
         return Route(forced.mode, forced.reason, forced.by, models.model_for("route"), standalone)
     reason = reply.reason.strip() or "No reason given."
+    if reply.mode == "rag" and _CHAIN.search(standalone) and not _COMPARE.search(standalone):
+        # The small model is not steady on chains: the same two-hop question came
+        # back "rag" on one call and "graph" on the next. When the words
+        # themselves chain a relation, the graph is used: it scored at least as
+        # well as RAG on single facts too, so a wrong override costs only time.
+        reason = "It follows a relation from one work to another (the route model said RAG)."
+        return Route("graph", reason, "rule", models.model_for("route"), standalone)
     return Route(reply.mode, reason, "model", models.model_for("route"), standalone)

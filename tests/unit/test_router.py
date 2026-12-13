@@ -29,6 +29,17 @@ def test_the_route_model_chooses_and_gives_its_reason() -> None:
     assert chat.calls[0][1] is True  # JSON mode
 
 
+def test_a_chain_of_relations_goes_to_the_graph_even_when_the_model_says_rag() -> None:
+    chat = FakeChat([json.dumps({"mode": "rag", "reason": "single fact about director"})] * 2)
+    models = _models(chat)
+    chain = choose_route(
+        models, "Who was the series director of the series Dragon Ball GT is a sequel to?"
+    )
+    assert (chain.mode, chain.by) == ("graph", "rule") and "route model said RAG" in chain.reason
+    plain = choose_route(models, "Who directed Dragon Ball Super: Broly?")
+    assert (plain.mode, plain.by) == ("rag", "model")
+
+
 def test_a_failed_route_model_falls_back_to_the_rule() -> None:
     chat = FakeChat([ModelRequestError("down")])
     route = choose_route(_models(chat), "Who directed the prequel of Dragon Ball Z?")
@@ -78,6 +89,37 @@ def test_a_forced_mode_is_kept_but_its_follow_up_is_still_rewritten() -> None:
     assert (route.mode, route.by, route.question) == (
         "graph", "request", "Which studio made One Piece?"
     )  # fmt: skip
+
+
+def test_a_question_that_stands_alone_is_never_rewritten_from_an_earlier_answer() -> None:
+    question = "Who was the series director of the series Dragon Ball GT is a sequel to?"
+    reply = {"mode": "rag", "reason": "One fact.",
+             "question": "Who was the series director of Dragon Ball Z?"}  # fmt: skip
+    history = [{"question": question, "answer": "Dragon Ball GT is a sequel to Dragon Ball Z."}]
+    chat = FakeChat([json.dumps(reply)])
+    route = choose_route(_models(chat), question, history=history)  # type: ignore[arg-type]
+    assert route.question == question
+    # ... and it is routed without the conversation, like a first question.
+    assert "(none: this is the first question)" in chat.calls[0][0][0]["content"]
+
+
+@pytest.mark.parametrize(
+    ("question", "refers"),
+    [
+        ("Who directed it?", True),
+        ("Which One Piece film did he also direct?", True),
+        ("And on aniSearch?", True),
+        ("Which studio animated the first one?", True),
+        ("The studio?", True),
+        ("Who was the series director of the series Dragon Ball GT is a sequel to?", False),
+        ("Who composed the music for Dragon Ball Z: Lord Slug?", False),
+        ("When did the Naruto TV series first air?", False),
+    ],
+)
+def test_only_a_question_that_points_back_may_be_rewritten(question: str, refers: bool) -> None:
+    from onramp_scraper.rag.router import refers_back
+
+    assert refers_back(question) is refers
 
 
 def test_without_the_model_a_follow_up_is_searched_as_asked() -> None:

@@ -14,7 +14,7 @@ Phase 2 answers questions about the pages the Phase 1 crawler collected from thr
 | Distance threshold | 0.60 cosine: all 10 off-topic questions refused without calling the answer model; none of the 30 evaluation questions refused; hybrid search's Recall@5 unchanged (88.5%) |
 | TOON | graph facts written as TOON tables take 26% fewer tokens, so 19% more facts fit in a prompt |
 | Cost | $0: about 4.2 hours of local embedding on 4 workers; 0.6 M Groq tokens for answers and graph extraction |
-| Tests | 931 unit, 190 integration (real PostgreSQL with pgvector, and Redis), 9 browser and 77 UI tests, all in CI |
+| Tests | 941 unit, 190 integration (real PostgreSQL with pgvector, and Redis), 9 browser and 77 UI tests, all in CI |
 
 ## 1. Architecture
 
@@ -170,7 +170,7 @@ flowchart LR
     M -->|"whole franchise,<br/>the collection"| GL["GraphRAG global"]
 ```
 
-**Routing.** The user does not choose a mode. A small, fast model reads each question (`prompts/route_question.md`). It returns the question rewritten to stand alone, `rag`, `graph` or `global`, and a one-sentence reason. Routing uses a different model from answering, so it does not spend the answer model's tokens a minute. If the call fails, a rule on the question's words decides. A site filter always means RAG. On the 30 evaluation questions, each pick was scored against the two full runs of section 9:
+**Routing.** The user does not choose a mode. A small, fast model reads each question (`prompts/route_question.md`). It returns the question rewritten to stand alone, `rag`, `graph` or `global`, and a one-sentence reason. Routing uses a different model from answering, so it does not spend the answer model's tokens a minute. If the call fails, a rule on the question's words decides. The same rule is a safety net: the small model is not steady on chains (the same two-hop question came back "rag" on one call and "graph" on the next), so when the words themselves chain a relation ("is a sequel to", "also directed") the graph is used whatever the model said. A site filter always means RAG. On the 30 evaluation questions, each pick was scored against the two full runs of section 9:
 
 | | single fact | multi-source | multi-hop | listing | unanswerable | answerable | all |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -181,7 +181,7 @@ flowchart LR
 
 Auto mode scores as well as GraphRAG while answering 73% of the questions on the faster RAG path (4 s against 16 s on average).
 
-**Follow-up questions.** The Ask page is a chat. It sends the last 3 exchanges with each question, each answer cut to 500 characters and stripped of its citations. The same route call rewrites the question, so the rewrite costs no extra model call. The prompt allows only what the conversation already says, and a question that stands alone comes back unchanged. The rewritten question is used for retrieval and for the answer, and the page shows "Read with the conversation as …" when it differs. Eight follow-up cases were run against the real route model (`scripts/eval/rewrite_eval.py`):
+**Follow-up questions.** The Ask page is a chat. It sends the last 3 exchanges with each question, each answer cut to 500 characters and stripped of its citations. The same route call rewrites the question, so the rewrite costs no extra model call. The prompt allows only what the conversation already says. The model sees the conversation only when the question points back at it (a pronoun, "and on aniSearch?", a very short question); a question that names its own subject is searched and routed as asked. Recording the demo showed why: with the conversation in view, the model replaced "the series Dragon Ball GT is a sequel to" with a name taken from the previous answer. The rewritten question is used for retrieval and for the answer, and the page shows "Read with the conversation as …" when it differs. Eight follow-up cases were run against the real route model (`scripts/eval/rewrite_eval.py`):
 
 | Case | Asked | Read as | |
 | --- | --- | --- | --- |
