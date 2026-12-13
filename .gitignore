@@ -18,5 +18,9 @@ backups/
 # Evaluation cache (answers and judge verdicts); results themselves are committed
 eval/results/cache/
 
-# The recorded demo video and its segments (scripts/video/)
-/video/
+# The demo video's working files (scripts/video/): only the video, its
+# subtitles and its transcript are kept.
+/video/*
+!/video/onramp-demo.mp4
+!/video/onramp-demo.srt
+!/video/TRANSCRIPT.md
