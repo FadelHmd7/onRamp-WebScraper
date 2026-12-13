@@ -214,9 +214,23 @@ def hybrid_search(
     limit: int = 10,
     candidates: int = CANDIDATES,
     max_per_site: int | None = None,
+    min_similarity: float | None = None,
+    stats: dict[str, Any] | None = None,
 ) -> list[Retrieved]:
+    """With ``min_similarity``, vector hits less similar than that are dropped
+    before fusion (the distance threshold); ``stats`` receives the best
+    similarity and how many were dropped."""
     keyword = keyword_hits(session, query, setting=setting, site=site, n=candidates)
     semantic = vector_hits(session, vector, setting=setting, site=site, n=candidates)
+    if stats is not None:
+        stats["best_similarity"] = round(semantic[0][1], 4) if semantic else None
+        stats["threshold"] = min_similarity
+        stats["below_threshold"] = 0
+    if min_similarity is not None:
+        close = [hit for hit in semantic if hit[1] >= min_similarity]
+        if stats is not None:
+            stats["below_threshold"] = len(semantic) - len(close)
+        semantic = close
     fused = fuse(keyword, semantic)
     if max_per_site is None:
         fused = fused[:limit]  # only these need their details

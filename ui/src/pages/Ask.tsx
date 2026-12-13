@@ -1,15 +1,18 @@
 // Ask questions as a chat: each answer comes only from the indexed pages, with
 // numbered citations. The backend chooses how to answer (RAG: the best-matching
 // chunks; GraphRAG: the knowledge graph's facts around the question's
-// entities), and the page shows that choice and every step as the worker
-// reports it (components/ask/Pipeline.tsx). Each question is answered on its
-// own (the model gets no earlier messages); the thread is kept for this
-// browser tab only, so it survives a visit to the graph and back.
+// entities; global: the community reports, for a whole franchise), and the
+// page shows that choice and every step as the worker reports it
+// (components/ask/Pipeline.tsx). The last few exchanges go with each question,
+// so a follow-up ("who directed it?") is rewritten to stand alone before the
+// search; the answer model itself sees only the sources. The thread is kept for
+// this browser tab only, so it survives a visit to the graph and back.
 
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { type AskAnswer, type AskCitation, type AskStep, type Site, api, ApiError } from "../api";
+import { historyOf } from "../components/ask/history";
 import { Pipeline } from "../components/ask/Pipeline";
 import { MODE_NAMES } from "../components/ask/walkLayout";
 import { Icon } from "../components/Icon";
@@ -53,9 +56,20 @@ const SUGGESTIONS: { label: string; question: string; hint: string }[] = [
     hint: "sequel, then director",
   },
   {
+    label: "Big picture",
+    question:
+      "Besides the four main franchises, what other groups of anime does the collection cover?",
+    hint: "community reports",
+  },
+  {
     label: "Not in the pages",
     question: "When was Akira Toriyama born?",
     hint: "should refuse",
+  },
+  {
+    label: "Off topic",
+    question: "What is the capital of France?",
+    hint: "too far: no model call",
   },
 ];
 
@@ -68,6 +82,7 @@ const REFUSALS: Record<string, string> = {
   no_sources: "No indexed passage matches this question.",
   uncited: "The passages found do not support an answer.",
   not_in_sources: "The passages found do not contain the answer.",
+  too_far: "Nothing in the crawled pages is close enough to this question to answer it.",
 };
 
 function loadTurns(): Turn[] {
@@ -133,6 +148,7 @@ export function Ask() {
     if (q.length < 3 || busy) return;
     const id = sentAt();
     const progressId = newProgressId();
+    const history = historyOf(turns);
     setTurns((all) => [
       ...all,
       {
@@ -152,6 +168,7 @@ export function Ask() {
         mode: "auto",
         site: askSite || undefined,
         progress_id: progressId,
+        history: history.length > 0 ? history : undefined,
       });
       update(id, { status: "done", answer, steps: undefined });
     } catch (err: unknown) {
@@ -255,9 +272,10 @@ export function Ask() {
             ))}
           </select>
           <p className="muted small composer-note" id="mode-note">
-            <Icon name="split" size={14} /> The backend chooses RAG or GraphRAG for each question
-            {site ? " (one site: always RAG)" : ""}, and shows its steps. Each question is answered
-            on its own.
+            <Icon name="split" size={14} /> The backend chooses RAG, GraphRAG or a global search for
+            each question
+            {site ? " (one site: always RAG)" : ""}, and shows its steps. A follow-up is read with
+            the last few messages.
           </p>
         </div>
       </form>
@@ -349,7 +367,12 @@ function TurnView({
         <div className="msg-body">
           {pending && (
             <>
-              <Pipeline steps={turn.steps ?? []} live startedAt={turn.startedAt} />
+              <Pipeline
+                steps={turn.steps ?? []}
+                live
+                startedAt={turn.startedAt}
+                asked={turn.question}
+              />
               <Typing startedAt={turn.startedAt} steps={turn.steps ?? []} />
             </>
           )}
@@ -362,7 +385,12 @@ function TurnView({
             </div>
           )}
           {turn.status === "done" && turn.answer && (
-            <AnswerView answer={turn.answer} turnId={turn.id} fresh={Boolean(turn.fresh)} />
+            <AnswerView
+              answer={turn.answer}
+              turnId={turn.id}
+              fresh={Boolean(turn.fresh)}
+              asked={turn.question}
+            />
           )}
         </div>
       </div>
@@ -398,15 +426,19 @@ function AnswerView({
   answer,
   turnId,
   fresh,
+  asked,
 }: {
   answer: AskAnswer;
   turnId: number;
   fresh: boolean;
+  asked: string;
 }) {
   const prefix = `t${turnId}`;
   return (
     <>
-      {answer.trace && answer.trace.length > 0 && <Replay answer={answer} open={fresh} />}
+      {answer.trace && answer.trace.length > 0 && (
+        <Replay answer={answer} open={fresh} asked={asked} />
+      )}
       {answer.refused ? (
         <div className="bubble bot-answer refused">
           <h3>Not in the sources</h3>
@@ -443,7 +475,7 @@ function AnswerView({
 }
 
 /** The steps of a finished answer, folded under one line; "Replay" plays them again. */
-function Replay({ answer, open }: { answer: AskAnswer; open: boolean }) {
+function Replay({ answer, open, asked }: { answer: AskAnswer; open: boolean; asked: string }) {
   const [run, setRun] = useState(0);
   const steps = answer.trace ?? [];
   const reason = answer.route?.reason;
@@ -457,7 +489,7 @@ function Replay({ answer, open }: { answer: AskAnswer; open: boolean }) {
         </span>
         <span className="muted small replay-count">{steps.length} steps</span>
       </summary>
-      <Pipeline key={run} steps={steps} live={false} />
+      <Pipeline key={run} steps={steps} live={false} asked={asked} />
       <button
         type="button"
         className="ghost small replay-button"

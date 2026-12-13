@@ -40,7 +40,7 @@ from onramp_testsite import app as testsite
 CRAWL_TABLES = (
     "kg_evidence, kg_edge, kg_alias, kg_node, kg_rejections, kg_extraction_cache, "
     "chunks, embedding_cache, links, document_versions, fetches, crawl_urls, dead_letters, "
-    "pages, crawls, model_calls"
+    "pages, crawls, model_calls, kg_community_member, kg_community"
 )
 
 

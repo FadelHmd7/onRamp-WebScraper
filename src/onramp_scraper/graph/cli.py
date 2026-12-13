@@ -8,6 +8,7 @@
     docker compose exec worker python -m onramp_scraper.graph.cli embed
     docker compose exec worker python -m onramp_scraper.graph.cli walk "question" [--depth 2]
     docker compose exec worker python -m onramp_scraper.graph.cli links [--drop]
+    docker compose exec worker python -m onramp_scraper.graph.cli communities [--reports 40]
 
 ``build`` writes the selector facts (no LLM) of every current version, in
 this process; running it again changes nothing. ``resolve`` applies the
@@ -19,6 +20,9 @@ the given pages, here and now; a second run makes no model call (the cache).
 ``embed`` gives every node without one an embedding of its name (for
 finding a question's entities); ``walk`` prints the subgraph a question gets.
 ``links`` adds the link-table edges (G9, graph/links.py); ``--drop`` removes them.
+``communities`` finds the graph's communities again and writes the reports of
+the largest ones that have none (C4, graph/communities.py); a report whose
+facts did not change is kept, so a second run makes no model call.
 """
 
 import argparse
@@ -187,6 +191,48 @@ def links(drop: bool) -> int:
     return 0
 
 
+def communities(reports: int, detect: bool) -> int:
+    from onramp_scraper.ai.errors import ModelError, ModelRateLimited
+    from onramp_scraper.ai.factory import build_client
+    from onramp_scraper.config import Settings
+    from onramp_scraper.graph.communities import missing_reports, rebuild, write_report
+
+    engine = get_engine()
+    sessions = sessionmaker(bind=engine)
+    if detect:
+        started = time.monotonic()
+        with sessions.begin() as session:
+            r = rebuild(session)
+        print(f"{r.communities} communities, {r.members} nodes in them, {r.reused} reports kept "
+              f"({time.monotonic() - started:.0f}s)", flush=True)  # fmt: skip
+    with sessions() as session:
+        todo = missing_reports(session, reports)
+    models = build_client(Settings(), engine=engine)
+    for i, community_id in enumerate(todo, 1):
+        for attempt in range(6):
+            try:
+                with sessions.begin() as session:
+                    row = write_report(session, models, community_id)
+                    print(f"{i}/{len(todo)} [{row.size}] {row.title}", flush=True)
+                break
+            except ModelRateLimited as exc:  # a minute's tokens: wait; the day's: stop
+                wait = exc.retry_after or 20.0
+                if wait > 300 or attempt == 5:
+                    print(f"stopped, the model's quota is spent: {str(exc)[:200]}")
+                    return 1
+                time.sleep(wait + 1)
+            except ModelError as exc:
+                print(f"community {community_id}: no report, {str(exc)[:200]}", flush=True)
+                break
+    return 0
+
+
+def community_counts() -> tuple[int, int]:
+    with sessionmaker(bind=get_engine())() as session:
+        row = session.execute(text("SELECT count(*), count(summary) FROM kg_community")).one()
+    return int(row[0]), int(row[1])
+
+
 def print_status() -> None:
     with sessionmaker(bind=get_engine())() as session:
         nodes = session.execute(
@@ -203,6 +249,8 @@ def print_status() -> None:
     print("edges:    " + ", ".join(f"{t} {n}" for t, n in edges))
     print("evidence: " + ", ".join(f"{s} {n}" for s, n in evidence))
     print(f"rejected LLM output: {rejected}")
+    groups, reported = community_counts()
+    print(f"communities: {groups}, {reported} with a report")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -224,7 +272,12 @@ def main(argv: list[str] | None = None) -> int:
     walk_.add_argument("--links", action="store_true", help="also walk link edges")
     links_ = commands.add_parser("links", help="add the link-table edges (G9)")
     links_.add_argument("--drop", action="store_true", help="remove them instead")
+    groups = commands.add_parser("communities", help="find communities, write their reports")
+    groups.add_argument("--reports", type=int, default=40, help="reports to write, at most")
+    groups.add_argument("--reports-only", action="store_true", help="do not detect again")
     args = parser.parse_args(argv)
+    if args.command == "communities":
+        return communities(args.reports, not args.reports_only)
     if args.command == "links":
         return links(args.drop)
     if args.command == "extract":

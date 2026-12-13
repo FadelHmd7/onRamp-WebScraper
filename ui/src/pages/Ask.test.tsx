@@ -188,4 +188,48 @@ describe("Ask", () => {
     expect(screen.getByText("Who directed Dragon Ball Z?")).toBeInTheDocument();
     expect(screen.getByText(/Daisuke Nishio directed it/)).toBeInTheDocument();
   });
+
+  it("sends the last exchanges so a follow-up is read in context", async () => {
+    let n = 0;
+    const api = fakeApi({
+      "/sites": SITES,
+      "POST /ask": () => {
+        n += 1;
+        if (n === 1) return [200, answer({ question: "Who directed Dragon Ball Z?" })];
+        const read = "Who composed the music of Dragon Ball Z?";
+        return [200, answer({
+          question: read, answer: "Shunsuke Kikuchi [1].",
+          route: { mode: "rag", reason: "One fact.", by: "model", model: "m", question: read },
+          trace: [{ step: "route", label: "Chose RAG", at_ms: 500,
+                    detail: { mode: "rag", reason: "One fact.", by: "model", model: "m",
+                              question: read } }],
+        })];
+      },
+    });
+    renderAt("/ask", <Ask />);
+    await ask("Who directed Dragon Ball Z?");
+    await screen.findByText(/Daisuke Nishio directed it/);
+    await ask("And the music?");
+    await screen.findByText(/Shunsuke Kikuchi/);
+    const bodies = api.calls.filter((c) => c.path === "/ask").map((c) => c.body as Record<string, unknown>);
+    expect(bodies[0]).not.toHaveProperty("history");
+    expect(bodies[1]!.history).toEqual([
+      { question: "Who directed Dragon Ball Z?", answer: "Daisuke Nishio directed it [1]." },
+    ]);
+    expect(screen.getByText("Who composed the music of Dragon Ball Z?")).toBeInTheDocument();
+  });
+
+  it("explains a question too far from every page", async () => {
+    fakeApi({
+      "/sites": SITES,
+      "POST /ask": answer({
+        answer: "Nothing in the crawled pages is close enough to this question to answer it.",
+        refused: true, refusal_reason: "too_far", citations: [], sources: [],
+      }),
+    });
+    renderAt("/ask", <Ask />);
+    await ask("What is the capital of France?");
+    expect(await screen.findByRole("heading", { name: "Not in the sources" })).toBeInTheDocument();
+    expect(screen.getByText(/close enough to this question/)).toBeInTheDocument();
+  });
 });

@@ -2,7 +2,11 @@
 
 import type { AskMode } from "../../api";
 
-export const MODE_NAMES: Record<AskMode, string> = { rag: "RAG", graph: "GraphRAG" };
+export const MODE_NAMES: Record<AskMode, string> = {
+  rag: "RAG",
+  graph: "GraphRAG",
+  global: "GraphRAG global",
+};
 
 export interface WalkEdge {
   id: number;

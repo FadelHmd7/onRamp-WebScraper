@@ -1,6 +1,6 @@
 # The course's lessons, and where this project applies them
 
-Each of the course's 16 handbooks was read in full and checked against the code on 12 December 2026 (tracker L1 and L2). For each lesson: where the project applies it, or why it does not. **Applied** means the code was read, not assumed. The gaps at the end are ranked; the two that were real bugs are already fixed.
+Each of the course's 16 handbooks was read in full and checked against the code on 12 December 2026 (tracker L1 and L2). For each lesson: where the project applies it, or why it does not. **Applied** means the code was read, not assumed. The gaps at the end are ranked; the two real bugs were fixed at once (G1, G2), and four more gaps on 13 December (G3, G5, G6, G8, tracker M7).
 
 ## The AI sessions
 
@@ -22,8 +22,8 @@ Each of the course's 16 handbooks was read in full and checked against the code 
 | Fact-check claims with a second model | A judge from another family (`qwen3.8-27b`) grades each answer against the expected answer and sources | Partly: answer-level, not claim by claim |
 | Static prompt content first, variable last (prompt caching) | Rules first, sources and question last | Applied |
 | Model size matched to the task | `gpt-oss-20b` routes, `gpt-oss-120b` answers and extracts | Applied |
-| Rewrite follow-up questions using the conversation | The Ask page looks like a chat, but each question is answered on its own | **Gap** (G3 below) |
-| A distance threshold, so weak context is not sent | No threshold; refusals come from the prompt rule and the citation check | **Gap**, accepted (G6) |
+| Rewrite follow-up questions using the conversation | The page sends the last 3 exchanges; the route call rewrites the question to stand alone before the search (`rag/router.py`) | Applied (G3, **fixed**) |
+| A distance threshold, so weak context is not sent | `MIN_SIMILARITY` 0.60 on the vector side: a question no chunk comes near is refused without calling the model; tuned on 30 + 10 questions (`scripts/eval/threshold.py`) | Applied (G6, **fixed**) |
 | Default to RAG; GraphRAG only where it demonstrably fails | Measured: GraphRAG wins multi-hop (38% → 62%), loses comparisons; the router sends 73% of questions to RAG | Applied |
 
 ### GraphRAG (session 18)
@@ -39,7 +39,7 @@ Each of the course's 16 handbooks was read in full and checked against the code 
 | One chunk per extraction call | Up to 3 small chunks per call (600 tokens in all); measured: 3 *long* lists in one call lost half the relations, so long chunks go alone | Partly, measured |
 | A strength score per relationship, shown to the user | No score: each fact carries its quoted evidence, shown in the graph view | Replaced by evidence |
 | Node summaries, embedded, to find start nodes | Node *names* are embedded (`graph/cli.py embed`); no LLM summaries | Partly |
-| Communities and community reports, global search for big-picture questions | Not built: the questions are about specific shows and people | **Gap**, out of scope (G8) |
+| Communities and community reports, global search for big-picture questions | Louvain communities over the work and people edges, one report per large community by a small model, and a `global` mode that answers from the closest reports (`graph/communities.py`) | Applied (G8, **fixed**) |
 | Local search: start nodes, then their neighbours, then their chunks | Start nodes by aliases and name vectors; walk 1–3 hops (2 by default); the facts' chunks added | Applied, deeper than one hop |
 | Run vector search and graph lookup together; or an LLM router | Graph facts plus hybrid search in one prompt; a router model chooses the mode (report section 8) | Applied |
 | Show which graph data was used | The answer's walk, its facts and each edge's evidence in the UI | Applied |
@@ -50,7 +50,7 @@ Each of the course's 16 handbooks was read in full and checked against the code 
 | --- | --- | --- |
 | Structured output: a schema, validated, invalid output handled | `ModelClient.complete_json`: JSON mode, the Pydantic schema in the prompt, validation, `InvalidModelOutput` with the raw text | Applied |
 | Set an output limit | `max_tokens` on every call (answer, extract 3,000, route 600) | Applied |
-| Low temperature for extraction, classification and factual answers | Provider default; `gpt-oss` is a reasoning model, run with `reasoning_effort: low` | **Gap** (G5) |
+| Low temperature for extraction, classification and factual answers | A temperature per role (`MODEL_TEMPERATURE`): 0 for answers, extraction, routing and judging, 0.2 for community reports | Applied (G5, **fixed**) |
 | Estimate tokens; send only relevant context | `count_tokens`; graph prompts capped at 3,000 tokens of facts, 4,500 of sources; TOON saves 26% on facts | Applied |
 | Output tokens cost more; check current prices | Ledger of every call (`model_calls`); paid-tier price checked and dated (report section 4) | Applied |
 | Embeddings: meaning as vectors, close = related | The base of the vector search and of entity finding | Applied |
@@ -93,10 +93,10 @@ Each of the course's 16 handbooks was read in full and checked against the code 
 | --- | --- | --- | --- |
 | G1 | The API kept a database connection, idle in a transaction, while `/ask` waited up to 180 s for a worker; about 15 waiting questions would empty the pool and stall the dashboard | Reliability: no network wait inside a transaction | **Fixed**: `api/deps.py: current_user` gives the connection back; a test proves it (and fails without the fix) |
 | G2 | nginx gave up after its default 60 s while the API waits up to 180 s: a slow first answer through the UI on :9070 was a 504 | Reliability: outer timeouts longer than inner ones | **Fixed**: `proxy_read_timeout 200s` in `ui/nginx.conf` |
-| G3 | Follow-up questions ("and who directed it?") are not rewritten with the conversation | RAG: question rewriting | To decide: the route call could return a standalone question at no extra call |
+| G3 | Follow-up questions ("and who directed it?") are not rewritten with the conversation | RAG: question rewriting | **Fixed**: the route call returns a standalone question too, at no extra call; checked on 8 follow-ups (`scripts/eval/rewrite_eval.py`) |
 | G4 | The login token is kept in `sessionStorage`, and login and `/ask` have no rate limit | React and Auth: HttpOnly cookies; rate-limit sensitive endpoints | To decide: medium effort; mitigated by no raw-HTML rendering |
-| G5 | No temperature set for extraction, routing and judging | LLM Fundamentals: low temperature for extraction and factual answers | To decide: would need the evaluation re-run; may explain the judge's varying verdicts (report section 8) |
-| G6 | No vector distance threshold | RAG: distance threshold | Accepted: hybrid search ranks by rank, not distance, and the prompt and citation check refused all 4 unanswerable questions |
+| G5 | No temperature set for extraction, routing and judging | LLM Fundamentals: low temperature for extraction and factual answers | **Fixed**: a temperature per role, sent with every request (`ai/factory.py: role_options`) |
+| G6 | No vector distance threshold | RAG: distance threshold | **Fixed**: 0.60, between the lowest answerable question (0.611) and the highest off-topic one (0.596); Recall@5 unchanged |
 | G7 | `kg_evidence.version_id` and `kg_evidence.chunk_id` have no index | Data: index foreign keys yourself | To decide: small migration, to confirm with EXPLAIN |
-| G8 | No communities or global search | GraphRAG: big-picture questions | Out of scope: the questions are about specific works and people |
+| G8 | No communities or global search | GraphRAG: big-picture questions | **Fixed**: `graph/communities.py`, `/ask` mode `global` |
 | G9 | Base images not pinned by digest; the UI's nginx master runs as root | Docker: pin digests, non-root | To decide: small |

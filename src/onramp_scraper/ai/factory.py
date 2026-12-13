@@ -67,7 +67,23 @@ def role_models(settings: Settings) -> dict[Role, str]:
         "extract": settings.extract_model,
         "judge": settings.judge_model,
         "route": settings.route_model,
+        "summarize": settings.summarize_model,
     }
+
+
+def role_options(settings: Settings) -> dict[Role, dict[str, Any]]:
+    """Extra request fields per role: the role's temperature, then its *_OPTIONS."""
+    extra: dict[Role, dict[str, Any]] = {
+        "extract": settings.extract_options, "route": settings.route_options,
+        "summarize": settings.summarize_options,
+    }  # fmt: skip
+    options: dict[Role, dict[str, Any]] = {}
+    for role in ROLES:
+        fields: dict[str, Any] = {}
+        if role in settings.model_temperature:
+            fields["temperature"] = settings.model_temperature[role]
+        options[role] = {**fields, **extra.get(role, {})}
+    return options
 
 
 def build_client(
@@ -76,8 +92,8 @@ def build_client(
     """With ``engine``, calls are recorded in ``model_calls``; with ``redis``,
     every worker shares the providers' rate limits."""
     models = role_models(settings)
-    options = {"extract": settings.extract_options, "route": settings.route_options}
-    chats = {role: build_chat(settings, models[role], options.get(role)) for role in ROLES}
+    options = role_options(settings)
+    chats = {role: build_chat(settings, models[role], options[role]) for role in ROLES}
     ledger: Ledger = DbLedger(engine) if engine is not None else MemoryLedger()
     return ModelClient(
         chats,

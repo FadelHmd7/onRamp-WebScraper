@@ -3489,11 +3489,15 @@ dl.figures {
   color: var(--dlq);
 }
 
+.chose-global .route-name {
+  color: var(--done);
+}
+
 .route-switch {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  max-width: 460px;
+  grid-template-columns: repeat(3, 1fr);
+  max-width: 640px;
   padding: 4px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -3529,7 +3533,7 @@ dl.figures {
   top: 4px;
   bottom: 4px;
   left: 4px;
-  width: calc(50% - 4px);
+  width: calc((100% - 8px) / 3);
   border-radius: 999px;
   background: var(--surface);
   box-shadow: var(--shadow);
@@ -3541,7 +3545,8 @@ dl.figures {
 }
 
 .chose-rag .route-option.rag,
-.chose-graph .route-option.graph {
+.chose-graph .route-option.graph,
+.chose-global .route-option.global {
   color: var(--ink);
 }
 
@@ -3558,6 +3563,15 @@ dl.figures {
   color: var(--dlq);
 }
 
+.chose-global .route-thumb {
+  transform: translateX(200%);
+  border: 1px solid color-mix(in srgb, var(--done) 45%, transparent);
+}
+
+.chose-global .route-option.global .icon {
+  color: var(--done);
+}
+
 .chose-rag .route-option.rag .icon {
   color: var(--blue);
 }
@@ -3567,7 +3581,7 @@ dl.figures {
     transform: translateX(0);
   }
   to {
-    transform: translateX(100%);
+    transform: translateX(200%);
   }
 }
 
@@ -3632,6 +3646,20 @@ dl.figures {
 
 .pipe-step.waiting {
   opacity: 0.42;
+}
+
+/* A step the answer never needed: a question too far from every passage stops early. */
+.pipe-step.skipped {
+  opacity: 0.32;
+}
+
+.pipe-step.skipped .pipe-explain {
+  display: none;
+}
+
+.route-read-as {
+  margin: 0;
+  font-size: 0.9rem;
 }
 
 .pipe-dot {

@@ -326,3 +326,40 @@ def test_ask_can_rerank_the_fused_candidates(
     scores = [s["rerank_score"] for s in ranked["sources"]]
     assert scores == sorted(scores, reverse=True) and scores[0] > 0
     assert ranked["sources"][0]["url"] == "https://example/anisearch/zoro"
+
+
+# ---------------------------------------------------------------- distance threshold (C3)
+
+
+def test_the_threshold_drops_far_chunks_and_reports_the_best(
+    sessions: sessionmaker[Session], models: ModelClient, indexed: dict[str, int]
+) -> None:
+    query = "captain of the pirates"
+    stats: dict[str, object] = {}
+    with sessions.begin() as session:
+        vector = models.embed_query(query)
+        open_ = hybrid_search(session, query, vector, setting="small", limit=10)
+        closed = hybrid_search(session, query, vector, setting="small", limit=10,
+                               min_similarity=0.3, stats=stats)  # fmt: skip
+    best = max(r.vector_score or 0 for r in open_)
+    assert stats["best_similarity"] == pytest.approx(best, abs=1e-3)
+    assert stats["threshold"] == 0.3 and stats["below_threshold"] >= 1
+    assert all(r.vector_rank is None or (r.vector_score or 0) >= 0.3 for r in closed)
+    assert closed[0].url.endswith("/luffy")
+
+
+def test_a_question_nothing_is_close_to_is_refused_without_the_model(
+    sessions: sessionmaker[Session], models: ModelClient, indexed: dict[str, int]
+) -> None:
+    from onramp_scraper.rag.answer import ask
+
+    chat = FakeChat([])  # any call would fail: no reply left
+    asking = ModelClient({"answer": chat}, SynonymEmbedder(), MemoryLedger())
+    with sessions.begin() as session:
+        answer = ask(session, asking, "What is the boiling point of water at sea level?",
+                     setting="small", min_similarity=0.5)  # fmt: skip
+        near = ask(session, asking, "Who is the captain of the crew?", setting="small",
+                   min_similarity=0.99)  # fmt: skip
+    assert answer.refused and answer.refusal_reason == "too_far" and answer.citations == []
+    assert near.refusal_reason == "too_far"  # a threshold of 0.99 refuses everything
+    assert chat.calls == []

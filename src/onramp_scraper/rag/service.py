@@ -7,8 +7,10 @@ for its result (Redis result backend); a worker runs the same code as
 
 Results travel as plain JSON dicts, the shape of the API's response models.
 
-Every ``ask`` first chooses RAG or GraphRAG (``rag/router.py``, unless the
-request forces one) and records its steps (``rag/trace.py``). With a
+Every ``ask`` first chooses RAG, GraphRAG's walk or its global search over
+community reports (``rag/router.py``, unless the request forces one), rewriting
+a follow-up question with the conversation the page sends, and records its
+steps (``rag/trace.py``). With a
 ``progress_id`` in the request and a progress store (Redis on the worker), each
 step is also stored as it happens, for ``GET /ask/progress/{id}``.
 """
@@ -85,9 +87,11 @@ def answer_dict(answer: Answer, mode: str) -> dict[str, Any]:
     }
 
 
+MODE_LABELS = {"rag": "RAG", "graph": "GraphRAG", "global": "GraphRAG global search"}
+
+
 def route_label(route: Route) -> str:
-    name = "GraphRAG" if route.mode == "graph" else "RAG"
-    return f"Chose {name}"
+    return f"Chose {MODE_LABELS[route.mode]}"
 
 
 class LocalQueryRunner:
@@ -100,11 +104,15 @@ class LocalQueryRunner:
         setting: str = "small",
         *,
         progress_store: ListStore | None = None,
+        min_similarity: float | None = None,
     ) -> None:
         self._sessions = sessions
         self._models = models
         self._setting = setting
         self._store = progress_store
+        # The distance threshold (C3): calibrated for the real embedding model,
+        # so it is passed in from settings, not assumed for every embedder.
+        self._min_similarity = min_similarity
 
     def embed_query(self, query: str) -> list[float]:
         return self._models.embed_query(query)
@@ -121,10 +129,15 @@ class LocalQueryRunner:
             request["question"],
             mode=request.get("mode") or "auto",
             site=request.get("site"),
+            history=request.get("history") or (),
         )
         trace.step("route", route_label(route), **route.as_dict())
+        # The standalone question is the one searched for and answered.
+        request = {**request, "question": route.question or request["question"]}
         if route.mode == "graph":
             result = self._ask_graph(request, trace)
+        elif route.mode == "global":
+            result = self._ask_global(request, trace)
         else:
             result = self._ask_rag(request, trace)
         return {**result, "route": route.as_dict(), "trace": trace.steps}
@@ -140,6 +153,7 @@ class LocalQueryRunner:
                     site=request.get("site"),
                     top_k=request.get("top_k", 8),
                     rerank_pool=RERANK_POOL if request.get("rerank") else None,
+                    min_similarity=self._min_similarity,
                     trace=trace,
                 )
         except ModelError as exc:
@@ -159,11 +173,26 @@ class LocalQueryRunner:
                     top_k=request.get("top_k", 8),
                     depth=request.get("depth", 2),
                     links=bool(request.get("links", False)),
+                    min_similarity=self._min_similarity,
                     trace=trace,
                 )
         except ModelError as exc:
             raise QueryUnavailable(f"the model failed: {exc}") from exc
         return {**answer_dict(found.answer, "graph"), "subgraph": found.subgraph.as_dict()}
+
+    def _ask_global(self, request: Mapping[str, Any], trace: Trace) -> dict[str, Any]:
+        from onramp_scraper.graph.communities import ask_global
+
+        try:
+            with self._sessions.begin() as session:
+                answer = ask_global(
+                    session, self._models, request["question"],
+                    top_k=request.get("top_k", 8), min_similarity=self._min_similarity,
+                    trace=trace,
+                )  # fmt: skip
+        except ModelError as exc:
+            raise QueryUnavailable(f"the model failed: {exc}") from exc
+        return answer_dict(answer, "global")
 
 
 class CeleryQueryRunner:

@@ -31,8 +31,8 @@ from onramp_scraper.ai.errors import (
 from onramp_scraper.ai.ledger import CallRecord, Ledger
 from onramp_scraper.ai.rerank import Reranker
 
-Role = Literal["answer", "extract", "judge", "route"]
-ROLES: tuple[Role, ...] = ("answer", "extract", "judge", "route")
+Role = Literal["answer", "extract", "judge", "route", "summarize"]
+ROLES: tuple[Role, ...] = ("answer", "extract", "judge", "route", "summarize")
 
 
 class Limiter(Protocol):

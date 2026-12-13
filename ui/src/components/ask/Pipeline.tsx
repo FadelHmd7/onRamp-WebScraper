@@ -3,7 +3,9 @@
 // While the worker answers, the steps arrive from GET /ask/progress/{id} and
 // light up one by one; the next expected step pulses. Afterwards the same
 // steps come with the answer (`trace`) and can be replayed. RAG shows its two
-// searches merging; GraphRAG shows the walk, hop by hop (HopWalk).
+// searches merging; GraphRAG shows the walk, hop by hop (HopWalk); global
+// search shows the community reports it ranked. A question too far from every
+// passage stops after the search: the steps it skipped are greyed out.
 
 import { type CSSProperties, useEffect, useState } from "react";
 
@@ -15,6 +17,7 @@ import { MODE_NAMES, type WalkHop } from "./walkLayout";
 const ORDER: Record<AskMode, string[]> = {
   rag: ["embed", "search", "fuse", "prompt", "answer", "cite"],
   graph: ["embed", "entities", "walk", "facts", "search", "prompt", "answer", "cite"],
+  global: ["embed", "communities", "prompt", "answer", "cite"],
 };
 
 interface StepInfo {
@@ -60,6 +63,12 @@ const INFO: Record<string, StepInfo> = {
     explain:
       "Each page's facts become one table: the field names once, then one row per fact, with only the part of the quote the row does not already say. Fewer tokens, so more facts fit in the prompt.",
   },
+  communities: {
+    title: "Rank the community reports",
+    icon: "layers",
+    explain:
+      "Louvain grouped the graph into communities (a franchise, a studio's works), and a model wrote a short report on each, once. The reports closest to the question in meaning become the sources.",
+  },
   prompt: {
     title: "Number the sources",
     icon: "list",
@@ -98,11 +107,14 @@ export function Pipeline({
   steps,
   live,
   startedAt,
+  asked,
 }: {
   steps: AskStep[];
   /** True while the worker is still answering: the next step pulses. */
   live: boolean;
   startedAt?: number;
+  /** The question as typed, to show when a follow-up was read differently. */
+  asked?: string;
 }) {
   const route = steps.find((s) => s.step === "route");
   const mode = (route?.detail.mode as AskMode | undefined) ?? null;
@@ -114,12 +126,12 @@ export function Pipeline({
       className={`pipeline ${live ? "is-live" : "is-replay"}`}
       aria-label="How this answer is made"
     >
-      <RouteCard step={route} live={live} startedAt={startedAt} />
+      <RouteCard step={route} live={live} startedAt={startedAt} asked={asked} />
       {mode && (
         <ol className="pipe-steps">
           {order.map((name, i) => {
             const step = done.get(name);
-            const state = step ? "done" : name === next ? "active" : "waiting";
+            const state = step ? "done" : !live ? "skipped" : name === next ? "active" : "waiting";
             const info =
               (name === "search" && mode === "graph" ? GRAPH_SEARCH : INFO[name]) ?? INFO.answer!;
             return (
@@ -142,6 +154,7 @@ export function Pipeline({
                       </span>
                     )}
                     {state === "waiting" && <span className="visually-hidden">waiting</span>}
+                    {state === "skipped" && <span className="visually-hidden">not needed</span>}
                   </p>
                   <p className="pipe-explain">{info.explain}</p>
                   {step && <Figure step={step} mode={mode} all={done} />}
@@ -169,14 +182,18 @@ function RouteCard({
   step,
   live,
   startedAt,
+  asked,
 }: {
   step?: AskStep;
   live: boolean;
   startedAt?: number;
+  asked?: string;
 }) {
   const mode = step?.detail.mode as AskMode | undefined;
   const by = step?.detail.by as string | undefined;
   const model = step?.detail.model as string | null | undefined;
+  const readAs = typeof step?.detail.question === "string" ? step.detail.question : "";
+  const rewritten = Boolean(asked && readAs && readAs.trim() !== asked.trim());
   return (
     <div className={`route-card ${mode ? `chose-${mode}` : "deciding"}`}>
       <p className="route-title">
@@ -198,6 +215,10 @@ function RouteCard({
           <Icon name="graph" size={14} /> GraphRAG
           <small>facts, hop by hop</small>
         </span>
+        <span className="route-option global">
+          <Icon name="layers" size={14} /> Global
+          <small>community reports</small>
+        </span>
         <span className="route-thumb" />
       </div>
       {step && (
@@ -210,6 +231,11 @@ function RouteCard({
                 ? "Chosen in the request."
                 : "Decided by a rule."}
           </span>
+        </p>
+      )}
+      {rewritten && (
+        <p className="route-read-as">
+          <span className="muted">Read with the conversation as:</span> <q>{readAs}</q>
         </p>
       )}
     </div>
@@ -327,6 +353,24 @@ function Figure({ step, mode, all }: { step: AskStep; mode: AskMode; all: Map<st
           {Boolean(d.refused) && <span className="chip warn">said the sources lack it</span>}
         </p>
       );
+    case "communities": {
+      const top = (d.top as { title: string; similarity: number }[] | undefined) ?? [];
+      return (
+        <div className="fig">
+          <p className="fig fig-line small">
+            <span className="chip strong">
+              {num(d.kept)} of {num(d.reports)} reports
+            </span>
+            {top.slice(0, 5).map((r, i) => (
+              <span key={r.title} className="chip" style={{ "--j": i } as CSSProperties}>
+                {r.title} <small>{r.similarity.toFixed(2)}</small>
+              </span>
+            ))}
+          </p>
+          <Threshold detail={d} />
+        </div>
+      );
+    }
     case "cite":
       return (
         <p className="fig fig-line small">
@@ -338,6 +382,27 @@ function Figure({ step, mode, all }: { step: AskStep; mode: AskMode; all: Map<st
     default:
       return null;
   }
+}
+
+/** The distance threshold: how close the best passage came, and what was dropped. */
+function Threshold({ detail }: { detail: Record<string, unknown> }) {
+  if (typeof detail.threshold !== "number") return null;
+  const best = typeof detail.best_similarity === "number" ? detail.best_similarity : null;
+  const far = best === null || best < detail.threshold;
+  return (
+    <p className="fig-line small threshold">
+      <span className={`chip ${far ? "warn" : "ok"}`}>
+        closest {best === null ? "none" : best.toFixed(2)} · threshold {detail.threshold.toFixed(2)}
+      </span>
+      {far ? (
+        <span className="muted">too far from every source: refused without asking the model</span>
+      ) : (
+        num(detail.below_threshold) > 0 && (
+          <span className="muted">{num(detail.below_threshold)} below it dropped</span>
+        )
+      )}
+    </p>
+  );
 }
 
 function TokenBar({
@@ -404,6 +469,7 @@ function SearchLanes({
         {num(detail.both)} found by both
         {graph ? ", added after the graph facts" : ""}
       </p>
+      <Threshold detail={detail} />
     </div>
   );
 }

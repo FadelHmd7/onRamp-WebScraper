@@ -205,7 +205,14 @@ export interface RawPage {
 
 // ---- Phase 2: answers, the knowledge graph, indexing
 
-export type AskMode = "rag" | "graph";
+/** global: GraphRAG over the community reports, for questions about a whole franchise. */
+export type AskMode = "rag" | "graph" | "global";
+
+/** An earlier exchange, sent so a follow-up question can be read in context. */
+export interface AskTurn {
+  question: string;
+  answer: string;
+}
 
 /** How the backend chose RAG or GraphRAG for a question. */
 export interface AskRoute {
@@ -214,6 +221,8 @@ export interface AskRoute {
   /** model: the route model chose; rule: the fallback rule; request: the request named it. */
   by: "model" | "rule" | "request";
   model: string | null;
+  /** The question as searched: a follow-up rewritten to stand alone. */
+  question?: string;
 }
 
 /** One step of an answer, as the worker recorded it. */
@@ -277,7 +286,7 @@ export interface AskAnswer {
   mode: AskMode;
   answer: string;
   refused: boolean;
-  refusal_reason: "no_sources" | "not_in_sources" | "uncited" | null;
+  refusal_reason: "no_sources" | "not_in_sources" | "uncited" | "too_far" | null;
   citations: AskCitation[];
   sources: AskSource[];
   dropped_citations: number[];
@@ -470,6 +479,7 @@ export const api = {
     progress_id?: string;
     top_k?: number;
     depth?: number;
+    history?: AskTurn[];
   }) => request<AskAnswer>("/ask", { method: "POST", body }),
   askProgress: (progressId: string) =>
     request<{ progress_id: string; steps: AskStep[] }>(`/ask/progress/${progressId}`),

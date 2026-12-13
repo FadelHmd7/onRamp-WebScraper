@@ -103,13 +103,27 @@ def search_hybrid(
 # ---------------------------------------------------------------- /ask
 
 
+class AskTurn(BaseModel):
+    """An earlier exchange of the conversation, so a follow-up can be read in context."""
+
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(max_length=4000)
+
+
 class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=500)
-    mode: Literal["auto", "rag", "graph"] = Field(
+    mode: Literal["auto", "rag", "graph", "global"] = Field(
         "auto",
-        description="auto: a model chooses rag or graph from the question (the response's "
-        "`route` says which and why); rag: hybrid retrieval over chunks; graph: the knowledge "
-        "graph's facts around the question's entities, with their evidence, then hybrid retrieval",
+        description="auto: a model chooses from the question (the response's `route` says "
+        "which and why); rag: hybrid retrieval over chunks; graph: the knowledge graph's facts "
+        "around the question's entities, with their evidence, then hybrid retrieval; global: "
+        "the reports of the graph's communities, for big-picture questions",
+    )
+    history: list[AskTurn] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Earlier turns, oldest first: a follow-up question is rewritten to stand "
+        "alone before the search (the last 3 turns are used)",
     )
     progress_id: str | None = Field(
         None,
@@ -190,8 +204,11 @@ class Subgraph(BaseModel):
 
 
 class AskRoute(BaseModel):
-    mode: Literal["rag", "graph"] = Field(description="The way the question was answered")
+    mode: Literal["rag", "graph", "global"] = Field(description="The way it was answered")
     reason: str = Field(description="Why, in one sentence")
+    question: str = Field(
+        "", description="The question as searched: a follow-up rewritten to stand alone"
+    )
     by: Literal["model", "rule", "request"] = Field(
         description="model: the route model chose; rule: the fallback rule (no route model, "
         "it failed, or a site filter); request: the request named the mode"
@@ -215,10 +232,10 @@ class AskProgress(BaseModel):
 
 class AskResponse(BaseModel):
     question: str
-    mode: str = Field(description="rag or graph: the way it was answered")
+    mode: str = Field(description="rag, graph or global: the way it was answered")
     answer: str
     refused: bool = Field(description="True when the sources do not contain the answer")
-    refusal_reason: Literal["no_sources", "not_in_sources", "uncited"] | None
+    refusal_reason: Literal["no_sources", "not_in_sources", "uncited", "too_far"] | None
     citations: list[AskCitation]
     sources: list[AskSource] = Field(description="Every chunk the model was given")
     dropped_citations: list[int] = Field(description="Cited numbers that matched no source")

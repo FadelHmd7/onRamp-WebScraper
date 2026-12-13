@@ -19,7 +19,7 @@
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -42,9 +42,10 @@ SNIPPET_CHARS = 300
 # A run of citations, such as " [1]", " [2][4]" or " [1, 3]", with its leading space.
 _CITATION = re.compile(r"\s?(?:\[\d+(?:\s*,\s*\d+)*\])+")
 
-RefusalReason = Literal["no_sources", "not_in_sources", "uncited"]
+RefusalReason = Literal["no_sources", "not_in_sources", "uncited", "too_far"]
 REFUSALS: dict[RefusalReason, str] = {
     "no_sources": "No indexed passage matches this question.",
+    "too_far": "Nothing in the crawled pages is close enough to this question to answer it.",
     "not_in_sources": "",  # the model's own explanation is kept
     "uncited": "The sources found do not support an answer to this question.",
 }
@@ -203,6 +204,35 @@ def answer_from_sources(
     return done(text, False, None, citations=citations, dropped=dropped)
 
 
+def too_far(stats: dict[str, Any]) -> bool:
+    """Nothing passed the distance threshold: no chunk means what the question asks."""
+    threshold = stats.get("threshold")
+    best = stats.get("best_similarity")
+    return threshold is not None and (best is None or best < threshold)
+
+
+def refuse_too_far(
+    models: ModelClient,
+    question: str,
+    sources: list[Retrieved],
+    stats: dict[str, Any],
+    *,
+    started: float,
+    trace: Trace,
+) -> Answer:
+    """The answer for a question nothing is close to: no model call, so no tokens."""
+    trace.step(
+        "cite", "Nothing close enough: refused without asking the model", refused=True,
+        kept=0, dropped=0, best_similarity=stats.get("best_similarity"),
+        threshold=stats.get("threshold"),
+    )  # fmt: skip
+    return Answer(
+        question=question, text=REFUSALS["too_far"], refused=True, refusal_reason="too_far",
+        citations=[], sources=[], model=models.model_for("answer"),
+        elapsed_ms=round((time.monotonic() - started) * 1000), dropped_citations=[],
+    )  # fmt: skip
+
+
 def site_quota(top_k: int) -> int:
     """At most half the sources from one site (while others have any): room to compare."""
     return max(1, -(-top_k // 2))
@@ -217,12 +247,15 @@ def ask(
     site: str | None = None,
     top_k: int = 8,
     rerank_pool: int | None = None,
+    min_similarity: float | None = None,
     trace: Trace | None = None,
 ) -> Answer:
     """Retrieve, then answer. Runs on a worker (the embedding and the LLM call).
 
     With ``rerank_pool`` (R8), the fused top ``rerank_pool`` chunks are re-ordered
     by the cross-encoder first, then the per-site quota picks ``top_k`` of them.
+    With ``min_similarity`` (C3), a question whose best chunk is less similar
+    than that is refused without calling the answer model.
     """
     started = time.monotonic()
     trace = trace or Trace()
@@ -230,15 +263,20 @@ def ask(
     trace.step("embed", "Turned the question into a vector",
                dimensions=len(vector), model=models.embedding_model)  # fmt: skip
     quota = site_quota(top_k)
+    stats: dict[str, Any] = {}
     if rerank_pool:
         pool = hybrid_search(session, question, vector, setting=setting, site=site,
-                             limit=max(rerank_pool, top_k))  # fmt: skip
+                             limit=max(rerank_pool, top_k), min_similarity=min_similarity,
+                             stats=stats)  # fmt: skip
         sources = cap_per_site(rerank(models, question, pool), top_k, quota)
     else:
         sources = hybrid_search(session, question, vector, setting=setting, site=site,
-                                limit=top_k, max_per_site=quota)  # fmt: skip
+                                limit=top_k, max_per_site=quota, min_similarity=min_similarity,
+                                stats=stats)  # fmt: skip
     detail = search_detail(sources)
-    trace.step("search", "Searched the chunks by keywords and by meaning", **detail)
+    trace.step("search", "Searched the chunks by keywords and by meaning", **detail, **stats)
+    if too_far(stats):
+        return refuse_too_far(models, question, sources, stats, started=started, trace=trace)
     trace.step(
         "fuse", f"Fused both rankings and kept {len(sources)} sources",
         kept=len(sources), per_site=quota, rrf_k=RRF_K, reranked=bool(rerank_pool),

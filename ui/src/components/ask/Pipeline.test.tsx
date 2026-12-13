@@ -147,4 +147,53 @@ describe("Pipeline", () => {
       ["Dragon Ball Z", "Daisuke Nishio"],
     ]);
   });
+
+  it("shows the community reports of a global search and its threshold", () => {
+    const route: AskStep = {
+      step: "route",
+      label: "Chose GraphRAG global search",
+      at_ms: 600,
+      detail: { mode: "global", reason: "The whole franchise.", by: "model", model: "m",
+                question: "What does the Naruto franchise consist of?" },
+    };
+    const ranked: AskStep = {
+      step: "communities",
+      label: "Ranked 40 community reports and kept 6",
+      at_ms: 900,
+      detail: { reports: 40, kept: 6, best_similarity: 0.74, threshold: 0.6, below_threshold: 2,
+                top: [{ title: "Naruto Franchise", similarity: 0.74 }] },
+    };
+    render(<Pipeline steps={[route, ranked]} live={false} asked="What does it consist of?" />);
+    expect(screen.getByText("Rank the community reports")).toBeInTheDocument();
+    expect(screen.getByText("6 of 40 reports")).toBeInTheDocument();
+    expect(screen.getByText(/Naruto Franchise/)).toBeInTheDocument();
+    expect(screen.getByText(/closest 0.74 · threshold 0.60/)).toBeInTheDocument();
+    expect(screen.getByText("2 below it dropped")).toBeInTheDocument();
+    expect(screen.getByText(/Read with the conversation as/)).toBeInTheDocument();
+    expect(screen.getByText("What does the Naruto franchise consist of?")).toBeInTheDocument();
+  });
+
+  it("greys out the steps a question too far from every source never needed", () => {
+    const route: AskStep = {
+      step: "route", label: "Chose RAG", at_ms: 500,
+      detail: { mode: "rag", reason: "One fact.", by: "rule", model: null,
+                question: "What is the capital of France?" },
+    };
+    const search: AskStep = {
+      step: "search", label: "Searched", at_ms: 700,
+      detail: { keyword: 0, vector: 0, both: 0, top: [], best_similarity: 0.52, threshold: 0.6,
+                below_threshold: 8 },
+    };
+    const cite: AskStep = {
+      step: "cite", label: "Nothing close enough", at_ms: 710,
+      detail: { refused: true, kept: 0, dropped: 0 },
+    };
+    const embed: AskStep = { step: "embed", label: "Embedded", at_ms: 600, detail: { dimensions: 384 } };
+    const steps = [route, embed, search, cite];
+    render(<Pipeline steps={steps} live={false} asked="What is the capital of France?" />);
+    expect(screen.getByText(/closest 0.52 · threshold 0.60/)).toBeInTheDocument();
+    expect(screen.getByText(/refused without asking the model/)).toBeInTheDocument();
+    expect(screen.getAllByText("not needed")).toHaveLength(3); // fuse, prompt, answer
+    expect(screen.queryByText(/Read with the conversation as/)).not.toBeInTheDocument();
+  });
 });

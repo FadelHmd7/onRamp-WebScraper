@@ -183,6 +183,7 @@ def query_runner() -> "LocalQueryRunner":
         ctx.models,
         settings.retrieval_setting,
         progress_store=Redis.from_url(settings.redis_url),  # the steps of each answer, live
+        min_similarity=settings.min_similarity,
     )
 
 

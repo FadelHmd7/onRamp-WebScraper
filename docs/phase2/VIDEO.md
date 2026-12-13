@@ -138,6 +138,8 @@ Expected: Daisuke Nishio, citing Dragon Ball Z's ANN page. It may add that ANN l
 
 **Say:** "None of the crawled pages gives a birth date, so it says so instead of answering from the model's memory: a grounded answer, even if the model happens to know the date."
 
+*Optional, if time allows (about 40 s, taken from scene 10):* ask "What is the capital of France?": the search step shows **closest 0.58 · threshold 0.60** and the answer is refused without calling the model (the distance threshold). Then pick the suggestion **Big picture** ("Besides the four main franchises, what other groups of anime does the collection cover?"): the switch slides to **Global** and the answer cites one community report per group, each with its studio. Then ask "When did Dragon Ball Z first air?" followed by "Who directed it?": the route card shows **Read with the conversation as: "Who directed Dragon Ball Z?"** (follow-up rewriting).
+
 **9. A changed page changes the answer (7:20–8:20).** Terminal:
 
 ```

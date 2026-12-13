@@ -50,6 +50,51 @@ def test_without_a_route_model_the_rule_decides() -> None:
     )
 
 
+def test_a_follow_up_is_rewritten_from_the_conversation() -> None:
+    reply = {"mode": "rag", "reason": "One fact.", "question": "Who directed Dragon Ball Z?"}
+    chat = FakeChat([json.dumps(reply)])
+    history = [{"question": "When did Dragon Ball Z first air?",
+                "answer": "Dragon Ball Z first aired on April 26, 1989 [1]."}]  # fmt: skip
+    route = choose_route(_models(chat), "Who directed it?", history=history)  # type: ignore[arg-type]
+    assert (route.mode, route.question) == ("rag", "Who directed Dragon Ball Z?")
+    prompt = chat.calls[0][0][0]["content"]
+    assert "User: When did Dragon Ball Z first air?" in prompt
+    assert "[1]" not in prompt  # citations mean nothing to the rewrite
+    assert prompt.rstrip().endswith("Latest question: Who directed it?")
+
+
+def test_the_first_question_is_kept_when_the_model_gives_no_rewrite() -> None:
+    chat = FakeChat([json.dumps({"mode": "graph", "reason": "A chain."})])
+    route = choose_route(_models(chat), "Who directed the sequel of Naruto?")
+    assert route.question == "Who directed the sequel of Naruto?"
+    assert "(none: this is the first question)" in chat.calls[0][0][0]["content"]
+
+
+def test_a_forced_mode_is_kept_but_its_follow_up_is_still_rewritten() -> None:
+    reply = {"mode": "rag", "reason": "x", "question": "Which studio made One Piece?"}
+    chat = FakeChat([json.dumps(reply)])
+    history = [{"question": "Tell me about One Piece.", "answer": "A long-running series."}]
+    route = choose_route(_models(chat), "Which studio made it?", mode="graph", history=history)  # type: ignore[arg-type]
+    assert (route.mode, route.by, route.question) == (
+        "graph", "request", "Which studio made One Piece?"
+    )  # fmt: skip
+
+
+def test_without_the_model_a_follow_up_is_searched_as_asked() -> None:
+    history = [{"question": "Tell me about Naruto.", "answer": "A ninja series."}]
+    route = choose_route(_models(None), "Who directed it?", history=history)  # type: ignore[arg-type]
+    assert (route.by, route.question) == ("rule", "Who directed it?")
+
+
+def test_only_the_last_turns_are_sent_and_long_answers_are_cut() -> None:
+    from onramp_scraper.rag.router import MAX_TURNS, conversation
+
+    history = [{"question": f"q{i}", "answer": "word " * 400} for i in range(6)]
+    text = conversation(history)  # type: ignore[arg-type]
+    assert text.count("User:") == MAX_TURNS and "q0" not in text and "q5" in text
+    assert all(len(line) < 520 for line in text.splitlines())
+
+
 @pytest.mark.parametrize(
     ("question", "mode"),
     [
@@ -61,6 +106,13 @@ def test_without_a_route_model_the_rule_decides() -> None:
         ("How many episodes does Naruto have on each site?", "rag"),
         ("Who directed Dragon Ball Super: Broly?", "rag"),
         ("When did the Naruto TV series first air?", "rag"),
+        ("What does the Naruto franchise consist of?", "global"),
+        ("Summarize the Dragon Ball franchise.", "global"),
+        ("Who are the key people behind Detective Conan overall?", "global"),
+        (
+            "Besides the four franchises, what other groups of anime does the collection cover?",
+            "global",
+        ),
     ],
 )
 def test_the_fallback_rule(question: str, mode: str) -> None:

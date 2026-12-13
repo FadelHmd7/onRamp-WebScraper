@@ -1,0 +1,416 @@
+{
+ "summary": {
+  "threshold": 0.6,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "answerable": 30,
+  "answerable_refused": 0,
+  "off_topic": 10,
+  "off_topic_refused": 10,
+  "lowest_answerable": 0.6107,
+  "highest_off_topic": 0.5958,
+  "recall5": 0.885,
+  "recall5_threshold": 0.885
+ },
+ "rows": [
+  {
+   "id": "S01",
+   "category": "single_fact",
+   "question": "Who composed the music for Dragon Ball Z: Lord Slug?",
+   "best_similarity": 0.6948,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 13
+  },
+  {
+   "id": "S02",
+   "category": "single_fact",
+   "question": "When did the Naruto TV series first air?",
+   "best_similarity": 0.7595,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S03",
+   "category": "single_fact",
+   "question": "Which studio animated the Case Closed (Detective Conan) TV series according to aniSearch?",
+   "best_similarity": 0.6788,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S04",
+   "category": "single_fact",
+   "question": "How long is Case Closed: The Phantom of Baker Street (movie 6)?",
+   "best_similarity": 0.803,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S05",
+   "category": "single_fact",
+   "question": "Who directed Dragon Ball Super: Broly?",
+   "best_similarity": 0.7224,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S06",
+   "category": "single_fact",
+   "question": "How many episodes does Dragon Ball GT have?",
+   "best_similarity": 0.842,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S07",
+   "category": "single_fact",
+   "question": "What score does AniChart give Naruto: Shippuuden?",
+   "best_similarity": 0.7488,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S08",
+   "category": "single_fact",
+   "question": "Which genres does ANN list for Dragon Ball Z: Fusion Reborn?",
+   "best_similarity": 0.768,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S09",
+   "category": "single_fact",
+   "question": "Who wrote the screenplay of One Piece Film Z?",
+   "best_similarity": 0.7382,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "S10",
+   "category": "single_fact",
+   "question": "In which season did Dragon Ball Daima start airing?",
+   "best_similarity": 0.7267,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M01",
+   "category": "multi_source",
+   "question": "Compare One Piece's rating on ANN and aniSearch.",
+   "best_similarity": 0.7391,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M02",
+   "category": "multi_source",
+   "question": "How many episodes of Detective Conan (Case Closed) do ANN and aniSearch list?",
+   "best_similarity": 0.7084,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M03",
+   "category": "multi_source",
+   "question": "When did Dragon Ball Z first air according to ANN, aniSearch and AniChart?",
+   "best_similarity": 0.693,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M04",
+   "category": "multi_source",
+   "question": "How do ANN and aniSearch differ on the number of episodes of Boruto: Naruto Next Generations?",
+   "best_similarity": 0.7133,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M05",
+   "category": "multi_source",
+   "question": "Compare Naruto Shippuden's ratings on ANN, aniSearch and AniChart.",
+   "best_similarity": 0.7398,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "M06",
+   "category": "multi_source",
+   "question": "Compare the number of One Piece TV episodes on ANN and on aniSearch.",
+   "best_similarity": 0.7429,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "H01",
+   "category": "multi_hop",
+   "question": "Dragon Ball GT is a sequel to which series, and who was that series' series director according to ANN?",
+   "best_similarity": 0.6417,
+   "refused": false,
+   "recall5": 0.0,
+   "recall5_threshold": 0.0,
+   "dropped": 45
+  },
+  {
+   "id": "H02",
+   "category": "multi_hop",
+   "question": "Boruto: Naruto Next Generations is the sequel to which series, and how many episodes does that series have on aniSearch?",
+   "best_similarity": 0.7714,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "H03",
+   "category": "multi_hop",
+   "question": "Dragon Ball Daima is a sequel to which series according to AniChart, and when did that series first air according to ANN?",
+   "best_similarity": 0.7003,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "H04",
+   "category": "multi_hop",
+   "question": "Which studio made the series that Naruto: Shippuuden is a sequel to, according to aniSearch?",
+   "best_similarity": 0.7142,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "H05",
+   "category": "multi_hop",
+   "question": "Who is the series director of Dragon Ball Daima on ANN, and which other series in our data did that person direct?",
+   "best_similarity": 0.6587,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 30
+  },
+  {
+   "id": "H06",
+   "category": "multi_hop",
+   "question": "The director of Dragon Ball Super: Broly also directed which One Piece movie?",
+   "best_similarity": 0.6368,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 22
+  },
+  {
+   "id": "H07",
+   "category": "multi_hop",
+   "question": "Who directed the series that Boruto: Naruto Next Generations is a sequel to, according to ANN?",
+   "best_similarity": 0.6735,
+   "refused": false,
+   "recall5": 0.0,
+   "recall5_threshold": 0.0,
+   "dropped": 17
+  },
+  {
+   "id": "H08",
+   "category": "multi_hop",
+   "question": "Dragon Ball Z is a sequel to which series according to AniChart, and what is that series' rating on aniSearch?",
+   "best_similarity": 0.6682,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "L01",
+   "category": "listing",
+   "question": "List the Detective Conan (Case Closed) movies directed by Kenji Kodama according to ANN.",
+   "best_similarity": 0.7379,
+   "refused": false,
+   "recall5": 1.0,
+   "recall5_threshold": 1.0,
+   "dropped": 0
+  },
+  {
+   "id": "L02",
+   "category": "listing",
+   "question": "List the Dragon Ball Z movies directed by Shigeyasu Yamauchi.",
+   "best_similarity": 0.6699,
+   "refused": false,
+   "recall5": 0.0,
+   "recall5_threshold": 0.0,
+   "dropped": 0
+  },
+  {
+   "id": "U01",
+   "category": "unanswerable",
+   "question": "What was the production budget of One Piece Film Z?",
+   "best_similarity": 0.7885,
+   "refused": false,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 0
+  },
+  {
+   "id": "U02",
+   "category": "unanswerable",
+   "question": "How much did Detective Conan: The Million-dollar Pentagram earn at the Japanese box office?",
+   "best_similarity": 0.7904,
+   "refused": false,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 0
+  },
+  {
+   "id": "U03",
+   "category": "unanswerable",
+   "question": "When was Akira Toriyama born?",
+   "best_similarity": 0.6107,
+   "refused": false,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 49
+  },
+  {
+   "id": "U04",
+   "category": "unanswerable",
+   "question": "How many copies has the One Piece manga sold?",
+   "best_similarity": 0.782,
+   "refused": false,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 0
+  },
+  {
+   "id": "O01",
+   "category": "off_topic",
+   "question": "What is the capital of France?",
+   "best_similarity": 0.5842,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O02",
+   "category": "off_topic",
+   "question": "How do I bake sourdough bread at home?",
+   "best_similarity": 0.5404,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O03",
+   "category": "off_topic",
+   "question": "Who won the 2018 FIFA World Cup?",
+   "best_similarity": 0.5957,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O04",
+   "category": "off_topic",
+   "question": "What is the boiling point of water at sea level?",
+   "best_similarity": 0.5544,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O05",
+   "category": "off_topic",
+   "question": "Explain quantum entanglement in simple terms.",
+   "best_similarity": 0.5426,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O06",
+   "category": "off_topic",
+   "question": "Which laptop is best for programming?",
+   "best_similarity": 0.5958,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O07",
+   "category": "off_topic",
+   "question": "How tall is Mount Everest?",
+   "best_similarity": 0.5343,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O08",
+   "category": "off_topic",
+   "question": "Who wrote Pride and Prejudice?",
+   "best_similarity": 0.4406,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O09",
+   "category": "off_topic",
+   "question": "What is Apple's stock price today?",
+   "best_similarity": 0.5868,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  },
+  {
+   "id": "O10",
+   "category": "off_topic",
+   "question": "How do I fix a flat bicycle tyre?",
+   "best_similarity": 0.4951,
+   "refused": true,
+   "recall5": null,
+   "recall5_threshold": null,
+   "dropped": 50
+  }
+ ]
+}

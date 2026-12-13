@@ -1,10 +1,13 @@
 """ModelClient: roles, JSON validation, the ledger and the shared rate limit."""
 
+import json
+
 import fakeredis
+import httpx
 import pytest
 from pydantic import BaseModel
 
-from onramp_scraper.ai.chat import Message
+from onramp_scraper.ai.chat import Message, OpenAICompatChat
 from onramp_scraper.ai.client import ModelClient, parse_json
 from onramp_scraper.ai.errors import InvalidModelOutput, ModelRateLimited, ModelRequestError
 from onramp_scraper.ai.factory import MissingKeyChat, build_chat, build_client
@@ -218,3 +221,47 @@ def test_local_embedder_batches_by_length_and_keeps_the_input_order() -> None:
 def test_the_factory_gives_the_embedder_its_thread_count() -> None:
     client = build_client(Settings(_env_file=None, embedding_threads=2))
     assert client._embedder._threads == 2  # type: ignore[attr-defined]
+
+
+def test_every_role_gets_its_temperature_and_its_options_win() -> None:
+    from onramp_scraper.ai.factory import role_options
+
+    options = role_options(Settings(_env_file=None))
+    assert options["answer"] == {"temperature": 0.0}
+    assert options["judge"] == {"temperature": 0.0}
+    assert options["extract"] == {"temperature": 0.0, "reasoning_effort": "low"}
+    assert options["route"] == {"temperature": 0.0, "reasoning_effort": "low"}
+    assert options["summarize"] == {"temperature": 0.2, "reasoning_effort": "low"}
+    custom = role_options(
+        Settings(
+            _env_file=None, model_temperature={"answer": 0.3}, route_options={"temperature": 1}
+        )
+    )
+    assert custom["answer"] == {"temperature": 0.3}
+    assert custom["judge"] == {}  # not listed: the provider's default
+    assert custom["route"] == {"temperature": 1}  # ROUTE_OPTIONS overrides
+
+
+def test_temperatures_must_name_roles_and_stay_in_range(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MODEL_TEMPERATURE", '{"answr": 0}')
+    with pytest.raises(ValueError, match="unknown roles"):
+        Settings(_env_file=None)
+    monkeypatch.setenv("MODEL_TEMPERATURE", '{"answer": 5}')
+    with pytest.raises(ValueError, match="between 0 and 2"):
+        Settings(_env_file=None)
+
+
+def test_the_temperature_is_sent_with_each_request() -> None:
+    sent: list[dict[str, object]] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        body = {"choices": [{"message": {"content": "{}"}}], "usage": {}}
+        return httpx.Response(200, json=body)
+
+    chat = OpenAICompatChat(
+        "groq", "m", "https://example.test/v1", "k",
+        transport=httpx.MockTransport(reply), options={"temperature": 0.0},
+    )  # fmt: skip
+    chat.chat(PROMPT, json_mode=True, max_tokens=10)
+    assert sent[0]["temperature"] == 0.0

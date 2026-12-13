@@ -489,3 +489,49 @@ class KgExtractionCache(Base):
     content_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     result: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _now()
+
+
+class KgCommunity(Base):
+    """A group of nodes more connected to each other than to the rest (C4,
+    graph/communities.py), and its report: a title, a summary and findings
+    written by the ``summarize`` model from the facts SQL computed (``facts``).
+
+    ``facts_hash`` lets a rebuild keep a report whose facts did not change.
+    ``page_id`` is the central work's page, which the report is cited as.
+    """
+
+    __tablename__ = "kg_community"
+    __table_args__ = (
+        Index("ix_kg_community_central_node_id", "central_node_id"),
+        Index("ix_kg_community_page_id", "page_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    rank: Mapped[int] = mapped_column(Integer)  # 1 = the largest
+    size: Mapped[int] = mapped_column(Integer)
+    central_node_id: Mapped[int | None] = mapped_column(
+        ForeignKey("kg_node.id", ondelete="SET NULL")
+    )
+    page_id: Mapped[int | None] = mapped_column(ForeignKey("pages.id", ondelete="SET NULL"))
+    facts: Mapped[str] = mapped_column(Text)
+    facts_hash: Mapped[str] = mapped_column(String(64))
+    title: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    findings: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
+    model: Mapped[str | None] = mapped_column(Text)
+    embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    built_at: Mapped[datetime] = _now()
+
+
+class KgCommunityMember(Base):
+    """A node of a community (each node is in one community at most)."""
+
+    __tablename__ = "kg_community_member"
+    __table_args__ = (Index("ix_kg_community_member_node_id", "node_id"),)
+
+    community_id: Mapped[int] = mapped_column(
+        ForeignKey("kg_community.id", ondelete="CASCADE"), primary_key=True
+    )
+    node_id: Mapped[int] = mapped_column(
+        ForeignKey("kg_node.id", ondelete="CASCADE"), primary_key=True
+    )

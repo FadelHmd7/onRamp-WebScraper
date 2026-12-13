@@ -82,6 +82,21 @@ class Settings(BaseSettings):
     # answer model, so routing does not spend the answer model's tokens a minute.
     route_model: str = "groq:openai/gpt-oss-20b"
     route_options: dict[str, Any] = Field(default_factory=lambda: {"reasoning_effort": "low"})
+    # Writes one report per graph community when they are rebuilt (C4): small
+    # and fast, so a rebuild does not use the answer model's daily tokens. Low
+    # reasoning effort: its reasoning counts against the reply's max_tokens, and
+    # a long one cut the JSON short (Groq answered 400 for a quarter of them).
+    summarize_model: str = "groq:openai/gpt-oss-20b"
+    summarize_options: dict[str, Any] = Field(default_factory=lambda: {"reasoning_effort": "low"})
+    # Sampling temperature per role (C1). Low everywhere: extraction, routing,
+    # judging and answers from sources all want the most likely reading, the
+    # same each time; reports get a little room to word their summaries. A role
+    # missing here keeps the provider's default; a role's *_OPTIONS can override.
+    model_temperature: dict[str, float] = Field(
+        default_factory=lambda: {
+            "answer": 0.0, "extract": 0.0, "judge": 0.0, "route": 0.0, "summarize": 0.2,
+        }
+    )  # fmt: skip
     gemini_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     openrouter_api_key: SecretStr | None = None
@@ -96,6 +111,12 @@ class Settings(BaseSettings):
     model_prices: dict[str, tuple[float, float]] = Field(default_factory=dict)
     # Local embeddings (fastembed, ONNX on CPU). The worker image has the model built in.
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # Cosine similarity below which a chunk does not count as close to a question
+    # (C3), and a question with nothing this close is refused before the answer
+    # model is called. Tuned for bge-small on the evaluation questions: every
+    # anime question's best chunk scored 0.61 or more, every off-topic question's
+    # 0.60 or less (report section 6). Set it again if the embedding model changes.
+    min_similarity: float | None = Field(default=0.60, ge=0.0, le=1.0)
     embedding_cache_dir: Path | None = None
     # CPU threads per worker for the embedding model. One: four workers on four
     # cores each use one, instead of each starting a thread per core and the
@@ -131,12 +152,26 @@ class Settings(BaseSettings):
             raise ValueError("RETRIEVAL_SETTING must be one of CHUNK_SETTINGS")
         return self
 
-    @field_validator("answer_model", "extract_model", "judge_model", "route_model")
+    @field_validator(
+        "answer_model", "extract_model", "judge_model", "route_model", "summarize_model"
+    )
     @classmethod
     def model_spec_names_a_provider(cls, value: str) -> str:
         from onramp_scraper.ai.providers import parse_model_spec
 
         parse_model_spec(value)  # raises ValueError with the reason
+        return value
+
+    @field_validator("model_temperature")
+    @classmethod
+    def temperatures_name_roles(cls, value: dict[str, float]) -> dict[str, float]:
+        from onramp_scraper.ai.client import ROLES
+
+        unknown = set(value) - set(ROLES)
+        if unknown:
+            raise ValueError(f"MODEL_TEMPERATURE names unknown roles: {sorted(unknown)}")
+        if any(not 0.0 <= t <= 2.0 for t in value.values()):
+            raise ValueError("MODEL_TEMPERATURE values must be between 0 and 2")
         return value
 
     @model_validator(mode="after")

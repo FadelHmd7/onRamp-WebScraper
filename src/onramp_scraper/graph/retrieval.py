@@ -29,7 +29,13 @@ from sqlalchemy.orm import Session
 from onramp_scraper.ai.client import ModelClient
 from onramp_scraper.graph.identity import key_parts, normalize
 from onramp_scraper.rag import toon
-from onramp_scraper.rag.answer import Answer, answer_from_sources, search_detail
+from onramp_scraper.rag.answer import (
+    Answer,
+    answer_from_sources,
+    refuse_too_far,
+    search_detail,
+    too_far,
+)
 from onramp_scraper.rag.chunker import count_tokens
 from onramp_scraper.rag.retrieval import Retrieved, hybrid_search, vector_literal
 from onramp_scraper.rag.toon import FACT_FIELDS
@@ -514,6 +520,7 @@ def ask_graph(
     depth: int = 2,
     fill: bool = True,
     links: bool = False,
+    min_similarity: float | None = None,
     trace: Trace | None = None,
 ) -> GraphAnswer:
     """Graph facts and their chunks first (up to ``top_k`` pages), then hybrid search.
@@ -547,13 +554,18 @@ def ask_graph(
     )  # fmt: skip
     if fill:
         seen = {s.chunk_id for s in sources}
-        extra = hybrid_search(session, question, vector, setting=setting, limit=top_k)
+        search: dict[str, Any] = {}
+        extra = hybrid_search(session, question, vector, setting=setting, limit=top_k,
+                              min_similarity=min_similarity, stats=search)  # fmt: skip
         room = 2 * top_k - len(sources)
         extra = [s for s in extra if s.chunk_id not in seen][: max(room, top_k // 2)]
         used = sum(count_tokens(s.text) for s in sources)
         extra = fit_budget(extra, CONTEXT_TOKENS - used)
         trace.step("search", f"Added {len(extra)} passages from hybrid search",
-                   **search_detail(extra))  # fmt: skip
+                   **search_detail(extra), **search)  # fmt: skip
+        if not sources and too_far(search):  # no fact and no close passage
+            answer = refuse_too_far(models, question, [], search, started=started, trace=trace)
+            return GraphAnswer(answer, graph)
         sources += extra
     answer = answer_from_sources(models, question, sources, started=started, trace=trace)
     return GraphAnswer(answer, graph)
