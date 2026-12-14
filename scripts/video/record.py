@@ -111,6 +111,22 @@ async def no_crawl_running(timeout: float = 600) -> None:
     raise RuntimeError("a crawl is still running")
 
 
+async def stack_ready(timeout: float = 600) -> None:
+    """Wait, off camera, until every service is healthy and no crawl is running.
+
+    A take started while the machine is overloaded times out half way (it
+    happened after the computer slept, and with other projects running).
+    """
+    for _ in range(int(timeout / 5)):
+        status = await quiet(["docker", "compose", "ps", "--format", "{{.Status}}"])
+        if "unhealthy" not in status and "starting" not in status:
+            break
+        await asyncio.sleep(5)
+    else:
+        raise RuntimeError("the stack is not healthy")
+    await no_crawl_running(timeout)
+
+
 async def wait_bots(page: Page, n: int, timeout: float = 120_000) -> None:
     await page.wait_for_function(
         "(n) => document.querySelectorAll('.bot.worker').length >= n", arg=n, timeout=timeout
@@ -162,40 +178,55 @@ async def s01(context: BrowserContext) -> None:
 
     await seg.start("1 · What it is")
     await seg.hold(0.8)
-
-    async def sites() -> None:
-        await seg.hold(2.0)
-        await seg.highlight(yard.locator(".buildings"), "one building per website", ring=True)
+    page.get_by_role("navigation", name="Main")
+    health = page.get_by_text("All systems up")
 
     await seg.say(
-        "This is a distributed web crawler for three anime websites, Anime News Network, "
-        "AniChart and aniSearch, that also answers questions about what it crawled, with citations.",
-        during=sites(),
+        "This is a distributed web crawler with an anime theme: it crawls three sites, keeps "
+        "every version of every page, and answers questions about them with citations.",
+        during=seg.highlight(yard, "the crawler, live", ring=True),
     )
 
-    async def phase1() -> None:
-        await seg.highlight(yard.locator(".bot.worker"), "stateless workers", ring=True,
-                            scroll=False)  # fmt: skip
-        await seg.hold(3.2)
-        await seg.highlight(page.get_by_text("All systems up"), "queue, Redis and PostgreSQL: up",
-                            ring=True, scroll=False)  # fmt: skip
+    async def workers() -> None:
+        await seg.highlight(yard.locator(".bot.worker"), "Celery workers", ring=True, scroll=False)
+        await seg.hold(3.0)
+        await seg.highlight(yard.locator(".dock"), "the RabbitMQ queue", ring=True, scroll=False)
 
     await seg.say(
-        "Phase 1 is the crawler: stateless workers on a RabbitMQ queue, Redis for the shared "
-        "state, PostgreSQL for every version of every page.",
-        during=phase1(),
+        "The stack. Python 3.12 runs the crawl as Celery workers, one container each, taking "
+        "jobs from a RabbitMQ queue.",
+        during=workers(),
     )
-
-    async def phase2() -> None:
-        nav = page.get_by_role("navigation").first
-        await seg.highlight(
-            [nav.get_by_role("link", name="Ask"), nav.get_by_role("link", name="Graph")],
-            "Phase 2: questions and the knowledge graph", ring=True, scroll=False,
-        )  # fmt: skip
-
     await seg.say(
-        "Phase 2 adds retrieval and a knowledge graph on top of the same database.",
-        during=phase2(),
+        "Redis holds the shared state, like the rate limit per site; PostgreSQL 16 with pgvector "
+        "stores pages, versions, chunks, vectors and the knowledge graph.",
+        during=seg.highlight(
+            health, "RabbitMQ, Redis and PostgreSQL: checked live", ring=True, scroll=False
+        ),
+    )
+    await seg.say(
+        "FastAPI serves the API with a login and two roles, this interface is React with Vite "
+        "behind nginx, and one docker compose up starts it all.",
+        during=seg.highlight(
+            page.locator("header.topbar"), "React UI, FastAPI behind it", ring=True, scroll=False
+        ),
+    )
+    await seg.say(
+        "Why this stack: RabbitMQ gives a killed worker's job to another worker at once, and "
+        "Redis runs the rate limit as one atomic script, so many workers never overrun a site.",
+        during=seg.highlight(
+            yard.locator(".dock"), "jobs come back if a worker dies", ring=True, scroll=False
+        ),
+    )
+    await seg.say(
+        "And PostgreSQL keeps a page, its chunks and its graph facts in one transaction: one "
+        "database for both phases, and no extra service to keep in step.",
+        during=seg.highlight(yard, "one database for both phases", ring=True, scroll=False),
+    )
+    await seg.say(
+        "From Phase 1, two failure cases: workers added in the middle of a crawl, and a worker "
+        "killed in the middle of a page.",
+        during=seg.highlight(yard, "next: scaling, then a killed worker", ring=True, scroll=False),
     )
     await seg.clear()
     await seg.stop()
@@ -249,7 +280,7 @@ async def s02(context: BrowserContext) -> None:
     await seg.say("On this site: 396 pages a minute with one worker, 1,083 with four.")
     await seg.say(
         "The rate limit is a token bucket in Redis, run as one Lua script, so two workers can "
-        "never both read 'one token left' and both take it: the race the backend session warned about.",
+        "never both take the last token: the race the backend session warned about.",
         tag="LESSON · BACKEND ENGINEERING",
     )
     # The new robots walk in about 25 s after the command: any wait left is cut.
@@ -303,7 +334,10 @@ async def s03(context: BrowserContext) -> None:
         "Docker restarts it on its own."
     )
     seg.speed(0)  # the script waits for a worker to take the 15-second page
-    await killed.wait()
+    waiting = asyncio.create_task(killed.wait())
+    await asyncio.wait({waiting, demo}, return_when=asyncio.FIRST_COMPLETED)
+    if not killed.is_set():  # the demo ended without killing a worker
+        raise RuntimeError(f"kill_worker.py stopped early (exit {demo.result()})")
     seg.speed(1)
     await seg.hold(0.4)
     await seg.highlight(yard, "one worker was killed mid-fetch", ring=True, scroll=False)
@@ -321,6 +355,20 @@ async def s03(context: BrowserContext) -> None:
     seg.speed(1)
     await seg.clear()
     await seg.hold(4.5)  # the script's own verdict: ok lines and PASS
+    await seg.term_open("Windows PowerShell")
+    await seg.term_type(r"Get-ChildItem scripts\demo -Name -Filter *.py")
+    await run_command(
+        seg,
+        ["powershell", "-NoProfile", "-Command", r"Get-ChildItem scripts\demo -Name -Filter *.py"],
+    )
+    await seg.say(
+        "These are two of the failure demos. scripts/demo has three more: a page that times out "
+        "and is retried, a 429 that is waited out, and a page sent to the dead-letter queue."
+    )
+    await seg.say(
+        "The README's Failure demos section explains each one, and run_all.py runs them all."
+    )
+    await seg.term_close()
     await seg.stop()
     await page.close()
     if code != 0:
@@ -357,38 +405,26 @@ async def s04(context: BrowserContext) -> None:
                             "the backend chooses the way")  # fmt: skip
 
     await seg.say(
-        "First, a small model reads the question and chooses: plain RAG for a single fact like "
-        "this one.",
+        "First, a small model, gpt-oss-20b on Groq's free tier, reads the question and chooses: "
+        "plain RAG for a single fact like this one.",
         during=route(),
     )
     await seg.highlight(turn.locator(".pipeline-replay .pipeline"), "every step, as the worker ran it",
                         ring=True, block="start")  # fmt: skip
     await seg.say(
-        "RAG means the model does not answer from memory. We first retrieve the passages of our "
-        "own pages that answer the question,"
-    )
-    await seg.say(
-        "and give the model only those, numbered, with the rule: use only these, and cite them."
+        "RAG means the model answers only from passages retrieved from our own pages, numbered, "
+        "with the rule: use only these, and cite them."
     )
 
     await seg.highlight(step(turn, "Embed the question"), "1 · embed")
     await seg.say(
-        "An embedding turns text into 384 numbers that capture its meaning, so texts that mean "
-        "the same thing get numbers that are close."
+        "An embedding turns text into 384 numbers that capture its meaning. Ours is BAAI's "
+        "bge-small-en-v1.5, run locally with fastembed, free, for every chunk and every question."
     )
-    await seg.say("The model runs locally, on the CPU, for free.")
     await seg.highlight(step(turn, "Search two ways"), "2 · search")
     await seg.say(
-        "Every page was cut into chunks of about 200 tokens. One vector for a whole page would "
-        "blur everything it says, and the embedding model reads only 512 tokens."
-    )
-    await seg.say(
-        "Our cuts follow the page: a chunk never crosses a section, a table row or a show's "
-        "card is never cut,"
-    )
-    await seg.say(
-        "and neighbouring chunks overlap by 30 tokens so a sentence on the edge is whole in one "
-        "of them."
+        "Each page was cut into chunks of about 200 tokens that follow its structure, never "
+        "across a section or a table row, overlapping by 30 tokens."
     )
     await seg.highlight(turn.locator(".pipeline-replay .fig-lanes"), "keywords · meaning")
     await seg.say(
@@ -405,8 +441,8 @@ async def s04(context: BrowserContext) -> None:
         "4 · answer and check",
     )
     await seg.say(
-        "The model answers with numbered citations, and the server removes any citation of a "
-        "chunk it was not given."
+        "Then gpt-oss-120b, served free by Groq, answers in JSON at temperature zero, citing each "
+        "source; the server drops any citation of a chunk it was not given."
     )
     answer = turn.locator(".bot-answer")
     await seg.highlight(answer, "the answer, with its citation")
@@ -427,8 +463,7 @@ async def s04(context: BrowserContext) -> None:
         await seg.highlight(page.locator("h1").first, "our stored copy of the page", ring=True)
 
     await seg.say(
-        "Hybrid search fused with RRF, k = 60; the same embedding model for the pages and the "
-        "question; chunks with overlap on natural boundaries;",
+        "Hybrid search with RRF, one embedding model for pages and questions, overlapping chunks,",
         tag="LESSON · RAG ENGINEERING",
         during=our_copy(),
     )
@@ -440,8 +475,7 @@ async def s04(context: BrowserContext) -> None:
         await seg.hold(1.0)
 
     await seg.say(
-        "and a grounding rule with a way to say 'I don't know': each is a point of the RAG "
-        "session's checklist.",
+        "and a way to say 'I don't know': each is a point of the RAG session's checklist.",
         tag="LESSON · RAG ENGINEERING",
         during=back(),
     )
@@ -503,11 +537,8 @@ async def s06(context: BrowserContext) -> None:
     await wait_answer(seg, first)
     await seg.highlight(first.locator(".bot-answer"), "plain RAG cannot name the director")
     await seg.say(
-        "Plain RAG fails here, and the GraphRAG session explains why: the answer is on Dragon "
-        "Ball Z's staff list, and that page has no word in common with the question."
-    )
-    await seg.say(
-        "No chunk size and no bigger top-k fixes that; the link between the two pages is missing."
+        "Plain RAG fails: the answer is on Dragon Ball Z's staff list, which shares no word with "
+        "the question, so no chunk size fixes it."
     )
     await seg.clear()
     await seg.point(site)
@@ -525,12 +556,28 @@ async def s06(context: BrowserContext) -> None:
         "Dragon Ball GT is a sequel of Dragon Ball Z; Daisuke Nishio was series director of "
         "Dragon Ball Z."
     )
+    await seg.say(
+        "The graph was built at indexing: most facts come from selector fields, with no model; "
+        "only lists of related works go to gpt-oss-120b,"
+    )
+    await seg.say("which returns each fact as JSON with a quote that must really be in the chunk.")
     await wait_answer(seg, second, keep=0.2)
-    await seg.highlight(second.locator(".pipeline-replay .route-card"),
-                        "the router chose GraphRAG, and says why")  # fmt: skip
-    await seg.hold(3.0)
+    route = second.locator(".pipeline-replay .route-card")
+    await seg.highlight(route, "the router chose GraphRAG, and says why")
+    if "Decided by a rule" in await route.inner_text():
+        await seg.say(
+            "The router's rule sees a chain of relations, 'is a sequel to', and chooses GraphRAG: "
+            "the small model is not steady on chains."
+        )
+    else:
+        await seg.say(
+            "The same router, gpt-oss-20b, sees a chain of relations and chooses GraphRAG."
+        )
     await seg.highlight(step(second, "Find the entities"), "1 · entities")
-    await seg.say("It finds the question's entity, Dragon Ball GT, by its names.")
+    await seg.say(
+        "It finds the question's entity, Dragon Ball GT, by its names, and by the bge-small "
+        "embeddings of the node names."
+    )
     await seg.clear()
     await seg.click(second.get_by_role("button", name="Replay"))  # draws the walk again
     await seg.hold(0.4)
@@ -539,16 +586,15 @@ async def s06(context: BrowserContext) -> None:
     hops = await hop_counts(page)
     counts = f"here {hops[0]} then {hops[1]}" if len(hops) >= 2 else "at every hop"
     await seg.say(
-        "A hop is one step along an edge. One hop from Dragon Ball GT reaches what it is directly "
-        "linked to: Dragon Ball and Dragon Ball Z, and its own staff, the inner ring."
+        "A hop is one step along an edge. One hop from Dragon Ball GT reaches Dragon Ball Z and "
+        "its own staff, the inner ring."
     )
     await seg.say(
         "Two hops reach their neighbours, the outer ring: among them Daisuke Nishio, the series "
         "director of the show it continues."
     )
     await seg.say(
-        f"Three hops would go on to his other works; each hop multiplies the facts, {counts}, so "
-        "two is the default and three the maximum."
+        f"Each hop multiplies the facts, {counts}, so two is the default and three the maximum."
     )
     await seg.say(
         "The walk never goes through a hub like a studio or a genre, which thousands of shows "
@@ -559,21 +605,21 @@ async def s06(context: BrowserContext) -> None:
         "The facts go to the model as a compact table, a quarter fewer tokens than sentences, so "
         "more facts fit in the free tier's budget."
     )
+    await seg.highlight(step(second, "The model answers"), "4 · gpt-oss-120b answers")
+    await seg.say(
+        "The same gpt-oss-120b then answers from those facts and their pages, with the same "
+        "citation check as RAG."
+    )
     await seg.highlight(second.locator(".bot-answer"), "the answer, two hops away", block="center")
     await seg.say(
-        "The session said: keep the graph as a nodes table and an edges table in an ordinary "
-        "database, and either run both retrievals or put a router first.",
+        "The session said: a nodes table and an edges table in an ordinary database, and either "
+        "both retrievals or a router first.",
         tag="LESSON · GRAPHRAG",
     )
     await seg.highlight(second.locator(".citations"), "cited to the pages the facts came from",
                         block="center")  # fmt: skip
     await seg.say(
-        "I did both: graph facts plus hybrid search in one prompt, and a small model routing "
-        "each question.",
-        tag="LESSON · GRAPHRAG",
-    )
-    await seg.say(
-        "On our 30 test questions, multi-hop answers went from 38% to 62%.",
+        "I did both, and on our 30 test questions multi-hop answers went from 38% to 62%.",
         tag="LESSON · GRAPHRAG",
     )
     await seg.clear()
@@ -636,25 +682,30 @@ async def s07(context: BrowserContext) -> None:
         await seg.hold(1.5)
 
     await seg.say(
-        "Six node types, defined before any extraction. Most facts come for free from the fields "
-        "Phase 1 already extracts by CSS selector;",
+        "Six node types and seven relations, written down before any extraction, so every fact "
+        "has one fixed shape.",
         during=types(),
     )
     spots = await page.evaluate(SPOTS)
     if spots is None:
         raise RuntimeError("the sequel edge to Dragon Ball Z is not in the graph view")
 
-    async def open_edge() -> None:
-        await seg.click_at(*spots["edge"])
-        await panel.wait_for(timeout=30_000)
-        await seg.hold(0.8)
-        await seg.highlight(panel, "the edge's evidence: page and exact text", ring=True,
-                            scroll=False)  # fmt: skip
-
+    await seg.click_at(*spots["edge"])
+    await panel.wait_for(timeout=30_000)
+    await seg.hold(0.8)
+    await seg.highlight(panel, "the edge's evidence: page and exact text", ring=True, scroll=False)
+    evidence = await panel.inner_text()
+    key = (await panel.locator(".badge.site").first.inner_text()).strip().lower()
+    site = {"ann": "an Anime News Network", "anichart": "an AniChart",
+            "anisearch": "an aniSearch"}.get(key, f"a {key}")  # fmt: skip
+    origin = (
+        "a selector fact, so no model was needed"
+        if "field:" in evidence
+        else "a fact the model extracted, kept because its quote is in the chunk"
+    )
     await seg.say(
-        "the language model only reads the chunks that list relations, and a fact is kept only "
-        "if its quote is really in the chunk.",
-        during=open_edge(),
+        f"This edge, Dragon Ball GT is a sequel of Dragon Ball Z, was read from {site} page: "
+        f"{origin}."
     )
     await seg.say(
         "Store the source on every edge, so an answer can be traced back: here is the page, the "
@@ -676,8 +727,8 @@ async def s07(context: BrowserContext) -> None:
             await seg.highlight(names, "one node, all its names", ring=True)
 
     await seg.say(
-        "And merge names carefully: 'DBZ' and 'Dragon Ball Z' are one node, but a film and a TV "
-        "series of the same name stay two, because a wrong merge gives confident wrong answers.",
+        "And merge names carefully: 'DBZ' and 'Dragon Ball Z' are one node, but a film and a "
+        "series of the same name stay two.",
         tag="LESSON · GRAPHRAG",
         during=recentre(),
     )
@@ -696,8 +747,8 @@ async def s08(context: BrowserContext) -> None:
     await wait_answer(seg, turn)
     await seg.highlight(turn.locator(".bot-answer"), "refused: not in the sources")
     await seg.say(
-        "None of the crawled pages gives a birth date, so it says so instead of answering from "
-        "the model's memory: a grounded answer, even if the model happens to know the date."
+        "No crawled page gives his birth date, so it says so instead of answering from the "
+        "model's memory."
     )
     await seg.clear()
     await seg.stop()
@@ -732,7 +783,7 @@ async def s08b(context: BrowserContext) -> None:
     )
     await seg.say(
         "For a big-picture question the router picks global search: the graph is grouped into "
-        "communities, each with a short report,",
+        "communities, each with a short report written once by gpt-oss-20b,",
     )
     await seg.highlight(turn.locator(".bot-answer"), "one community report per group",
                         block="center")  # fmt: skip
@@ -874,13 +925,12 @@ async def s10(context: BrowserContext) -> None:
     tests = page.locator("table").first.locator("tr", has_text="Tests")
     await seg.clear()
     await seg.say(
-        "Retrieval is tested like unit tests, with the expected page in the top five; "
-        "integration tests run on a real PostgreSQL, never a mock;",
+        "Retrieval is tested like unit tests, integration tests run on a real PostgreSQL,",
         tag="LESSON · QUALITY ENGINEERING",
         during=seg.highlight(tests, "all in CI", ring=True),
     )
     await seg.say(
-        "and a new test is first broken on purpose, to prove it can fail.",
+        "and every new test is first broken on purpose, to prove it can fail.",
         tag="LESSON · QUALITY ENGINEERING",
     )
     await seg.clear()
@@ -918,20 +968,37 @@ SCENES = {
 }  # fmt: skip
 
 
+def keep_awake() -> None:
+    """Keep Windows from sleeping while recording: a sleep mid-scene loses the take
+    (it happened: the machine slept for an hour in the middle of scene 2)."""
+    if sys.platform == "win32":
+        import ctypes
+
+        continuous, system, display = 0x80000000, 0x00000001, 0x00000002
+        ctypes.windll.kernel32.SetThreadExecutionState(continuous | system | display)
+
+
 async def main(names: list[str]) -> int:
     unknown = [n for n in names if n not in SCENES]
     if unknown:
         print(f"unknown segment: {', '.join(unknown)} (choose from {', '.join(SCENES)})")
         return 2
+    keep_awake()
     async with async_playwright() as playwright:
         browser, context = await lib.launch(playwright)
         failed = []
         for name in names or list(SCENES):
-            try:
-                await SCENES[name](context)
-            except Exception as exc:  # one failed segment must not lose the others
-                log(f"[{name}] FAILED: {type(exc).__name__}: {exc}")
-                failed.append(name)
+            for attempt in (1, 2):
+                try:
+                    await stack_ready()
+                    await SCENES[name](context)
+                    break
+                except Exception as exc:  # one failed segment must not lose the others
+                    log(f"[{name}] FAILED (take {attempt}): {type(exc).__name__}: {exc}")
+                    for page in context.pages:
+                        await page.close()
+                    if attempt == 2:
+                        failed.append(name)
         await browser.close()
     if failed:
         print("failed segments, to record again: " + " ".join(failed))

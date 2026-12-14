@@ -30,7 +30,7 @@ OUT = ROOT / "video"
 SEGMENTS = OUT / "segments"
 ORDER = ["s01", "s02", "s03", "s04", "s05", "s06", "s07", "s08", "s08b", "s09", "s10", "s11"]
 FPS = 30
-GAP_SPEED = 1.75  # how much faster the stretches without a caption play
+GAP_SPEED = 3.0  # how much faster the stretches without a caption play (the video must stay under 10 minutes)
 
 
 class Clock:
