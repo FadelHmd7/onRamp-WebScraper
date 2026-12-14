@@ -35,6 +35,13 @@ MATRIX: dict[tuple[str, str], Access] = {
     ("GET", "/documents/{document_id}/versions"): "viewer",
     ("GET", "/documents/{document_id}/versions/{version}"): "viewer",
     ("GET", "/search"): "viewer",
+    ("GET", "/search/hybrid"): "viewer",
+    ("POST", "/ask"): "viewer",
+    ("GET", "/ask/progress/{progress_id}"): "viewer",
+    ("GET", "/graph/nodes"): "viewer",
+    ("GET", "/graph/nodes/{node_id}/neighbors"): "viewer",
+    ("GET", "/graph/edges/{edge_id}"): "viewer",
+    ("GET", "/stats/index"): "viewer",
     ("GET", "/dlq"): "admin",
     ("POST", "/dlq/{dead_letter_id}/retry"): "admin",
 }
@@ -47,9 +54,19 @@ PATH_VALUES = {
     "document_id": "999999",
     "version": "1",
     "dead_letter_id": "999999",
+    "node_id": "999999",
+    "edge_id": "999999",
+    "progress_id": "00000000-0000-0000-0000-000000000000",
 }
-BODIES = {("POST", "/crawls"): {"site": "no-such-site"}}
-QUERIES = {("GET", "/search"): {"q": "anything"}}
+BODIES = {
+    ("POST", "/crawls"): {"site": "no-such-site"},
+    ("POST", "/ask"): {"question": "anything?"},  # an empty index: refused, no model call
+}
+QUERIES = {
+    ("GET", "/search"): {"q": "anything"},
+    ("GET", "/search/hybrid"): {"q": "anything"},
+    ("GET", "/graph/nodes"): {"q": "anything"},
+}
 
 
 def app_routes() -> set[tuple[str, str]]:

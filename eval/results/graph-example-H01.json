@@ -1,0 +1,1258 @@
+{
+ "question": "Dragon Ball GT is a sequel to which series, and who was that series' series director according to ANN?",
+ "mode": "graph",
+ "answer": "Dragon Ball GT is a sequel to Dragon Ball Z [1], and the series director of Dragon Ball Z according to ANN is Daisuke Nishio [2].",
+ "refused": false,
+ "refusal_reason": null,
+ "citations": [
+  {
+   "number": 1,
+   "chunk_id": 14953,
+   "document_id": 2605,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)"
+   ],
+   "snippet": "- [sequel of Dragon Ball Z (TV)]Related anime: - Dragon Ball GT Anime Comics (manga) (adaptation) - Dragon Ball GT: A Hero's Legacy (special) (sequel) - Dragon Ball GT TV Special Anime Comics (manga) (adaptation) Alternative title: Bola de Drac GT (Spanish) Bola de Dragón GT (Spanish) Dragonball …"
+  },
+  {
+   "number": 2,
+   "chunk_id": 0,
+   "document_id": 2573,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+   "title": "Dragon Ball Z (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball Z (TV)",
+    "Graph facts"
+   ],
+   "snippet": "- Nobuhiro Komatsu worked on Dragon Ball Z as Sound Director (evidence: \"Sound Director: Nobuhiro Komatsu\") - Daisuke Nishio worked on Dragon Ball Z as Series Director (evidence: \"Series Director: Daisuke Nishio\") - Akihiko Yamaguchi worked on Dragon Ball Z as Episode Director (evidence: \"Episode …"
+  }
+ ],
+ "sources": [
+  {
+   "number": 1,
+   "chunk_id": 0,
+   "document_id": 2537,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+   "title": "Dragon Ball (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball (TV)",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball (TV) > Graph facts\n- Dragon Ball GT is a sequel of Dragon Ball (evidence: \"Dragon Ball GT (TV) (1996-02-07 to 1997-11-19, sequel)\")\n- Nobuhiro Komatsu worked on Dragon Ball as Sound Director (evidence: \"Sound Director: Nobuhiro Komatsu\")\n- Daisuke Nishio worked on Dragon Ball as Series Director (evidence: \"Series Director: Daisuke Nishio\")\n- Daisuke Nishio worked on Dragon Ball as Episode Director (evidence: \"Episode Director: Daisuke Nishio\")\n- Katsumi Aoshima worked on Dragon Ball as Animation Director (evidence: \"Animation Director: Katsumi Aoshima\")\n- Akihiko Yamaguchi worked on Dragon Ball as Assistant Episode Director (evidence: \"Assistant Episode Director: Akihiko Yamaguchi\")\n- Dragon Ball is part of Dragon Ball (evidence: \"adapted from Dragon Ball (manga)\")\n- Dragon Ball Z is a sequel of Dragon Ball (evidence: \"Dragon Ball Z (TV) (1989-04-19 to 1996-01-31, sequel)\")\n- Dragon Ball: The Magic Begins is a other of Dragon Ball (evidence: \"Dragon Ball: The Magic Begins (live-action movie) (1991, adaptation)\")\n- Dragon Ball: Shenlong no Densetsu Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball: Shenlong no Densetsu Anime Comics (manga) (1995-01-24, adaptation)\")\n- Dragon Ball: Majin-Jō no Nemuri-Hime Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball: Majin-Jō no Nemuri-Hime Anime Comics (manga) (1995-02-22, adaptation)\")\n- Dragon Ball: Goku's Fire Fighting Regiment is a spin off of Dragon Ball (evidence: \"Dragon Ball: Goku's Fire Fighting Regiment (special) (1988-06, spinoff)\")\n- Gokū no Kōtsū Anzen is a side story of Dragon Ball (evidence: \"Gokū no Kōtsū Anzen (special) (1988-06, side story)\")\n- Dragon Ball: Makafushigi Dai-Bōken Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball: Makafushigi Dai-Bōken Anime Comics (manga) (1995-03-22, adaptation)\")\n- Dragon Ball Z: Dead Zone is a other of Dragon Ball (evidence: \"Dragon Ball Z: Dead Zone (movie 1) (1989-07-15)\")\n- Dragon Ball Z: The World's Strongest is a other of Dragon Ball (evidence: \"Dragon Ball Z: The World's Strongest (movie 2) (1990-03-10)\")\n- Dragon Ball Z: The Tree of Might is a other of Dragon Ball (evidence: \"Dragon Ball Z: The Tree of Might (movie 3) (1990-07-07)\")\n- Dragon Ball Z: Lord Slug is a other of Dragon Ball (evidence: \"Dragon Ball Z: Lord Slug (movie 4) (1991-03-09)\")\n- Dragon Ball Z: Cooler's Revenge is a other of Dragon Ball (evidence: \"Dragon Ball Z: Cooler's Revenge (movie 5) (1991-07-20)\")\n- Dragon Ball Z: The Return of Cooler is a sequel of Dragon Ball (evidence: \"Dragon Ball Z: The Return of Cooler (movie 6) (1992-03-07, sequel)\")\n- Dragon Ball Z: Gekitotsu!! 100-Oku Power no Senshi-tachi Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball Z: Gekitotsu!! 100-Oku Power no Senshi-tachi Anime Comics (manga) (1992-07-01, adaptation)\")\n- Dragon Ball Z: Super Android 13! is a other of Dragon Ball (evidence: \"Dragon Ball Z: Super Android 13! (movie 7) (1992-07-11)\")\n- Dragon Ball Z: Broly - The Legendary Super Saiyan is a other of Dragon Ball (evidence: \"Dragon Ball Z: Broly - The Legendary Super Saiyan (movie 8) (1993-03-06)\")\n- Dragon Ball Z: Bojack Unbound is a other of Dragon Ball (evidence: \"Dragon Ball Z: Bojack Unbound (movie 9) (1993-07-10)\")\n- Dragon Ball Z: Ginga Girigiri!! Bucchigiri no Sugoi Yatsu Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball Z: Ginga Girigiri!! Bucchigiri no Sugoi Yatsu Anime Comics (manga) (1993-11-24, adaptation)\")\n- Dragon Ball Z: Broly - Second Coming is a sequel of Dragon Ball (evidence: \"Dragon Ball Z: Broly - Second Coming (movie 10) (1994-03-12, sequel)\")\n- Dragon Ball Z: Bio-Broly is a sequel of Dragon Ball (evidence: \"Dragon Ball Z: Bio-Broly (movie 11) (1994-07-03, sequel)\")\n- Dragon Ball Z: Super Senshi Gekiha!! Katsu no wa Ore Da Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball Z: Super Senshi Gekiha!! Katsu no wa Ore Da Anime Comics (manga) (1994-12-13, adaptation)\")\n- Dragon Ball Z: Fusion Reborn is a other of Dragon Ball (evidence: \"Dragon Ball Z: Fusion Reborn (movie 12) (1995-03-04)\")\n- Dragon Ball Z: Wrath of the Dragon is a other of Dragon Ball (evidence: \"Dragon Ball Z: Wrath of the Dragon (movie 13) (1995-07-15)\")\n- Dragon Ball Z: Ryūken Bakuhatsu!! Gokū ga Yaraneba Dare ga Yaru is a other of Dragon Ball (evidence: \"Dragon Ball Z: Ryūken Bakuhatsu!! Gokū ga Yaraneba Dare ga Yaru (manga) (1995-11-22, adaptation)\")\n- Dragon Ball Z: Fukkatsu no Fusion!! Goku to Vegeta is a other of Dragon Ball (evidence: \"Dragon Ball Z: Fukkatsu no Fusion!! Goku to Vegeta (manga) (1995-08-26, adaptation)\")\n- Dragon Ball Z: Kiken na Futari! Super Senshi wa Nemurenai Anime Comics is a other of Dragon Ball (evidence: \"Dragon Ball Z: Kiken na Futari! Super Senshi wa Nemurenai Anime Comics (manga) (1994-08-19, adaptation)\")\n- Dragon Ball Z: Moetsukiro!! Nessen Ressen Chō-Gekisen is a other of Dragon Ball (evidence: \"Dragon Ball Z: Moetsukiro!! Nessen Ressen Chō-Gekisen Anime Comics (manga) (1993-07-19, adaptation)\")\n- Dragon Ball Z: Kyokugen Battle!! San Dai Super Saiyajin is a other of Dragon Ball (evidence: \"Dragon Ball Z: Kyokugen Battle!! San Dai Super Saiyajin Anime Comics (manga) (1993-03-19, adaptation)\")\n- Dragon Ball Z: Tobikkiri no Saikyō tai Saikyō is a other of Dragon Ball (evidence: \"Dragon Ball Z: Tobikkiri no Saikyō tai Saikyō Anime Comics (manga) (1992-03-25, adaptation)\")\n- Dragon Ball Z: Super Saiyajin Da Son Goku is a other of Dragon Ball (evidence: \"Dragon Ball Z: Super Saiyajin Da Son Goku Anime Comics (manga) (1994-03-23, adaptation)\")\n- Dragon Ball Z: Chikyū Marugoto Chōkessen is a other of Dragon Ball (evidence: \"Dragon Ball Z: Chikyū Marugoto Chōkessen Anime Comics (manga) (1994-05-24, adaptation)\")\n- Dragon Ball Z: Kono Yo de Ichiban Tsuyoi Yatsu is a other of Dragon Ball (evidence: \"Dragon Ball Z: Kono Yo de Ichiban Tsuyoi Yatsu Anime Comics (manga) (1994-06-22, adaptation)\")",
+   "fused_score": 0.5,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 2,
+   "chunk_id": 0,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball GT (TV) > Graph facts\n- Nobuhiro Komatsu worked on Dragon Ball GT as Sound Director (evidence: \"Sound Director: Nobuhiro Komatsu\")\n- Osamu Kasai worked on Dragon Ball GT as Series Director (evidence: \"Series Director: Osamu Kasai\")\n- Hidehiko Kadota worked on Dragon Ball GT as Episode Director (evidence: \"Episode Director: Hidehiko Kadota\")\n- Akira Inagami worked on Dragon Ball GT as Animation Director (evidence: \"Animation Director: Akira Inagami\")\n- Naoki Miyahara worked on Dragon Ball GT as Chief Animation Director (evidence: \"Chief Animation Director: Naoki Miyahara\")\n- Hidehiko Kadota worked on Dragon Ball GT as Assistant Episode Director (evidence: \"Assistant Episode Director: Hidehiko Kadota\")",
+   "fused_score": 0.5,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 3,
+   "chunk_id": 0,
+   "document_id": 4019,
+   "version": 2,
+   "url": "https://anichart.net/Winter-1996",
+   "title": "AniChart: Winter 1996 Seasonal Chart",
+   "site": "anichart",
+   "heading_path": [
+    "AniChart: Winter 1996 Seasonal Chart",
+    "Graph facts"
+   ],
+   "text": "AniChart: Winter 1996 Seasonal Chart > Graph facts\n- Dragon Ball GT is a sequel of Dragon Ball Z (evidence: \"Sequel to Dragon Ball Z\")",
+   "fused_score": 0.5,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 4,
+   "chunk_id": 0,
+   "document_id": 4029,
+   "version": 2,
+   "url": "https://anichart.net/Spring-1997",
+   "title": "AniChart: Spring 1997 Seasonal Chart",
+   "site": "anichart",
+   "heading_path": [
+    "AniChart: Spring 1997 Seasonal Chart",
+    "Graph facts"
+   ],
+   "text": "AniChart: Spring 1997 Seasonal Chart > Graph facts\n- Dragon Ball GT: Goku Gaiden! Yuuki no Akashi wa Suushinchuu is a sequel of Dragon Ball GT (evidence: \"Sequel to Dragon Ball GT\")",
+   "fused_score": 0.5,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 5,
+   "chunk_id": 0,
+   "document_id": 2573,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+   "title": "Dragon Ball Z (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball Z (TV)",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball Z (TV) > Graph facts\n- Nobuhiro Komatsu worked on Dragon Ball Z as Sound Director (evidence: \"Sound Director: Nobuhiro Komatsu\")\n- Daisuke Nishio worked on Dragon Ball Z as Series Director (evidence: \"Series Director: Daisuke Nishio\")\n- Akihiko Yamaguchi worked on Dragon Ball Z as Episode Director (evidence: \"Episode Director: Akihiko Yamaguchi\")\n- Ichio Hayashi worked on Dragon Ball Z as Animation Director (evidence: \"Animation Director: Ichio Hayashi\")\n- Masahiro Shimanuki worked on Dragon Ball Z as Chief Animation Director (evidence: \"Chief Animation Director: Masahiro Shimanuki\")\n- Akihiko Yamaguchi worked on Dragon Ball Z as Assistant Episode Director (evidence: \"Assistant Episode Director: Akihiko Yamaguchi\")\n- Tadayoshi Yamamuro worked on Dragon Ball Z as Assistant Animation Director (evidence: \"Assistant Animation Director: Tadayoshi Yamamuro\")\n- Dragon Ball Z is part of Dragon Ball (evidence: \"adapted from Dragon Ball (manga)\")",
+   "fused_score": 0.3333333333333333,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 6,
+   "chunk_id": 0,
+   "document_id": 855,
+   "version": 4,
+   "url": "https://www.anisearch.com/anime/468,dragon-ball",
+   "title": "Dragon Ball (1986)",
+   "site": "anisearch",
+   "heading_path": [
+    "Dragon Ball (1986)",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball (1986) > Graph facts\n- Dragon Ball is part of Dragon Ball (evidence: \"Original Work Manga, 42/519 (1984) Dragon Ball\")\n- Dragon Ball Z is a sequel of Dragon Ball (evidence: \"Sequel TV-Series, 291 (1989) Dragon Ball Z\")",
+   "fused_score": 0.3333333333333333,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 7,
+   "chunk_id": 0,
+   "document_id": 2607,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=4308",
+   "title": "Dragon Ball GT: A Hero's Legacy (special)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT: A Hero's Legacy (special)",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball GT: A Hero's Legacy (special) > Graph facts\n- Osamu Kasai worked on Dragon Ball GT: A Hero's Legacy as Director (evidence: \"Director: Osamu Kasai\")\n- Akira Inagami worked on Dragon Ball GT: A Hero's Legacy as Animation Director (evidence: \"Animation Director: Akira Inagami\")",
+   "fused_score": 0.3333333333333333,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 8,
+   "chunk_id": 0,
+   "document_id": 2551,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1035",
+   "title": "Dragon Ball Movie 1: Curse of the Blood Rubies",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball Movie 1: Curse of the Blood Rubies",
+    "Graph facts"
+   ],
+   "text": "Dragon Ball Movie 1: Curse of the Blood Rubies > Graph facts\n- Nobuhiro Komatsu worked on Dragon Ball Movie 1: Curse of the Blood Rubies as Sound Director (evidence: \"Sound Director: Nobuhiro Komatsu\")",
+   "fused_score": 0.3333333333333333,
+   "keyword_rank": null,
+   "keyword_score": null,
+   "vector_rank": null,
+   "vector_score": null,
+   "rerank_score": null
+  },
+  {
+   "number": 9,
+   "chunk_id": 14994,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)",
+    "Facts"
+   ],
+   "text": "Dragon Ball GT (TV) > Facts\n- Staff: Series Director: Osamu Kasai\n- Staff: Special Effects: Chiaki Hirao\n- Staff: Character Design: Katsuyoshi Nakatsuru\n- Staff: Episode Director: Hidehiko Kadota\n- Staff: Original creator: Akira Toriyama\n- Staff: Music Composition: Tetsurō Oda\n- Staff: Theme Song Lyrics: Izumi Sakai\n- Staff: Animation Director: Akira Inagami\n- Staff: Assistant producer: Seiichi Hiruta\n- Staff: Insert Song Lyrics: Izumi Sakai\n- Staff: Production manager: Yuichi Suenaga\n- Staff: Series Composition: Aya Matsui\n- Staff: In-Between Animation: Akiko Hashimoto\n- Staff: Finishing Advancement: Keiji Inoue\n- Staff: Production Advancement: Akihiko Yamaguchi\n- Staff: Theme Song Arrangement: Daisuke Ikeda",
+   "fused_score": 0.03252247488101534,
+   "keyword_rank": 2,
+   "keyword_score": 5.597222223877907,
+   "vector_rank": 1,
+   "vector_score": 0.6416638493537903,
+   "rerank_score": null
+  },
+  {
+   "number": 10,
+   "chunk_id": 14953,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)"
+   ],
+   "text": "Dragon Ball GT (TV)\n- [sequel of Dragon Ball Z (TV)]Related anime:\n- Dragon Ball GT Anime Comics (manga) (adaptation)\n- Dragon Ball GT: A Hero's Legacy (special) (sequel)\n- Dragon Ball GT TV Special Anime Comics (manga) (adaptation)\nAlternative title:\nBola de Drac GT (Spanish)\nBola de Dragón GT (Spanish)\nDragonball Grand Tour\nドラゴンボールGT (Japanese)\n七龍珠GT (Chinese (Taiwan))\nGenres: action, comedy, science fiction\nThemes: aliens, developing powers, martial arts, space, superpower, transformations\nObjectionable content: Significant",
+   "fused_score": 0.02964426877470356,
+   "keyword_rank": 6,
+   "keyword_score": 4.696428567171097,
+   "vector_rank": 9,
+   "vector_score": 0.5926087079229568,
+   "rerank_score": null
+  },
+  {
+   "number": 11,
+   "chunk_id": 14991,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)",
+    "Facts"
+   ],
+   "text": "Dragon Ball GT (TV) > Facts\n- Staff: Publicity: Momoko Konaka\n- Staff: Recording: Kenji Ninomiya\n- Staff: Art design: Ryūji Yoshiike\n- Staff: Screenplay: Atsushi Maekawa\n- Staff: Storyboard: Kōzō Morishita\n- Staff: Paint Check: Chiho Nakamura\n- Staff: Photography: Akemi Kimura\n- Staff: Color design: Yōko Sakamoto\n- Staff: Color setting: Hideko Chida\n- Staff: Key Animation: Ai Kikuchi\n- Staff: Sound Effects: Hidenori Arai\n- Staff: Background Art: Ayumi Hamane\n- Staff: Sound Director: Nobuhiro Komatsu\n- Staff: Art Advancement: Hiroshi Misono\n- Staff: Music Selection: Shigeru Miyashita\n- Staff: Original Lyrics: Izumi Sakai\n- Staff: Original author: Akira Toriyama",
+   "fused_score": 0.028949545078577336,
+   "keyword_rank": 18,
+   "keyword_score": 4.517857149243355,
+   "vector_rank": 2,
+   "vector_score": 0.6233494281768799,
+   "rerank_score": null
+  },
+  {
+   "number": 12,
+   "chunk_id": 30753,
+   "document_id": 13661,
+   "version": 2,
+   "url": "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+   "title": "Dragon Ball GT (1996)",
+   "site": "anisearch",
+   "heading_path": [
+    "Dragon Ball GT (1996)",
+    "Relations"
+   ],
+   "text": "Dragon Ball GT (1996) > Relations\n- Sequel TV-Special, 1 (1997) Dragon Ball GT: A Hero’s Legacy Toei Animation Co., Ltd. Fighting-Shounen\n- Prequel TV-Series, 291 (1989) Dragon Ball Z Toei Animation Co., Ltd. Fighting-Shounen\n- ? Web, 56 (2018) Super Dragon Ball Heroes Toei Animation Co., Ltd. Fighting-Shounen\n- ? Manga, 42/519 (1984) Dragon Ball Shuueisha Inc. Fighting-Shounen\nShow all",
+   "fused_score": 0.0287391216352965,
+   "keyword_rank": 1,
+   "keyword_score": 5.666666656732559,
+   "vector_rank": 21,
+   "vector_score": 0.57362961769104,
+   "rerank_score": null
+  },
+  {
+   "number": 13,
+   "chunk_id": 30756,
+   "document_id": 13661,
+   "version": 2,
+   "url": "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+   "title": "Dragon Ball GT (1996)",
+   "site": "anisearch",
+   "heading_path": [
+    "Dragon Ball GT (1996)",
+    "Facts"
+   ],
+   "text": "Dragon Ball GT (1996) > Facts\n- Type: TV-Series\n- Episodes: 64\n- Status: Completed\n- Studio: Toei Animation Co., Ltd.\n- Season: Winter 1995/96\n- Published: 07.02.1996\n- Main genres: Fighting-Shounen\n- Genres: Action, Adventure, Comedy, Fantasy, Fighting-Shounen, Science-Fiction",
+   "fused_score": 0.02804284323271665,
+   "keyword_rank": 19,
+   "keyword_score": 4.517857149243355,
+   "vector_rank": 5,
+   "vector_score": 0.6024886728816444,
+   "rerank_score": null
+  },
+  {
+   "number": 14,
+   "chunk_id": 14942,
+   "document_id": 2607,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=4308",
+   "title": "Dragon Ball GT: A Hero's Legacy (special)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT: A Hero's Legacy (special)",
+    "Facts"
+   ],
+   "text": "Dragon Ball GT: A Hero's Legacy (special) > Facts\n- Plot: 100 years after the end of DBGT, all the heroes of Earth have died...except for Pan, the granddaughter of Son Goku. Pan has a grandchild named Goku Jr. However, he does not have the bravery of his great-great-grandfather. Pan suffurs a heart attack, and Goku Jr. believes that he might be able to save her with the power of the 4 star Dragon Ball. Along with the school bully, he tries to find the ball...and unleashes his hidden bravery and power.\n- Staff: Art: Ryūji Yoshiike\n- Staff: Music: Akihito Tokunaga\n- Staff: Director: Osamu Kasai\n- Staff: Key Animation: Kazuya Hisada",
+   "fused_score": 0.027673192771084338,
+   "keyword_rank": 23,
+   "keyword_score": 4.455882355570793,
+   "vector_rank": 4,
+   "vector_score": 0.609013401924766,
+   "rerank_score": null
+  },
+  {
+   "number": 15,
+   "chunk_id": 14963,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)"
+   ],
+   "text": "Dragon Ball GT (TV)\nUnlike the Dragonball and Dragonball Z TV series, DBGT is not based on stories from the original Dragonball Manga.",
+   "fused_score": 0.027272727272727275,
+   "keyword_rank": 17,
+   "keyword_score": 4.517857149243355,
+   "vector_rank": 10,
+   "vector_score": 0.5885862112045288,
+   "rerank_score": null
+  },
+  {
+   "number": 16,
+   "chunk_id": 14995,
+   "document_id": 2605,
+   "version": 2,
+   "url": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+   "title": "Dragon Ball GT (TV)",
+   "site": "ann",
+   "heading_path": [
+    "Dragon Ball GT (TV)",
+    "Facts"
+   ],
+   "text": "Dragon Ball GT (TV) > Facts\n- Staff: Theme Song Composition: Hatake\n- Staff: Theme Song Performance: Deen\n- Staff: Insert Song Arrangement: Takeshi Hayama\n- Staff: Insert Song Composition: Tetsurō Oda\n- Staff: Insert Song Performance: Zard\n- Staff: Chief Animation Director: Naoki Miyahara\n- Staff: Assistant Episode Director: Hidehiko Kadota\n- Genres: action, comedy, science fiction\n- Rating: 5.379\n- Themes: aliens, developing powers, martial arts, space, superpower, transformations\n- Episodes: 64\n- First aired: 1996-02-07\n- Alternative titles: Bola de Drac GT (Spanish), Bola de Dragón GT (Spanish), Dragonball Grand Tour, ドラゴンボールGT (Japanese), 七龍珠GT (Chinese (Taiwan))",
+   "fused_score": 0.027212143650499815,
+   "keyword_rank": 13,
+   "keyword_score": 4.580882355570793,
+   "vector_rank": 14,
+   "vector_score": 0.5861304299675948,
+   "rerank_score": null
+  }
+ ],
+ "dropped_citations": [],
+ "model": "groq:openai/gpt-oss-120b",
+ "elapsed_ms": 5877,
+ "subgraph": {
+  "entities": [
+   {
+    "id": 752,
+    "type": "Anime",
+    "name": "Dragon Ball GT",
+    "matched": "dragon ball gt"
+   }
+  ],
+  "edge_types": [
+   "RELATED_TO",
+   "WORKED_ON",
+   "CREATED",
+   "PART_OF"
+  ],
+  "roles": [
+   "director"
+  ],
+  "nodes": [
+   {
+    "id": 69,
+    "type": "Anime",
+    "name": "Dragon Ball",
+    "key": "dragon ball|1986"
+   },
+   {
+    "id": 116,
+    "type": "Person",
+    "name": "Akihiko Yamaguchi",
+    "key": "akihiko yamaguchi"
+   },
+   {
+    "id": 395,
+    "type": "Person",
+    "name": "Nobuhiro Komatsu",
+    "key": "nobuhiro komatsu"
+   },
+   {
+    "id": 397,
+    "type": "Person",
+    "name": "Daisuke Nishio",
+    "key": "daisuke nishio"
+   },
+   {
+    "id": 401,
+    "type": "Person",
+    "name": "Katsumi Aoshima",
+    "key": "katsumi aoshima"
+   },
+   {
+    "id": 414,
+    "type": "Franchise",
+    "name": "Dragon Ball",
+    "key": "dragon ball"
+   },
+   {
+    "id": 415,
+    "type": "Anime",
+    "name": "Dragon Ball Movie 1: Curse of the Blood Rubies",
+    "key": "dragon ball movie 1 curse of the blod rubies|1986"
+   },
+   {
+    "id": 435,
+    "type": "Anime",
+    "name": "Dragon Ball: The Magic Begins",
+    "key": "dragon ball the magic begins|1991"
+   },
+   {
+    "id": 436,
+    "type": "Anime",
+    "name": "Dragon Ball Movie 2: Sleeping Princess in Devil's Castle",
+    "key": "dragon ball movie 2 sleeping princess in devil s castle|1987"
+   },
+   {
+    "id": 445,
+    "type": "Anime",
+    "name": "Dragon Ball: Goku's Fire Fighting Regiment",
+    "key": "dragon ball goku s fire fighting regiment|1988"
+   },
+   {
+    "id": 452,
+    "type": "Anime",
+    "name": "Gokū no Kōtsū Anzen",
+    "key": "goku no kotsu anzen|1988"
+   },
+   {
+    "id": 550,
+    "type": "Anime",
+    "name": "Dragon Ball Movie 3: Mystical Adventure",
+    "key": "dragon ball movie 3 mystical adventure|1988"
+   },
+   {
+    "id": 557,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Dead Zone",
+    "key": "dragon ball z dead zone|1989"
+   },
+   {
+    "id": 572,
+    "type": "Anime",
+    "name": "Dragon Ball Z: The World's Strongest",
+    "key": "dragon ball z the world s strongest|1990"
+   },
+   {
+    "id": 581,
+    "type": "Anime",
+    "name": "Dragon Ball Z: The Tree of Might",
+    "key": "dragon ball z the tree of might|1990"
+   },
+   {
+    "id": 589,
+    "type": "Anime",
+    "name": "Dragon Ball Z",
+    "key": "dragon ball z|1989"
+   },
+   {
+    "id": 596,
+    "type": "Person",
+    "name": "Ichio Hayashi",
+    "key": "ichio hayashi"
+   },
+   {
+    "id": 600,
+    "type": "Person",
+    "name": "Masahiro Shimanuki",
+    "key": "masahiro shimanuki"
+   },
+   {
+    "id": 601,
+    "type": "Person",
+    "name": "Tadayoshi Yamamuro",
+    "key": "tadayoshi yamamuro"
+   },
+   {
+    "id": 603,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Lord Slug",
+    "key": "dragon ball z lord slug|1991"
+   },
+   {
+    "id": 613,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Cooler's Revenge",
+    "key": "dragon ball z coler s revenge|1991"
+   },
+   {
+    "id": 622,
+    "type": "Anime",
+    "name": "Dragon Ball Z: The Return of Cooler",
+    "key": "dragon ball z the return of coler|1992"
+   },
+   {
+    "id": 624,
+    "type": "Person",
+    "name": "Akira Inagami",
+    "key": "akira inagami"
+   },
+   {
+    "id": 627,
+    "type": "Person",
+    "name": "Hidehiko Kadota",
+    "key": "hidehiko kadota"
+   },
+   {
+    "id": 630,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Super Android 13!",
+    "key": "dragon ball z super android 13|1992"
+   },
+   {
+    "id": 641,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Broly - The Legendary Super Saiyan",
+    "key": "dragon ball z broly the legendary super saiyan|1993"
+   },
+   {
+    "id": 657,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Bojack Unbound",
+    "key": "dragon ball z bojack unbond|1993"
+   },
+   {
+    "id": 666,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Broly - Second Coming",
+    "key": "dragon ball z broly second coming|1994"
+   },
+   {
+    "id": 676,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Bio-Broly",
+    "key": "dragon ball z bio broly|1994"
+   },
+   {
+    "id": 681,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Fusion Reborn",
+    "key": "dragon ball z fusion reborn|1995"
+   },
+   {
+    "id": 686,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Wrath of the Dragon",
+    "key": "dragon ball z wrath of the dragon|1995"
+   },
+   {
+    "id": 694,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Bardock - The Father of Goku",
+    "key": "dragon ball z bardock the father of goku|1990"
+   },
+   {
+    "id": 722,
+    "type": "Anime",
+    "name": "Dragon Ball Z: The History of Trunks",
+    "key": "dragon ball z the history of trunks|1993"
+   },
+   {
+    "id": 752,
+    "type": "Anime",
+    "name": "Dragon Ball GT",
+    "key": "dragon ball gt|1996"
+   },
+   {
+    "id": 762,
+    "type": "Person",
+    "name": "Osamu Kasai",
+    "key": "osamu kasai"
+   },
+   {
+    "id": 771,
+    "type": "Person",
+    "name": "Naoki Miyahara",
+    "key": "naoki miyahara"
+   },
+   {
+    "id": 773,
+    "type": "Anime",
+    "name": "Dragon Ball GT: A Hero's Legacy",
+    "key": "dragon ball gt a hero s legacy|1997"
+   },
+   {
+    "id": 792,
+    "type": "Anime",
+    "name": "Dragon Ball Z Kai",
+    "key": "dragon ball z kai|2009"
+   },
+   {
+    "id": 942,
+    "type": "Anime",
+    "name": "Dragon Ball DAIMA",
+    "key": "dragon ball daima|2024"
+   },
+   {
+    "id": 1182,
+    "type": "Anime",
+    "name": "Dragon Ball Super: Beerus",
+    "key": "dragon ball super beerus|2026"
+   },
+   {
+    "id": 2785,
+    "type": "Anime",
+    "name": "One Piece: Django's Dance Carnival",
+    "key": "one piece django s dance carnival|2001"
+   },
+   {
+    "id": 4243,
+    "type": "Anime",
+    "name": "Dragon Ball GT: Goku Gaiden! Yuuki no Akashi wa Suushinchuu",
+    "key": "dragon ball gt goku gaiden yuki no akashi wa sushinchu|1997"
+   },
+   {
+    "id": 18158,
+    "type": "Anime",
+    "name": "Dragon Ball: Shenlong no Densetsu Anime Comics",
+    "key": "dragon ball shenlong no densetsu anime comics|1995"
+   },
+   {
+    "id": 18159,
+    "type": "Anime",
+    "name": "Dragon Ball: Majin-Jō no Nemuri-Hime Anime Comics",
+    "key": "dragon ball majin jo no nemuri hime anime comics|1995"
+   },
+   {
+    "id": 18160,
+    "type": "Anime",
+    "name": "Dragon Ball: Makafushigi Dai-Bōken Anime Comics",
+    "key": "dragon ball makafushigi dai boken anime comics|1995"
+   },
+   {
+    "id": 18161,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Gekitotsu!! 100-Oku Power no Senshi-tachi Anime Comics",
+    "key": "dragon ball z gekitotsu 100 oku power no senshi tachi anime comics|1992"
+   },
+   {
+    "id": 18162,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Ginga Girigiri!! Bucchigiri no Sugoi Yatsu Anime Comics",
+    "key": "dragon ball z ginga girigiri bucchigiri no sugoi yatsu anime comics|1993"
+   },
+   {
+    "id": 18163,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Super Senshi Gekiha!! Katsu no wa Ore Da Anime Comics",
+    "key": "dragon ball z super senshi gekiha katsu no wa ore da anime comics|1994"
+   },
+   {
+    "id": 18164,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Ryūken Bakuhatsu!! Gokū ga Yaraneba Dare ga Yaru",
+    "key": "dragon ball z ryuken bakuhatsu goku ga yaraneba dare ga yaru|1995"
+   },
+   {
+    "id": 18165,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Fukkatsu no Fusion!! Goku to Vegeta",
+    "key": "dragon ball z fukkatsu no fusion goku to vegeta|1995"
+   },
+   {
+    "id": 18166,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Kiken na Futari! Super Senshi wa Nemurenai Anime Comics",
+    "key": "dragon ball z kiken na futari super senshi wa nemurenai anime comics|1994"
+   },
+   {
+    "id": 18167,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Moetsukiro!! Nessen Ressen Chō-Gekisen",
+    "key": "dragon ball z moetsukiro nessen ressen cho gekisen|1993"
+   },
+   {
+    "id": 18168,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Kyokugen Battle!! San Dai Super Saiyajin",
+    "key": "dragon ball z kyokugen battle san dai super saiyajin|1993"
+   },
+   {
+    "id": 18169,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Tobikkiri no Saikyō tai Saikyō",
+    "key": "dragon ball z tobikkiri no saikyo tai saikyo|1992"
+   },
+   {
+    "id": 18170,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Super Saiyajin Da Son Goku",
+    "key": "dragon ball z super saiyajin da son goku|1994"
+   },
+   {
+    "id": 18171,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Chikyū Marugoto Chōkessen",
+    "key": "dragon ball z chikyu marugoto chokessen|1994"
+   },
+   {
+    "id": 18172,
+    "type": "Anime",
+    "name": "Dragon Ball Z: Kono Yo de Ichiban Tsuyoi Yatsu",
+    "key": "dragon ball z kono yo de ichiban tsuyoi yatsu|1994"
+   }
+  ],
+  "edges": [
+   {
+    "id": 1941,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 752,
+    "qualifier": "Sound Director",
+    "depth": 1
+   },
+   {
+    "id": 1946,
+    "type": "WORKED_ON",
+    "source": 762,
+    "target": 752,
+    "qualifier": "Series Director",
+    "depth": 1
+   },
+   {
+    "id": 1949,
+    "type": "WORKED_ON",
+    "source": 627,
+    "target": 752,
+    "qualifier": "Episode Director",
+    "depth": 1
+   },
+   {
+    "id": 1953,
+    "type": "WORKED_ON",
+    "source": 624,
+    "target": 752,
+    "qualifier": "Animation Director",
+    "depth": 1
+   },
+   {
+    "id": 1967,
+    "type": "WORKED_ON",
+    "source": 771,
+    "target": 752,
+    "qualifier": "Chief Animation Director",
+    "depth": 1
+   },
+   {
+    "id": 1968,
+    "type": "WORKED_ON",
+    "source": 627,
+    "target": 752,
+    "qualifier": "Assistant Episode Director",
+    "depth": 1
+   },
+   {
+    "id": 12237,
+    "type": "RELATED_TO",
+    "source": 589,
+    "target": 752,
+    "qualifier": "sequel",
+    "depth": 1
+   },
+   {
+    "id": 13248,
+    "type": "RELATED_TO",
+    "source": 752,
+    "target": 4243,
+    "qualifier": "sequel",
+    "depth": 1
+   },
+   {
+    "id": 78121,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 752,
+    "qualifier": "sequel",
+    "depth": 1
+   },
+   {
+    "id": 849,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 69,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 851,
+    "type": "WORKED_ON",
+    "source": 397,
+    "target": 69,
+    "qualifier": "Series Director",
+    "depth": 2
+   },
+   {
+    "id": 854,
+    "type": "WORKED_ON",
+    "source": 397,
+    "target": 69,
+    "qualifier": "Episode Director",
+    "depth": 2
+   },
+   {
+    "id": 858,
+    "type": "WORKED_ON",
+    "source": 401,
+    "target": 69,
+    "qualifier": "Animation Director",
+    "depth": 2
+   },
+   {
+    "id": 868,
+    "type": "WORKED_ON",
+    "source": 116,
+    "target": 69,
+    "qualifier": "Assistant Episode Director",
+    "depth": 2
+   },
+   {
+    "id": 885,
+    "type": "PART_OF",
+    "source": 69,
+    "target": 414,
+    "qualifier": "",
+    "depth": 2
+   },
+   {
+    "id": 902,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 415,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 948,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 436,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 1136,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 550,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 1303,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 589,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 1306,
+    "type": "WORKED_ON",
+    "source": 397,
+    "target": 589,
+    "qualifier": "Series Director",
+    "depth": 2
+   },
+   {
+    "id": 1309,
+    "type": "WORKED_ON",
+    "source": 116,
+    "target": 589,
+    "qualifier": "Episode Director",
+    "depth": 2
+   },
+   {
+    "id": 1313,
+    "type": "WORKED_ON",
+    "source": 596,
+    "target": 589,
+    "qualifier": "Animation Director",
+    "depth": 2
+   },
+   {
+    "id": 1324,
+    "type": "WORKED_ON",
+    "source": 600,
+    "target": 589,
+    "qualifier": "Chief Animation Director",
+    "depth": 2
+   },
+   {
+    "id": 1325,
+    "type": "WORKED_ON",
+    "source": 116,
+    "target": 589,
+    "qualifier": "Assistant Episode Director",
+    "depth": 2
+   },
+   {
+    "id": 1326,
+    "type": "WORKED_ON",
+    "source": 601,
+    "target": 589,
+    "qualifier": "Assistant Animation Director",
+    "depth": 2
+   },
+   {
+    "id": 1336,
+    "type": "PART_OF",
+    "source": 589,
+    "target": 414,
+    "qualifier": "",
+    "depth": 2
+   },
+   {
+    "id": 1448,
+    "type": "WORKED_ON",
+    "source": 627,
+    "target": 622,
+    "qualifier": "Assistant Director",
+    "depth": 2
+   },
+   {
+    "id": 1754,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 694,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 1830,
+    "type": "WORKED_ON",
+    "source": 395,
+    "target": 722,
+    "qualifier": "Sound Director",
+    "depth": 2
+   },
+   {
+    "id": 1980,
+    "type": "WORKED_ON",
+    "source": 762,
+    "target": 773,
+    "qualifier": "Director",
+    "depth": 2
+   },
+   {
+    "id": 1985,
+    "type": "WORKED_ON",
+    "source": 624,
+    "target": 773,
+    "qualifier": "Animation Director",
+    "depth": 2
+   },
+   {
+    "id": 7857,
+    "type": "WORKED_ON",
+    "source": 771,
+    "target": 2785,
+    "qualifier": "Cgi Director",
+    "depth": 2
+   },
+   {
+    "id": 9590,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 589,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 26684,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 792,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 68910,
+    "type": "RELATED_TO",
+    "source": 589,
+    "target": 942,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 74904,
+    "type": "RELATED_TO",
+    "source": 589,
+    "target": 1182,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 78079,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 435,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78080,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18158,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78081,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18159,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78082,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 445,
+    "qualifier": "spin_off",
+    "depth": 2
+   },
+   {
+    "id": 78083,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 452,
+    "qualifier": "side_story",
+    "depth": 2
+   },
+   {
+    "id": 78084,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18160,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78086,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 557,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78087,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 572,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78088,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 581,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78089,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 603,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78090,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 613,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78091,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 622,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 78092,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18161,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78093,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 630,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78094,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 641,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78095,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 657,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78096,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18162,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78097,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 666,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 78098,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 676,
+    "qualifier": "sequel",
+    "depth": 2
+   },
+   {
+    "id": 78099,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18163,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78100,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 681,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78101,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 686,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78102,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18164,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78103,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18165,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78104,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18166,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78105,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18167,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78106,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18168,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78107,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18169,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78108,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18170,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78109,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18171,
+    "qualifier": "other",
+    "depth": 2
+   },
+   {
+    "id": 78110,
+    "type": "RELATED_TO",
+    "source": 69,
+    "target": 18172,
+    "qualifier": "other",
+    "depth": 2
+   }
+  ]
+ }
+}

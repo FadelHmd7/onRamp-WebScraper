@@ -1,0 +1,296 @@
+{
+  "label": "graph-small-k8-links-partial",
+  "config": {
+    "mode": "graph",
+    "setting": "small",
+    "top_k": 8,
+    "rerank": false,
+    "links": true
+  },
+  "answer_models": [
+    "groq:openai/gpt-oss-120b"
+  ],
+  "judge": "groq:qwen/qwen3.8-27b",
+  "finished_at": "2026-12-08T11:13:06+00:00",
+  "summary": [
+    {
+      "category": "multi_hop",
+      "questions": 8,
+      "recall_at_5": 1.0,
+      "correct": 0.375,
+      "partial": 0.125,
+      "score": 0.4375,
+      "refused": 0.25,
+      "errors": 0,
+      "seconds": 3.641875
+    },
+    {
+      "category": "answerable",
+      "questions": 8,
+      "recall_at_5": 1.0,
+      "correct": 0.375,
+      "partial": 0.125,
+      "score": 0.4375,
+      "refused": 0.25,
+      "errors": 0,
+      "seconds": 3.641875
+    },
+    {
+      "category": "all",
+      "questions": 8,
+      "recall_at_5": 1.0,
+      "correct": 0.375,
+      "partial": 0.125,
+      "score": 0.4375,
+      "refused": 0.25,
+      "errors": 0,
+      "seconds": 3.641875
+    }
+  ],
+  "results": [
+    {
+      "id": "H01",
+      "category": "multi_hop",
+      "question": "Dragon Ball GT is a sequel to which series, and who was that series' series director according to ANN?",
+      "expected_answer": "Dragon Ball Z; its series director is Daisuke Nishio.",
+      "answer": "ANN lists Dragon Ball GT as a sequel to Dragon Ball (TV) [1] and also as a sequel to Dragon Ball Z (TV) [2]. The series director of Dragon Ball Z (TV) is Daisuke Nishio [3]. ANN does not provide the series director for Dragon Ball (TV) in the given sources.",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=4308",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244"
+      ],
+      "judge_reason": "The system answer correctly identifies Dragon Ball Z as the sequel and Daisuke Nishio as the series director, which are the key facts requested, while the additional mention of Dragon Ball (TV) does not contradict the reference.",
+      "elapsed_ms": 3062,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H02",
+      "category": "multi_hop",
+      "question": "Boruto: Naruto Next Generations is the sequel to which series, and how many episodes does that series have on aniSearch?",
+      "expected_answer": "Naruto: Shippuuden, which has 500 episodes.",
+      "answer": "Boruto: Naruto Next Generations is a sequel to Naruto Shippūden [1]. The aniSearch sources provided do not list the episode count for Naruto Shippūden, so that information is missing.",
+      "refused": false,
+      "outcome": "partial",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.anisearch.com/anime/2788,naruto",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://anichart.net/Spring-2017",
+        "https://anichart.net/Summer-2017",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=28888",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Spring-2017"
+      ],
+      "judge_reason": "The answer correctly identifies the series as Naruto Shippūden but fails to provide the required episode count of 500.",
+      "elapsed_ms": 4457,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H03",
+      "category": "multi_hop",
+      "question": "Dragon Ball Daima is a sequel to which series according to AniChart, and when did that series first air according to ANN?",
+      "expected_answer": "Dragon Ball Z, first aired 19 April 1989 (ANN).",
+      "answer": "AniChart lists Dragon Ball Daima as a sequel to Dragon Ball Z [1][2]. ANN records that Dragon Ball Z first aired on April 19, 1989 [3].",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Winter-2025",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://anichart.net/Spring-2013",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Winter-2025",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243"
+      ],
+      "judge_reason": "The system answer correctly identifies Dragon Ball Z as the series and April 19, 1989 as the first air date, matching the reference information.",
+      "elapsed_ms": 3451,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H04",
+      "category": "multi_hop",
+      "question": "Which studio made the series that Naruto: Shippuuden is a sequel to, according to aniSearch?",
+      "expected_answer": "The sequel is to Naruto, made by Pierrot Co., Ltd.",
+      "answer": "The original Naruto series, which Shippūden follows, was produced by Pierrot Co., Ltd. [1][2]",
+      "refused": false,
+      "outcome": "correct",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.anisearch.com/anime/2788,naruto",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://anichart.net/Winter-2007",
+        "https://anichart.net/Spring-2007",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden",
+        "https://anichart.net/Summer-2017",
+        "https://anichart.net/Spring-2017",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden"
+      ],
+      "cited_urls": [
+        "https://www.anisearch.com/anime/2788,naruto",
+        "https://www.anisearch.com/anime/3972,naruto-shippuuden"
+      ],
+      "judge_reason": "The system answer correctly identifies the original series ('Naruto') and its studio ('Pierrot Co., Ltd.'), which matches the key facts in the reference answer.",
+      "elapsed_ms": 2740,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H05",
+      "category": "multi_hop",
+      "question": "Who is the series director of Dragon Ball Daima on ANN, and which other series in our data did that person direct?",
+      "expected_answer": "Aya Komaki, who is also the director of the One Piece TV series (1999).",
+      "answer": "Aya Komaki is listed as the Series Director for Dragon Ball Daima on ANN [1]. No other series in the provided data shows Aya Komaki as a director, so there are no additional series they directed [1].",
+      "refused": false,
+      "outcome": "incorrect",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=244",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=17006",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.anisearch.com/anime/18752,dragon-ball-daima",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=616"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=30298"
+      ],
+      "judge_reason": "The system correctly identifies Aya Komaki as the director of Dragon Ball Daima but incorrectly states that she did not direct any other series in the data, whereas the reference confirms she directed the One Piece TV series.",
+      "elapsed_ms": 2288,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H06",
+      "category": "multi_hop",
+      "question": "The director of Dragon Ball Super: Broly also directed which One Piece movie?",
+      "expected_answer": "One Piece Film Z (Tatsuya Nagamine directed both).",
+      "answer": "The sources do not indicate which One Piece movie was also directed by Tatsuya Nagamine.[1][2]",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=986"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=20750",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=836"
+      ],
+      "judge_reason": "",
+      "elapsed_ms": 3108,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H07",
+      "category": "multi_hop",
+      "question": "Who directed the series that Boruto: Naruto Next Generations is a sequel to, according to ANN?",
+      "expected_answer": "The sequel is to Naruto: Shippuuden; ANN lists Yasuaki Kurotsu as series director (and Chiaki Kon as director).",
+      "answer": "Hayato Date directed Naruto, the series that Boruto: Naruto Next Generations is a sequel to [1].",
+      "refused": false,
+      "outcome": "incorrect",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=7293",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=9194",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=28888",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=18934",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.anisearch.com/anime/12103,boruto-naruto-next-generations",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=12869",
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=16184"
+      ],
+      "cited_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=1825"
+      ],
+      "judge_reason": "The system answer incorrectly names Hayato Date as the director, whereas the reference states Yasuaki Kurotsu (and Chiaki Kon) are the directors.",
+      "elapsed_ms": 4300,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    },
+    {
+      "id": "H08",
+      "category": "multi_hop",
+      "question": "Dragon Ball Z is a sequel to which series according to AniChart, and what is that series' rating on aniSearch?",
+      "expected_answer": "Dragon Ball, rated 3.62 / 5 (72 / 100) on aniSearch.",
+      "answer": "AniChart does not list a series that Dragon Ball Z is a sequel to, and aniSearch does not provide a rating for that series [1][2][3].",
+      "refused": true,
+      "outcome": "refused",
+      "recall_at_5": true,
+      "source_urls": [
+        "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=243",
+        "https://www.anisearch.com/anime/468,dragon-ball",
+        "https://anichart.net/Summer-2015",
+        "https://www.anisearch.com/anime/2938,dragon-ball-z",
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Fall-2015",
+        "https://www.anisearch.com/anime/5286,dragon-ball-kai",
+        "https://www.anisearch.com/anime/2748,dragon-ball-gt",
+        "https://anichart.net/Fall-2023"
+      ],
+      "cited_urls": [
+        "https://anichart.net/Summer-2015",
+        "https://anichart.net/Fall-2024",
+        "https://anichart.net/Fall-2015"
+      ],
+      "judge_reason": "",
+      "elapsed_ms": 5729,
+      "error": "",
+      "answer_model": "groq:openai/gpt-oss-120b"
+    }
+  ]
+}

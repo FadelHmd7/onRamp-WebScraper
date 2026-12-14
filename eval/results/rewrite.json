@@ -1,0 +1,81 @@
+{
+ "summary": {
+  "cases": 8,
+  "passed": 7,
+  "model": "groq:openai/gpt-oss-20b"
+ },
+ "rows": [
+  {
+   "id": "F1",
+   "what": "a pronoun for the work",
+   "question": "Who directed it?",
+   "rewritten": "Who directed Dragon Ball Z?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F2",
+   "what": "a pronoun for a person",
+   "question": "Which One Piece film did he also direct?",
+   "rewritten": "Which One Piece film did Tatsuya Nagamine also direct?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F3",
+   "what": "an elliptical follow-up",
+   "question": "And on aniSearch?",
+   "rewritten": "What is One Piece's rating on aniSearch?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F4",
+   "what": "a pronoun for a sequel",
+   "question": "How many episodes does it have?",
+   "rewritten": "How many episodes does Naruto Shippuden have?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F5",
+   "what": "the first of two earlier subjects",
+   "question": "Which studio animated the first one?",
+   "rewritten": "Which studio animated the first One Piece?",
+   "mode": "rag",
+   "by": "model",
+   "passed": false
+  },
+  {
+   "id": "F6",
+   "what": "a franchise-wide follow-up",
+   "question": "Who are the key people behind it overall?",
+   "rewritten": "Who are the key people behind the Naruto franchise overall?",
+   "mode": "global",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F7",
+   "what": "a question that stands alone after another topic",
+   "question": "Who composed the music for Dragon Ball Z: Lord Slug?",
+   "rewritten": "Who composed the music for Dragon Ball Z: Lord Slug?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  },
+  {
+   "id": "F8",
+   "what": "a first question with nothing to resolve",
+   "question": "When did the Naruto TV series first air?",
+   "rewritten": "When did the Naruto TV series first air?",
+   "mode": "rag",
+   "by": "model",
+   "passed": true
+  }
+ ]
+}

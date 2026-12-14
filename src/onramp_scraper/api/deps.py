@@ -25,6 +25,7 @@ from onramp_scraper.storage.models import User
 from onramp_scraper.storage.users import get_user
 
 if TYPE_CHECKING:
+    from onramp_scraper.rag.service import QueryRunner
     from onramp_scraper.worker.pipeline import CrawlContext
 
 # tokenUrl makes Swagger's "Authorize" button log in through POST /auth/token.
@@ -66,6 +67,11 @@ def current_user(
     except jwt.InvalidTokenError:
         raise _unauthorized("Invalid or expired token") from None
     user = get_user(session, claims.username)
+    # Give the connection back now: /ask and /search/hybrid then wait up to
+    # QUERY_TIMEOUT for a worker, and an idle transaction would hold a pooled
+    # connection all that time. The user stays readable, detached; a route that
+    # uses the session again starts a new transaction.
+    session.close()
     if user is None:
         raise _unauthorized("User no longer exists")
     return user  # the role comes from the database, not from the token
@@ -86,6 +92,16 @@ def crawl_context() -> "CrawlContext":
     from onramp_scraper.worker.app import context
 
     return context()
+
+
+def get_query_runner(settings: SettingsDep) -> "QueryRunner":
+    """Model work for a request (Phase 2) runs on a worker; the API waits for it.
+
+    Tests replace this with ``rag.service.LocalQueryRunner`` and fake models.
+    """
+    from onramp_scraper.rag.service import CeleryQueryRunner
+
+    return CeleryQueryRunner(settings.query_timeout)
 
 
 CurrentUser = Annotated[User, Depends(current_user)]

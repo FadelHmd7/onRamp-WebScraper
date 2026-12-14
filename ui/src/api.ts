@@ -78,7 +78,11 @@ export interface Health {
 
 export interface DeadLetter {
   id: number;
-  crawl_id: string;
+  /** crawl: a URL in a crawl; index: chunking and embedding a document version. */
+  kind?: "crawl" | "index";
+  /** Empty for an indexing job. */
+  crawl_id: string | null;
+  version_id?: number | null;
   site: string;
   url: string;
   attempts: number;
@@ -199,6 +203,159 @@ export interface RawPage {
   history: FetchSummary[];
 }
 
+// ---- Phase 2: answers, the knowledge graph, indexing
+
+/** global: GraphRAG over the community reports, for questions about a whole franchise. */
+export type AskMode = "rag" | "graph" | "global";
+
+/** An earlier exchange, sent so a follow-up question can be read in context. */
+export interface AskTurn {
+  question: string;
+  answer: string;
+}
+
+/** How the backend chose RAG or GraphRAG for a question. */
+export interface AskRoute {
+  mode: AskMode;
+  reason: string;
+  /** model: the route model chose; rule: the fallback rule; request: the request named it. */
+  by: "model" | "rule" | "request";
+  model: string | null;
+  /** The question as searched: a follow-up rewritten to stand alone. */
+  question?: string;
+}
+
+/** One step of an answer, as the worker recorded it. */
+export interface AskStep {
+  step: string;
+  label: string;
+  at_ms: number;
+  detail: Record<string, unknown>;
+}
+
+export interface AskCitation {
+  /** The [n] in the answer. */
+  number: number;
+  chunk_id: number;
+  document_id: number;
+  url: string;
+  title: string;
+  site: string;
+  heading_path: string[];
+  snippet: string;
+}
+
+export interface AskSource {
+  number: number;
+  chunk_id: number;
+  document_id: number;
+  url: string;
+  title: string;
+  site: string;
+  heading_path: string[];
+  text: string;
+}
+
+export interface GraphNode {
+  id: number;
+  type: string;
+  name: string;
+  key: string;
+}
+
+export interface SubgraphEdge {
+  id: number;
+  type: string;
+  source: number;
+  target: number;
+  /** RELATED_TO kind or WORKED_ON role. */
+  qualifier: string;
+  depth: number;
+}
+
+export interface Subgraph {
+  entities: { id: number; type: string; name: string; matched: string }[];
+  edge_types: string[];
+  roles: string[];
+  nodes: GraphNode[];
+  edges: SubgraphEdge[];
+}
+
+export interface AskAnswer {
+  question: string;
+  mode: AskMode;
+  answer: string;
+  refused: boolean;
+  refusal_reason: "no_sources" | "not_in_sources" | "uncited" | "too_far" | null;
+  citations: AskCitation[];
+  sources: AskSource[];
+  dropped_citations: number[];
+  model: string;
+  elapsed_ms: number;
+  subgraph?: Subgraph | null;
+  route?: AskRoute | null;
+  trace?: AskStep[];
+}
+
+export interface NodeHit extends GraphNode {
+  matched: string;
+  degree: number;
+}
+
+export interface NeighbourEdge extends SubgraphEdge {
+  evidence: number;
+  urls: string[];
+}
+
+export interface Neighbours {
+  node: GraphNode;
+  aliases: string[];
+  depth: number;
+  nodes: GraphNode[];
+  edges: NeighbourEdge[];
+  truncated: boolean;
+}
+
+export interface EdgeEvidence {
+  url: string;
+  document_id: number;
+  title: string;
+  site: string;
+  version: number;
+  source: "selector" | "llm";
+  extractor: string;
+  field: string | null;
+  span: string;
+  chunk_id: number | null;
+  chunk_text: string | null;
+}
+
+export interface EdgeDetail {
+  id: number;
+  type: string;
+  qualifier: string;
+  source: GraphNode;
+  target: GraphNode;
+  evidence: EdgeEvidence[];
+}
+
+export interface IndexStats {
+  queue: { ready: number; unacked: number; backlog: number; consumers: number } | null;
+  current_versions: number;
+  chunks: { setting: string; chunks: number; versions: number }[];
+  graph: { nodes: number; edges: number; evidence: number; llm_evidence: number; rejected: number };
+  models: {
+    purpose: string;
+    calls: number;
+    failed: number;
+    tokens_in: number;
+    tokens_out: number;
+    cost_usd: number;
+  }[];
+  cost_usd: number;
+  calls_today: number;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -315,4 +472,21 @@ export const api = {
   raw: (pageId: number) => request<RawPage>(`/pages/${pageId}/raw`),
   version: (id: number, version: number) =>
     request<Version>(`/documents/${id}/versions/${version}`),
+  ask: (body: {
+    question: string;
+    mode?: AskMode | "auto";
+    site?: string;
+    progress_id?: string;
+    top_k?: number;
+    depth?: number;
+    history?: AskTurn[];
+  }) => request<AskAnswer>("/ask", { method: "POST", body }),
+  askProgress: (progressId: string) =>
+    request<{ progress_id: string; steps: AskStep[] }>(`/ask/progress/${progressId}`),
+  graphNodes: (q: string, limit = 12) =>
+    request<{ query: string; items: NodeHit[] }>("/graph/nodes", { query: { q, limit } }),
+  neighbours: (id: number, depth: number, limit = 150) =>
+    request<Neighbours>(`/graph/nodes/${id}/neighbors`, { query: { depth, limit } }),
+  edge: (id: number) => request<EdgeDetail>(`/graph/edges/${id}`),
+  indexStats: () => request<IndexStats>("/stats/index"),
 };

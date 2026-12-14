@@ -1,6 +1,6 @@
 # onRamp Web Scraper — Phase 1 report
 
-A distributed, fault-tolerant crawler for three anime websites, each crawl starting from the same four franchises: Dragon Ball, One Piece, Naruto and Detective Conan. It cleans and versions their pages and serves them through an authenticated API and a web UI. Code: https://github.com/FadelHmd7/onRamp-WebScraper (branch `phase-1`).
+A distributed, fault-tolerant crawler for three anime websites, each crawl starting from the same four franchises: Dragon Ball, One Piece, Naruto and Detective Conan. It cleans and versions their pages and serves them through an authenticated API and a web UI. Code: https://github.com/FadelHmd7/onRamp-WebScraper (branch `phase-1`). Phase 2, retrieval-augmented answers and a knowledge graph over the same pages, has its own report: [docs/phase2/REPORT.pdf](../phase2/REPORT.pdf).
 
 **Results in one table**
 

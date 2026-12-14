@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1; a Phase 2 will build on this code and data). The graded requirements are in `docs/phase1/SPEC.md`; `docs/phase1/TRACKER.md` lists every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
+A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1) with RAG question answering over its data (Phase 2, Track 1: RAG and GraphRAG). The graded requirements are in `docs/phase1/SPEC.md` and `docs/phase2/SPEC.md`; `trackers/phase1-TRACKER.md` and `trackers/phase2-TRACKER.md` (git-ignored, local only) list every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
 
 ## Commands
 
@@ -24,7 +24,7 @@ uv run pytest tests/unit/test_urls.py::test_name   # one test
 Integration tests run against a real PostgreSQL and Redis and **empty the tables**, so point them at throwaway containers, never at the compose database:
 
 ```
-docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper postgres:16-alpine
+docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper pgvector/pgvector:0.8.7-pg16
 docker run -d --rm --name test-redis -p 127.0.0.1:56379:6379 redis:7-alpine
 DATABASE_URL=postgresql://scraper:scraper@127.0.0.1:55432/scraper REDIS_URL=redis://127.0.0.1:56379/0 uv run pytest
 ```
@@ -42,13 +42,13 @@ npx vitest run src/pages/Dashboard.test.tsx   # one file
 
 On Windows, run `npm test` from a path with a capital drive letter (`C:\...`); Vitest loads modules twice otherwise. On a slow machine add `-- --pool=threads --maxWorkers=1`.
 
-Other entry points: the crawl CLI `docker compose exec worker python -m onramp_scraper.worker.cli start|wait|workers|dead|retry ...`, migrations `python -m onramp_scraper.storage.migrate [downgrade base]`, failure demos `uv run python scripts/demo/run_all.py` (stack running with 4 workers), sample export `uv run python scripts/export.py`, report PDF `uv run python scripts/build_report.py`.
+Other entry points: the indexing CLI `docker compose exec worker python -m onramp_scraper.rag.cli index [--site ann] [--wait]|status` (backfills versions not yet chunked and embedded), the crawl CLI `docker compose exec worker python -m onramp_scraper.worker.cli start|wait|workers|dead|retry ...`, migrations `python -m onramp_scraper.storage.migrate [downgrade base]`, failure demos `uv run python scripts/demo/run_all.py` (stack running with 4 workers), sample export `uv run python scripts/export.py`, report PDF `uv run python scripts/build_report.py`.
 
 Ports: UI 9070, API 9060 (Swagger at `/docs`), local test site 9050, RabbitMQ console 15672. Dev logins: `admin`/`admin-dev-password`, `viewer`/`viewer-dev-password`.
 
 ## Architecture
 
-Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema, syncs `config/sites.yaml` into the `sites` table, seeds the two users; API and workers wait for it), `api` (FastAPI), `worker` (Celery, scaled), `ui` (nginx serving the React build, proxying `/api`), `testsite` (a local site we control), and the opt-in `autoscaler`.
+Compose services: `postgres` (with pgvector), `redis`, `rabbitmq`, a one-shot `migrate` (schema, syncs `config/sites.yaml` into the `sites` table, seeds the two users; API and workers wait for it), `api` (FastAPI), `worker` (Celery, scaled; queues `crawl` and `index`), `query-worker` (Celery, queue `query`: model work the API waits for), `ui` (nginx serving the React build, proxying `/api`), `testsite` (a local site we control), and the opt-in `autoscaler`.
 
 **A URL's life.** `POST /crawls` or the CLI calls `worker/runs.py:start_crawl`. It creates the crawl row, passes the seeds through the frontier and sends one Celery job per URL to RabbitMQ. A worker runs `worker/pipeline.py:process(job)`:
 
@@ -65,7 +65,7 @@ Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema,
 - the robots.txt cache (`crawler/robots.py`, parsed with protego)
 - worker heartbeats (`worker/heartbeat.py`), which `/health` and the dashboard read
 
-**Fault tolerance** comes from the Celery settings in `worker/app.py`: `acks_late`, `reject_on_worker_lost`, prefetch 1 and a 5 s broker heartbeat. A killed worker's job is redelivered, so **every write must be idempotent**. `storage/writes.py` keys each row on a natural unique key, and `crawl_urls` (one row per URL per crawl, PK `(crawl_id, url)`) is the crawl's ledger. Progress is a count by status. A crawl finishes when nothing is `queued`; only a full-depth crawl from the configured seeds may mark unreached pages `removed`.
+**Fault tolerance** comes from the Celery settings in `worker/app.py`: `acks_late`, `reject_on_worker_lost`, prefetch 1 and a 5 s broker heartbeat. A killed worker's job is redelivered, so **every write must be idempotent**. `storage/writes.py` keys each row on a natural unique key, and `crawl_urls` (one row per URL per crawl, PK `(crawl_id, url)`) is the crawl's ledger. Progress is a count by status. A crawl finishes when nothing is `queued`; only a full-depth crawl from the configured seeds may mark unreached pages `removed`. Celery acknowledges a job that raises or times out even with `acks_late`, so `pipeline.process` turns any exception into its own retry (never let one escape), and `worker/reconcile.py` resends jobs lost anyway: once a minute, while the crawl queue is empty, URLs `queued` for over `STALLED_JOB_AFTER` seconds are sent again.
 
 **Sites** are entirely config-driven: `config/sites.yaml` holds seeds, include/exclude patterns, depth and page limits, rate, `http` or `browser` fetch, cleaning rules and field selectors. It is validated at startup (`src/onramp_scraper/sites.py`), so a bad selector stops the stack. The theme is anime, and every site starts from Dragon Ball, One Piece, Naruto and Detective Conan:
 
@@ -78,13 +78,25 @@ Compose services: `postgres`, `redis`, `rabbitmq`, a one-shot `migrate` (schema,
 
 Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` and `COMPLIANCE.md`. Saved HTML for the unit tests is in `tests/fixtures/<site key>/`. `scripts/fetch_fixtures.py` re-fetches it and renders JavaScript pages through the crawler's own `BrowserFetcher`, so a fixture is exactly what a worker sees. `tests/unit/test_site_selectors.py` fails if any field, remove or title selector in `sites.yaml` matches nothing on a saved page.
 
+**Phase 2 (RAG)** (`rag/`, `ai/`, `prompts/`). Models are free only: chat through Gemini or Groq (keys in the git-ignored `.env`), embeddings local with fastembed (`BAAI/bge-small-en-v1.5`, 384 dimensions). Every model call goes through `ai/client.py: ModelClient`, which rate-limits and records calls in a ledger; tests use `ai/fake.py`.
+- **Indexing:** a crawl that stores a new version sends an `index.version` job to the `index` queue. `rag/indexing.py` chunks the version (`rag/chunker.py`, settings `small` and `large`, `CHUNK_SETTINGS`), embeds the chunks (with an `embedding_cache` keyed by text hash) and replaces that page's chunks in one transaction (`storage/chunks.py`). Failed jobs go to the same dead-letter table with `kind = 'index'`. Embedding is slow on CPU (about 1 small chunk a second per worker).
+- **Query path:** the API never loads a model. `/search/hybrid` and `/ask` send a job to the `query` queue, served by the separate `query-worker` service, and wait for the result through the Redis result backend (`rag/service.py: CeleryQueryRunner`); 503 when no worker answers. Tests swap in `LocalQueryRunner`.
+- **Retrieval** (`rag/retrieval.py`): a keyword side (OR of the question's words, ranked by distinct words matched, then title share and `ts_rank_cd`, ignoring task words and site names) and an HNSW vector side, fused by RRF. `/ask` caps each site at half the sources so that answers can compare sites.
+- **Answers** (`rag/answer.py`, prompt `prompts/answer_rag.md`): the model answers in JSON from numbered chunks; the server drops citations of chunks it did not retrieve and returns `refused: true` when nothing supports an answer.
+
+**Knowledge graph (Part C)** (`graph/`, ontology in `graph/ontology.md`). Tables `kg_node` (unique `(type, key)`), `kg_alias`, `kg_edge`, `kg_evidence` (each fact's page, version, chunk or field and the quoted span), `kg_rejections`, `kg_extraction_cache`.
+- **Building:** after an index job, `graph/jobs.py: graph_version` writes the version's selector facts (`selectors.py`, no LLM), then sends only the chunks that carry relations (`wanted`) to the `extract` model (`extract.py`, prompt `prompts/extract_graph.md`, cached per chunk hash). `store.py: write_facts` resolves mentions to nodes by the identity keys (`identity.py`), replaces the page's evidence and deletes edges and nodes left without evidence, all under one advisory lock. `resolve.py` applies the looser merge rules; every merge is tagged in `kg_alias.rule`.
+- **CLI:** `python -m onramp_scraper.graph.cli build|resolve|merges|status|extract --url ...|embed|walk "question" [--links]|links [--drop]`. `embed` fills `kg_node.embedding` (node names), which entity finding uses. `links` turns Phase 1 links between two works' pages into `LINKS_TO` edges (`graph/links.py`), which the walk takes only with `links: true`.
+- **Answering:** `/ask` with `"mode": "graph"` (`graph/retrieval.py: ask_graph`) finds the question's entities (alias n-grams, plus name embeddings), walks up to `depth` hops with one `WITH RECURSIVE` query, and gives the model the facts as one "graph facts" source per page, then their chunks and hybrid results. `/graph/nodes?q=`, `/graph/nodes/{id}/neighbors?depth=` and `/graph/edges/{id}` (the edge's evidence) serve the UI; `/stats/index` gives the dashboard's indexing figures (index queue, chunks, graph size, model use).
+
 **API** (`api/`): JWT auth with two roles, `admin` and `viewer`. Only `/health` and the login are public. `tests/integration/test_api_roles.py` holds a matrix of every route and its role and fails when a route is missing, so add new routes there. Search uses a PostgreSQL GIN full-text index with `ts_headline` snippets.
 
 **UI** (`ui/src/`): every request goes through `api.ts`. Live data uses `usePolling` (3 s; pauses while the tab is hidden; reloads at once when its loader changes). `<AdminOnly>` hides admin actions from viewers, and the API enforces the roles anyway. UI tests replace `fetch` with `fakeApi` from `test-utils.tsx`.
 
 - **Look:** an anime-style robot city, all in SVG and CSS with no image assets. `components/Robot.tsx` is the one mascot in six moods (`idle`, `working`, `done`, `waiting`, `retrying`, `dead`); `components/Scenery.tsx` is the skyline, trees and petals; `components/Icon.tsx` holds the line icons.
 - **Styling:** one stylesheet, `styles.css`: design tokens first (light on `:root`, dark on `:root[data-theme="dark"]`), then a section per page. `theme.tsx` sets `data-theme` on `<html>` (system default, plus a remembered toggle in the navbar). Use the tokens; do not hard-code colours in components.
-- **Dashboard:** `pages/Dashboard.tsx` only wires the panels in `pages/dashboard/` (stats, start a crawl, crawls, workers, dead-letter queue). The admin's start-a-crawl bar is passed into the yard through `RobotYard`'s `controls` slot. Sign out lives in the navbar's avatar menu (`components/UserMenu.tsx`).
+- **Dashboard:** `pages/Dashboard.tsx` only wires the panels in `pages/dashboard/` (stats, start a crawl, crawls, workers, dead-letter queue, indexing). The admin's start-a-crawl bar is passed into the yard through `RobotYard`'s `controls` slot. Sign out lives in the navbar's avatar menu (`components/UserMenu.tsx`).
+- **Ask and Graph:** `pages/Ask.tsx` asks `/ask` in RAG or GraphRAG mode and links each `[n]` to its citation. `pages/Graph.tsx` (lazy-loaded, URL `?node=&depth=`) draws a node's neighbourhood with Cytoscape (`components/GraphCanvas.tsx`, node colours in `graphTypes.ts`) and lists the same facts as buttons; picking one shows its evidence. Tests mock `GraphCanvas`: Cytoscape needs a real canvas.
 - **The yard:** `components/yard/`. `RobotYard.tsx` places each worker from `/health` at the dock or at the building of the site it is fetching. `hooks.ts` has the watched crawl's feed (`GET /crawls/{id}/urls`) and the walk animation. `Lanes.tsx` shows finished, dead-letter and failed pages. Workers are nicknamed `Robo-N` by sorted container id (`helpers.ts`).
 - **Tooltips:** robots carry `data-tip` (a CSS tooltip) plus visually hidden text for screen readers; tests read those, not `title`.
 
@@ -94,6 +106,9 @@ Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` a
 - A crawl with status `failed` means it was cancelled by hand. Workers drop its jobs, and dead-letter retries for it are refused with 409.
 - `POST /crawls` refuses (409) a second whole-site crawl of a site while one is queued or running, using a per-site advisory lock. Crawls with custom seeds (demos, CLI) are exempt.
 - Schema changes need an Alembic migration in `storage/migrations/versions/`. `test_migrations.py` checks that the migrations match the models.
+- The HNSW index is used only while the vector search orders by distance alone on `chunks` (the materialised CTE in `rag/retrieval.py: _VECTOR`). Adding a tie-breaker or joining `pages` inside it makes PostgreSQL sort every chunk instead.
+- Model keys live only in `.env`: never commit, log or echo them.
+- Every Anime key holds its first year (`one piece|1999`); a year-less mention gets `title|?` and joins the one dated node of that title and a compatible format. A film and a TV series of the same name and year are different nodes: ANN gives some films the series' name as another title.
 - Never bypass a site's bot protection or robots.txt: the assignment forbids it. Every request sends `USER_AGENT`, which must identify the project.
 - Probe a candidate site with the real `USER_AGENT`, not a browser one. Some sites serve different HTML to crawler-looking agents: AniList sends pre-rendered pages to any agent that names a contact, which is why it is not the JavaScript site.
 - `http_fetch_robots()` takes the robots.txt URL itself: pass it through `robots_url()` first, or it parses the home page as rules and allows everything.
@@ -103,6 +118,6 @@ Why these sites, and the evidence for each rule, are in `docs/phase1/SITES.md` a
 
 ## Workflow
 
-- Work on branch `phase-1`, with one commit per finished tracker task, after lint, types and tests pass and the task's row is marked done.
+- Work on the phase's branch (`phase-2` now), with one commit per finished tracker task, after lint, types and tests pass and the task's row is marked done.
 - Do not push; the user pushes.
 - `main` gets only the final merge.

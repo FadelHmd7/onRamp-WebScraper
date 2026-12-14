@@ -1,0 +1,126 @@
+{
+  "sample": [
+    {
+      "run": "plain",
+      "id": "S02",
+      "question": "When did the Naruto TV series first air?",
+      "expected_answer": "3 October 2002",
+      "answer": "Naruto TV series first aired on October 3, 2002 [1][2].",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer provides the exact same date (October 3, 2002) as the reference answer, only differing in date format.",
+      "note": "Same date in another format."
+    },
+    {
+      "run": "plain",
+      "id": "S10",
+      "question": "In which season did Dragon Ball Daima start airing?",
+      "expected_answer": "Fall 2024 (first aired 11 October 2024)",
+      "answer": "Dragon Ball Daima began airing in the Fall 2024 season. [1][2][3]",
+      "hand_grade": "correct",
+      "judge_first": "partial",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer correctly identifies the season as Fall 2024, which matches the key fact in the reference answer.",
+      "note": "The question asks for the season; the answer gives it. The reference's exact date is not asked for."
+    },
+    {
+      "run": "plain",
+      "id": "M05",
+      "question": "Compare Naruto Shippuden's ratings on ANN, aniSearch and AniChart.",
+      "expected_answer": "ANN 7.791; aniSearch 3.80 / 5 (76 / 100); AniChart 82%.",
+      "answer": "ANN rates Naruto Shippuden 7.791 [1]. aniSearch rates it 3.80/5 [2]. No rating from AniChart is found in the provided sources.",
+      "hand_grade": "partial",
+      "judge_first": "partial",
+      "judge_revised": "partial",
+      "judge_revised_reason": "The system answer correctly states the ANN and aniSearch ratings but fails to provide the AniChart rating (82%), which is a key fact required by the comparison.",
+      "note": "ANN and aniSearch right; says AniChart has no rating, but it gives 82%."
+    },
+    {
+      "run": "plain",
+      "id": "H05",
+      "question": "Who is the series director of Dragon Ball Daima on ANN, and which other series in our data did that person direct?",
+      "expected_answer": "Aya Komaki, who is also the director of the One Piece TV series (1999).",
+      "answer": "The series director listed on ANN is Aya Komaki [1]. No other series in the provided data shows Aya Komaki as a director.",
+      "hand_grade": "partial",
+      "judge_first": "partial",
+      "judge_revised": "partial",
+      "judge_revised_reason": "The system correctly identifies Aya Komaki as the director but incorrectly states that she did not direct any other series in the data, whereas the reference confirms she directed One Piece (1999).",
+      "note": "First hop right (Aya Komaki); denies the second hop (One Piece TV)."
+    },
+    {
+      "run": "plain",
+      "id": "L02",
+      "question": "List the Dragon Ball Z movies directed by Shigeyasu Yamauchi.",
+      "expected_answer": "Broly - The Legendary Super Saiyan (movie 8), Broly - Second Coming (movie 10) and Fusion Reborn (movie 12).",
+      "answer": "Dragon Ball Z: Fusion Reborn (1995) was directed by Shigeyasu Yamauchi [1]. Dragon Ball Z: Broly, the Legendary Super Saiyan (1993) was also directed by Shigeyasu Yamauchi [2].",
+      "hand_grade": "partial",
+      "judge_first": "partial",
+      "judge_revised": "partial",
+      "judge_revised_reason": "The system answer lists two of the three required movies (Fusion Reborn and Broly - The Legendary Super Saiyan) but misses Broly - Second Coming.",
+      "note": "Two of the three movies."
+    },
+    {
+      "run": "rerank",
+      "id": "S03",
+      "question": "Which studio animated the Case Closed (Detective Conan) TV series according to aniSearch?",
+      "expected_answer": "TMS Entertainment Co., Ltd.",
+      "answer": "The Case Closed TV series was animated by TMS Entertainment Co., Ltd. [1]",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer accurately provides the studio name TMS Entertainment Co., Ltd., which matches the reference answer.",
+      "note": "Exact studio."
+    },
+    {
+      "run": "rerank",
+      "id": "M03",
+      "question": "When did Dragon Ball Z first air according to ANN, aniSearch and AniChart?",
+      "expected_answer": "ANN gives 19 April 1989; aniSearch and AniChart give 26 April 1989.",
+      "answer": "ANN lists the series premiering on 1989-04-19 [1]; aniSearch records the first publication on 26.04.1989 [2]; AniChart shows the first episode aired on April 26, 1989 [3].",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer correctly identifies the dates 19 April 1989 for ANN and 26 April 1989 for aniSearch and AniChart, matching the reference answer.",
+      "note": "All three dates, attributed to the right sites."
+    },
+    {
+      "run": "rerank",
+      "id": "M06",
+      "question": "Compare the number of One Piece TV episodes on ANN and on aniSearch.",
+      "expected_answer": "ANN lists 1179 episodes; aniSearch lists 1200.",
+      "answer": "ANN lists 1,179 episodes for the One Piece TV series [1], while aniSearch lists 1,200 episodes [2].",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "It provides both accurate numbers (1179 for ANN and 1200 for aniSearch) that the reference answer states.",
+      "note": "Both episode counts, attributed to the right sites."
+    },
+    {
+      "run": "rerank",
+      "id": "H02",
+      "question": "Boruto: Naruto Next Generations is the sequel to which series, and how many episodes does that series have on aniSearch?",
+      "expected_answer": "Naruto: Shippuuden, which has 500 episodes.",
+      "answer": "Boruto: Naruto Next Generations is the sequel to Naruto Shippuden [1] and that series has 500 episodes on aniSearch [2].",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer correctly identifies 'Naruto Shippuden' as the series and states it has '500 episodes', matching all key facts in the reference answer.",
+      "note": "Both hops right."
+    },
+    {
+      "run": "rerank",
+      "id": "H04",
+      "question": "Which studio made the series that Naruto: Shippuuden is a sequel to, according to aniSearch?",
+      "expected_answer": "The sequel is to Naruto, made by Pierrot Co., Ltd.",
+      "answer": "Pierrot Co., Ltd. [1]",
+      "hand_grade": "correct",
+      "judge_first": "correct",
+      "judge_revised": "correct",
+      "judge_revised_reason": "The system answer correctly identifies the studio (Pierrot Co., Ltd.) as requested by the question, matching the reference answer.",
+      "note": "Names the studio, which is what the question asks; the intermediate series is implied."
+    }
+  ],
+  "agreement_first_prompt": 0.9,
+  "agreement_revised_prompt": 1.0
+}

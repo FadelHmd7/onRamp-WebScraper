@@ -87,6 +87,7 @@ erDiagram
         text target_url
         text text
         bool nofollow
+        bool followable
     }
     dead_letters {
         bigint id PK
@@ -136,8 +137,10 @@ erDiagram
 
 **Cover images are page metadata.** `pages.cover_url` is the show's cover on the site (ANN's picture box, aniSearch's `og:image`), taken from the latest fetch like the ETag. It is not part of the hashed content, so a new or moved cover never makes a new version. Pages stored before it existed are filled from their saved HTML by `python -m onramp_scraper.storage.covers`.
 
-**Links belong to a version.** A page's links change with its content. The links of the current version are "what this page links to now"; Phase 2 can follow `links.target_url` to `pages.url` to walk the graph.
+**Links belong to a version.** A page's links change with its content. The links of the current version are "what this page links to now"; Phase 2 can follow `links.target_url` to `pages.url` to walk the graph. `links.followable` is false for a link outside the site's `follow` selectors (for example an aniSearch show's recommendations): stored, but not crawled. Re-processing saved HTML (`python -m onramp_scraper.storage.reprocess`) reapplies the same rule, so a 304 and a re-process follow exactly what the crawl followed.
 
 **Search.** `document_versions.search` is a generated column: `setweight(to_tsvector('english', title), 'A') || setweight(to_tsvector('english', text_content), 'B')`, with a GIN index. PostgreSQL keeps it in sync automatically, and `ts_headline` builds highlighted snippets from `text_content`. This is a real inverted index, not `LIKE '%term%'`.
+
+**Phase 2: chunks.** `chunks` holds the retrievable pieces of each document version: one row per `(version_id, setting, position)`, where `setting` names the chunking setting, so a version can be chunked two ways for the comparison. Each row copies its source (page, version number, site, URL, heading path) so a search result cites without a join, and carries its embedding (`vector(384)`, HNSW index, cosine) and a generated `tsvector` (GIN index) for hybrid search. Deleting a version deletes its chunks. `embedding_cache` keeps every vector computed, keyed on `(model, content_hash)`, so a text seen before is never embedded again. Needs the pgvector extension (image `pgvector/pgvector:0.8.7-pg16`; migration 0008 creates it).
 
 **Raw HTML size.** About 1,000 pages of 20–200 KB each. PostgreSQL compresses large text values (TOAST) automatically, so no separate file store is needed.

@@ -186,7 +186,7 @@ def stored_links(session: Session, url: str) -> list[FoundLink]:
     the page has not changed since that version.
     """
     rows = session.execute(
-        select(Link.target_url, Link.text, Link.nofollow)
+        select(Link.target_url, Link.text, Link.nofollow, Link.followable)
         .join(DocumentVersion, DocumentVersion.id == Link.version_id)
         .join(
             Page,
@@ -196,7 +196,7 @@ def stored_links(session: Session, url: str) -> list[FoundLink]:
         .where(Page.url == url)
         .order_by(Link.position)
     )
-    return [FoundLink(url=t, text=x, nofollow=n) for t, x, n in rows]
+    return [FoundLink(url=t, text=x, nofollow=n, followable=f) for t, x, n, f in rows]
 
 
 def sweep_unreached(session: Session, crawl_id: uuid.UUID, site_key: str, when: datetime) -> int:

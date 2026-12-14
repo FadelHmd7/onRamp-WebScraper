@@ -22,6 +22,8 @@ x-app-env: &app-env
   TASK_SOFT_TIME_LIMIT: ${TASK_SOFT_TIME_LIMIT:-120}
   HEARTBEAT_TTL: ${HEARTBEAT_TTL:-15}
   HEARTBEAT_INTERVAL: ${HEARTBEAT_INTERVAL:-5}
+  STALLED_JOB_AFTER: ${STALLED_JOB_AFTER:-300}
+  RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-60}
   RABBITMQ_API_URL: http://rabbitmq:15672
   # API logins. The defaults are for local development; set real values in
   # .env (with APP_ENV other than development the API refuses the defaults).
@@ -31,6 +33,34 @@ x-app-env: &app-env
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin-dev-password}
   VIEWER_USERNAME: ${VIEWER_USERNAME:-viewer}
   VIEWER_PASSWORD: ${VIEWER_PASSWORD:-viewer-dev-password}
+  # Phase 2 retrieval (no secrets): the API needs the setting and its wait time too.
+  CHUNK_SETTINGS: ${CHUNK_SETTINGS:-}
+  RETRIEVAL_SETTING: ${RETRIEVAL_SETTING:-}
+  QUERY_TIMEOUT: ${QUERY_TIMEOUT:-}
+
+# Phase 2 model settings, for the workers only: all model work runs on workers,
+# so the API never holds a model key. Empty values fall back to the defaults
+# in config.py. Keys come from .env (never committed).
+x-model-env: &model-env
+  ANSWER_MODEL: ${ANSWER_MODEL:-groq:openai/gpt-oss-120b}
+  EXTRACT_MODEL: ${EXTRACT_MODEL:-groq:openai/gpt-oss-120b}
+  EXTRACT_OPTIONS: ${EXTRACT_OPTIONS:-}
+  JUDGE_MODEL: ${JUDGE_MODEL:-groq:qwen/qwen3.8-27b}
+  ROUTE_MODEL: ${ROUTE_MODEL:-groq:openai/gpt-oss-20b}
+  SUMMARIZE_MODEL: ${SUMMARIZE_MODEL:-groq:openai/gpt-oss-20b}
+  MODEL_TEMPERATURE: ${MODEL_TEMPERATURE:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GROQ_API_KEY: ${GROQ_API_KEY:-}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  MODEL_TIMEOUT: ${MODEL_TIMEOUT:-90}
+  MODEL_RPM: ${MODEL_RPM:-}
+  MODEL_PRICES: ${MODEL_PRICES:-}
+  EMBEDDING_THREADS: ${EMBEDDING_THREADS:-}
+  INDEX_TIME_LIMIT: ${INDEX_TIME_LIMIT:-}
+  GRAPH_ENABLED: ${GRAPH_ENABLED:-}
+  GRAPH_CHUNK_SETTING: ${GRAPH_CHUNK_SETTING:-}
+  GRAPH_LLM_SITES: ${GRAPH_LLM_SITES:-}
 
 x-backing-services: &backing-services
   postgres:
@@ -42,7 +72,7 @@ x-backing-services: &backing-services
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:0.8.7-pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-scraper}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-scraper}
@@ -122,7 +152,11 @@ services:
     build:
       context: .
       target: worker
-    environment: *app-env
+    environment:
+      <<: [*app-env, *model-env]
+    # Lets a worker reach an Ollama on the host (OLLAMA_BASE_URL), also on Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       <<: *backing-services
       migrate:
@@ -130,6 +164,27 @@ services:
     restart: unless-stopped
     # Give a running job time to finish on `docker compose stop`.
     # `docker kill` skips this, which is the crash demo.
+    stop_grace_period: 30s
+
+  # Phase 2: answers what the API waits for (query embeddings, cited answers)
+  # from the `query` queue only, so a search never waits behind a crawl or an
+  # indexing job. Same image as `worker`; `--scale query-worker=2` for more.
+  query-worker:
+    build:
+      context: .
+      target: worker
+    command: ["celery", "--app", "onramp_scraper.worker.app", "worker",
+              "--hostname", "query@%h", "--queues", "query",
+              "--concurrency", "1", "--prefetch-multiplier", "1", "--loglevel", "INFO"]
+    environment:
+      <<: [*app-env, *model-env]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      <<: *backing-services
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
     stop_grace_period: 30s
 
   # Bonus: scales `worker` from the queue backlog (autoscaler/policy.py).

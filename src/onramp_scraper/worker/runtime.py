@@ -18,7 +18,7 @@ from onramp_scraper.crawler.frontier import Frontier
 from onramp_scraper.crawler.ratelimit import RateLimiter
 from onramp_scraper.crawler.robots import RobotsChecker
 from onramp_scraper.sites import SiteConfig
-from onramp_scraper.worker.pipeline import CrawlContext, Enqueue
+from onramp_scraper.worker.pipeline import CrawlContext, Enqueue, IndexVersion
 from onramp_scraper.worker.retry import RetryPolicy
 
 
@@ -38,6 +38,7 @@ def build_context(
     engine: Engine,
     redis: Redis,
     enqueue: Enqueue,
+    index: IndexVersion | None = None,
 ) -> CrawlContext:
     limiter = RateLimiter(redis)
     robots = RobotsChecker(
@@ -57,4 +58,5 @@ def build_context(
             base_delay=settings.retry_base_delay,
             max_delay=settings.retry_max_delay,
         ),
+        index=index,
     )

@@ -63,6 +63,7 @@ def save_links(session: Session, version_id: int, links: list[FoundLink]) -> int
             "target_url": link.url,
             "text": link.text,
             "nofollow": link.nofollow,
+            "followable": link.followable,
         }
         for position, link in enumerate(links)
     ]

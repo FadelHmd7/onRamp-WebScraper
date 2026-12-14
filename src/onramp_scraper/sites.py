@@ -103,13 +103,27 @@ class SiteConfig(BaseModel):
     include: list[str] = Field(min_length=1)
     exclude: list[str] = []
     max_depth: int = Field(ge=0)
+    # A lower depth limit for URLs matching a pattern: {"^/anime/\d+,": 2} lets
+    # show pages be at most 2 links from a seed while the index keeps max_depth.
+    depth_limits: dict[str, int] = {}
+    # Follow only links inside these CSS selectors (the anchor itself or an
+    # ancestor matches), for example a show's "Relations" box. Other links are
+    # still stored, just not crawled. Empty: every link may be followed.
+    follow: list[str] = []
     max_pages: int = Field(ge=1)
     requests_per_second: float = Field(gt=0)
     fields: dict[str, FieldRule] = {}
+    # Which fields go into the retrieval chunks as a "Facts" section (rag/chunker.py).
+    # None: all of them. Leave out fields that only repeat the page text.
+    index_fields: list[str] | None = None
     cover: CoverRule | None = None  # the show's cover image, if the site has one
     # Cleaning (processing/clean.py). All optional; the generic rules cover most pages.
     title_selector: str | None = None  # where the page title is, if not the first <h1>
     remove: list[str] = []  # extra clutter to drop, as CSS selectors
+    # Elements to treat as headings of this level (1-6), e.g. each show card's title.
+    headings: dict[str, int] = {}
+    # Elements whose <br>-separated lines are a list (one related title per line).
+    line_lists: list[str] = []
 
     @field_validator("include", "exclude")
     @classmethod
@@ -121,11 +135,42 @@ class SiteConfig(BaseModel):
                 raise ValueError(f"invalid regex {pattern!r}: {exc}") from exc
         return patterns
 
+    @field_validator("depth_limits")
+    @classmethod
+    def depth_limit_patterns_compile(cls, limits: dict[str, int]) -> dict[str, int]:
+        cls.patterns_compile(list(limits))
+        if any(depth < 0 for depth in limits.values()):
+            raise ValueError("depth_limits must be 0 or more")
+        return limits
+
+    @field_validator("headings")
+    @classmethod
+    def heading_rules_are_valid(cls, headings: dict[str, int]) -> dict[str, int]:
+        cls.follow_selectors_compile(list(headings))
+        if any(not 1 <= level <= 6 for level in headings.values()):
+            raise ValueError("heading levels must be 1 to 6")
+        return headings
+
+    @field_validator("follow", "line_lists")
+    @classmethod
+    def follow_selectors_compile(cls, selectors: list[str]) -> list[str]:
+        import soupsieve
+
+        for selector in selectors:
+            try:
+                soupsieve.compile(selector)
+            except soupsieve.SelectorSyntaxError as exc:
+                raise ValueError(f"invalid CSS selector {selector!r}: {exc}") from exc
+        return selectors
+
     @model_validator(mode="after")
     def check_consistency(self) -> Self:
         for seed in self.seeds:
             if seed.host not in self.allowed_hosts:
                 raise ValueError(f"seed {seed} is not on an allowed host {self.allowed_hosts}")
+        unknown = set(self.index_fields or []) - set(self.fields)
+        if unknown:
+            raise ValueError(f"index_fields names fields that do not exist: {sorted(unknown)}")
         if self.fetch_mode == "browser" and not self.browser_wait_for:
             raise ValueError("fetch_mode 'browser' needs browser_wait_for")
         return self
@@ -142,6 +187,13 @@ class SiteConfig(BaseModel):
         if any(re.search(pattern, target) for pattern in self.exclude):
             return False
         return any(re.search(pattern, target) for pattern in self.include)
+
+    def depth_limit(self, url: str) -> int:
+        """The deepest a URL may be crawled: max_depth, or lower by depth_limits."""
+        parts = urlsplit(url)
+        target = parts.path + (f"?{parts.query}" if parts.query else "")
+        limits = [d for pattern, d in self.depth_limits.items() if re.search(pattern, target)]
+        return min([self.max_depth, *limits])
 
 
 class SitesFile(BaseModel):

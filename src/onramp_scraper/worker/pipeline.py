@@ -15,6 +15,15 @@ A crash before step 3 leaves this URL ``queued``, so the crawl cannot finish
 and RabbitMQ redelivers the job. The redelivered run finds the children the
 first run accepted in Redis but never recorded, and sends them again. A
 crash after step 3 loses nothing: the job is already complete.
+
+An exception that escapes a run is handled here too, never left to Celery:
+Celery acknowledges a task that raises, even with ``acks_late``, so the URL
+would stay ``queued`` with no job left for it and the crawl would never
+finish. That happened when an overloaded machine made jobs hit Celery's soft
+time limit in a database query, outside the fetch. Such a run counts as a
+failed attempt: the job is sent again with a backoff, or buried, and the
+retry (like a redelivery) sends any children the failed run accepted. Jobs
+lost outside the pipeline are resent by ``worker/reconcile.py``.
 """
 
 import logging
@@ -36,7 +45,7 @@ from onramp_scraper.processing.changes import (
     conditional_headers,
     unchanged_by_headers,
 )
-from onramp_scraper.processing.clean import clean_html
+from onramp_scraper.processing.clean import clean_site_page
 from onramp_scraper.processing.document import InvalidDocument
 from onramp_scraper.processing.fields import extract_cover, extract_fields
 from onramp_scraper.sites import SiteConfig
@@ -74,6 +83,8 @@ class Job:
 
 # Sends jobs to the queue, optionally after a delay in seconds.
 Enqueue = Callable[[list[Job], float], None]
+# Sends an indexing job for a new document version (Phase 2, rag/indexing.py).
+IndexVersion = Callable[[int], None]
 
 
 @dataclass
@@ -86,6 +97,7 @@ class CrawlContext:
     sites: dict[str, SiteConfig]
     enqueue: Enqueue
     retry: RetryPolicy = field(default_factory=RetryPolicy)
+    index: IndexVersion | None = None  # None: new versions are not indexed (Phase 1 tests)
 
 
 @dataclass
@@ -110,6 +122,24 @@ class Handled:
 
 
 def process(job: Job, ctx: CrawlContext, redelivered: bool = False) -> JobResult:
+    try:
+        return _run(job, ctx, redelivered)
+    except Exception as exc:  # a time limit, a bug, a failed send: never drop the URL
+        log.exception("job for %s failed", job.url)
+        return _recover(job, exc, ctx)
+
+
+def _recover(job: Job, exc: Exception, ctx: CrawlContext) -> JobResult:
+    """A run that raised: a failed attempt, unless the URL was already done."""
+    with ctx.sessions() as session:
+        state = crawls.url_state(session, uuid.UUID(job.crawl_id), job.url)
+    if state is not None and state.status in crawls.FINAL_STATUSES:
+        # It failed after recording its result (finishing the crawl, say).
+        return JobResult(state.status, f"done before {type(exc).__name__}")
+    return _retry_or_bury(job, Handled("retry", f"{type(exc).__name__}: {exc}"), ctx)
+
+
+def _run(job: Job, ctx: CrawlContext, redelivered: bool) -> JobResult:
     crawl_id = uuid.UUID(job.crawl_id)
     site = ctx.sites[job.site_key]
     with ctx.sessions() as session:
@@ -142,7 +172,9 @@ def process(job: Job, ctx: CrawlContext, redelivered: bool = False) -> JobResult
     if handled.status == "retry":
         return _retry_or_bury(job, handled, ctx)
 
-    sent = _send_children(job, handled, ctx, redelivered)
+    # A redelivery or a retry may follow a run that sent children and died
+    # before recording them: those are sent again (``_orphans``).
+    sent = _send_children(job, handled, ctx, recovering=redelivered or job.attempt > 1)
     with ctx.sessions.begin() as session:
         crawls.record_queued(session, crawl_id, sent, handled.child_depth)
         crawls.set_url_status(
@@ -198,6 +230,7 @@ def _retry_or_bury(job: Job, handled: Handled, ctx: CrawlContext) -> JobResult:
                 status="queued",
                 attempts=job.attempt,
                 error=handled.reason,
+                unless_later=True,  # the retry just sent may already have written it
             )
         log.warning(
             "attempt %d for %s failed (%s); retry in %.1fs",
@@ -274,11 +307,11 @@ def _not_modified(
 def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) -> Handled:
     html = fetch.body or ""
     soup = parse_html(html)  # links and fields read the page as fetched
-    links = extract_links(soup, job.url)  # stored as found, nofollow ones included
+    links = extract_links(soup, job.url, site.follow)  # all stored; some not followable
     follow = not page_nofollow(soup)
     candidates = Frontier.candidates(site, links, job.depth, follow)
     fields = extract_fields(soup, site.fields)
-    cleaned = clean_html(html, site.title_selector, site.remove)
+    cleaned = clean_site_page(html, site)
     try:
         with ctx.sessions.begin() as session:
             saved = store_page(
@@ -295,14 +328,21 @@ def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) ->
         # Not stored, but its links are still real links.
         return Handled("skipped", f"invalid document: {exc.reason}", candidates, job.depth + 1)
     status = "fetched" if saved.decision.is_new_version else "unchanged"
+    if saved.decision.is_new_version and saved.version_id is not None and ctx.index:
+        # After the commit, so the job finds the version. A lost send is not
+        # lost work: the backfill CLI indexes every version still without chunks.
+        try:
+            ctx.index(saved.version_id)
+        except Exception:
+            log.exception("could not send the indexing job for %s", job.url)
     return Handled(status, saved.decision.reason, candidates, job.depth + 1)
 
 
-def _send_children(job: Job, handled: Handled, ctx: CrawlContext, redelivered: bool) -> list[str]:
+def _send_children(job: Job, handled: Handled, ctx: CrawlContext, recovering: bool) -> list[str]:
     """Accept new URLs in the frontier and send their jobs. Returns the URLs sent."""
     site = ctx.sites[job.site_key]
     accepted = ctx.frontier.offer(job.crawl_id, site, handled.candidates)
-    if redelivered:
+    if recovering:
         accepted += _orphans(job, handled.candidates, accepted, ctx)
     if accepted:
         ctx.enqueue([job.child(url, handled.child_depth) for url in accepted], 0.0)

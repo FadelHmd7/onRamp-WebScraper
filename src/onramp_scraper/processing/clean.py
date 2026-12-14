@@ -17,18 +17,29 @@ Block shapes (stored as JSONB in document_versions.blocks):
     {"type": "quote",     "text": "..."}
 
 Parsed with BeautifulSoup and lxml; never with regular expressions.
+
+Two optional per-site rules (``sites.yaml``) restore structure a page only
+shows with CSS:
+
+- ``headings``: elements to treat as headings, for example the title of
+  each show card on AniChart, so a card's facts sit under the show's name;
+- ``line_lists``: elements whose ``<br>``-separated lines are really a list,
+  for example ANN's "Related anime" box (one related title per line).
 """
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from bs4 import BeautifulSoup, Tag
-from bs4.element import Comment, NavigableString
+from bs4.element import Comment, NavigableString, PageElement
 
 from onramp_scraper.parsing import parse_html
 from onramp_scraper.processing.tables import is_layout_table, parse_table
 from onramp_scraper.processing.text import collapse
+
+if TYPE_CHECKING:
+    from onramp_scraper.sites import SiteConfig
 
 Block = dict[str, Any]
 
@@ -148,7 +159,7 @@ def _list_items(tag: Tag) -> list[str]:
     items: list[str] = []
     for li in tag.find_all("li", recursive=False):
         own = "".join(
-            child.get_text(" ") if isinstance(child, Tag) else str(child)
+            _item_part(child)
             for child in li.children
             if not (isinstance(child, Tag) and child.name in ("ul", "ol"))
         )
@@ -157,6 +168,49 @@ def _list_items(tag: Tag) -> list[str]:
         for nested in li.find_all(["ul", "ol"], recursive=False):
             items.extend(_list_items(nested))
     return items
+
+
+def _item_part(child: PageElement) -> str:
+    """One child's text inside a list item.
+
+    Block-level children (``<div>Side Story</div><a>Movie, 1 (2029)</a>``)
+    are kept apart by a space, or their words would run together; inline ones
+    are joined as written, so ``foo<b>bar</b>`` stays one word.
+    """
+    if not isinstance(child, Tag):
+        return str(child)
+    text = child.get_text(" ")
+    return f" {text} " if child.name in BLOCK_LEVEL or _has_block_child(child) else text
+
+
+def _apply_headings(soup: BeautifulSoup, headings: dict[str, int]) -> None:
+    for selector, level in headings.items():
+        for tag in soup.select(selector):
+            tag.name = f"h{level}"
+
+
+def _apply_line_lists(soup: BeautifulSoup, selectors: list[str]) -> None:
+    """Turn each matched element's ``<br>``-separated lines into a ``<ul>``."""
+    if not selectors:
+        return
+    for element in soup.select(", ".join(selectors)):
+        lines: list[list[Tag | NavigableString]] = [[]]
+        for child in list(element.children):
+            if isinstance(child, Tag) and child.name == "br":
+                lines.append([])
+            elif isinstance(child, Tag | NavigableString):
+                lines[-1].append(child.extract())
+        element.clear()
+        listing = soup.new_tag("ul")
+        for line in lines:
+            text = "".join(n.get_text(" ") if isinstance(n, Tag) else str(n) for n in line)
+            if not collapse(text):
+                continue
+            item = soup.new_tag("li")
+            for node in line:
+                item.append(node)
+            listing.append(item)
+        element.append(listing)
 
 
 def _definition_items(tag: Tag) -> list[str]:
@@ -255,7 +309,12 @@ def block_text(block: Block) -> str:
 
 
 def clean_html(
-    html: str, title_selector: str | None = None, remove: list[str] | None = None
+    html: str,
+    title_selector: str | None = None,
+    remove: list[str] | None = None,
+    *,
+    headings: dict[str, int] | None = None,
+    line_lists: list[str] | None = None,
 ) -> CleanedPage:
     soup = parse_html(html)
     original_title = collapse(soup.title.get_text(" ")) if soup.title else ""
@@ -264,6 +323,8 @@ def clean_html(
     custom_text = collapse(custom_title.get_text(" ")) if custom_title is not None else ""
 
     _remove_clutter(soup, remove or [])
+    _apply_line_lists(soup, line_lists or [])
+    _apply_headings(soup, headings or {})
     root = _content_root(soup)
     walker = _Walker()
     walker.walk(root)
@@ -273,3 +334,14 @@ def clean_html(
     title = custom_text or _title(root, original_title)
     text = "\n".join(block_text(b) for b in blocks)
     return CleanedPage(title=title, blocks=blocks, text=text)
+
+
+def clean_site_page(html: str, site: "SiteConfig") -> CleanedPage:
+    """``clean_html`` with every cleaning rule of the site's configuration."""
+    return clean_html(
+        html,
+        site.title_selector,
+        site.remove,
+        headings=site.headings,
+        line_lists=site.line_lists,
+    )

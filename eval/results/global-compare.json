@@ -1,0 +1,146 @@
+{
+ "rows": [
+  {
+   "id": "B1",
+   "question": "What does the Naruto franchise consist of?",
+   "mode": "rag",
+   "answer": "The Naruto franchise consists of the original Naruto TV series and related anime such as Naruto (OAV 2023), the spinoff NARUTO×NINKŪ (TV), and several OAVs including Naruto: Akaki Yotsuba no Clover o Sagase (2003), Naruto Special: Battle at Hidden Falls. I Am the Hero! (2004), and Naruto (OAV) (2005‑12‑22) [1]. It also includes multiple movies: Naruto the Movie: Ninja Clash in the Land of Snow (2004), Naruto: Konoha Sports Festival (2004), Naruto the Movie: Legend of the Stone of Gelel (2005), and Naruto Shippuden: The Movie – Bonds (2008) [1][2]. Additionally, a commemorative video titled Road of Naruto was released in 2022 to celebrate the franchise’s 20th anniversary [3].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 3,
+   "cited_titles": [
+    "Naruto (TV)",
+    "Naruto Shippuden: The Movie - Bonds (2008)",
+    "Road of Naruto (2022)"
+   ],
+   "seconds": 4.4
+  },
+  {
+   "id": "B1",
+   "question": "What does the Naruto franchise consist of?",
+   "mode": "graph",
+   "answer": "The Naruto franchise consists of the original Naruto TV series (2002), its sequel Naruto Shippūden, the 2023 TV series, and the spinoff NARUTO×NINKŪ, as well as several OAVs such as Naruto (OAV 2023), Naruto: Akaki Yotsuba no Clover o Sagase, and Naruto Special: Battle at Hidden Falls. I Am the Hero! [1][2] It also includes movies such as Naruto the Movie: Ninja Clash in the Land of Snow, Naruto: Konoha Sports Festival, Naruto the Movie: Legend of the Stone of Gelel, and Naruto the Movie: Guardians of the Crescent Moon Kingdom. [1][2] An anniversary video, Road of Naruto (2022), was created to celebrate the franchise’s 20th anniversary. [3]",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 10,
+   "citations": 3,
+   "cited_titles": [
+    "Naruto (TV)",
+    "Naruto (TV)",
+    "Road of Naruto (2022)"
+   ],
+   "seconds": 5.8
+  },
+  {
+   "id": "B1",
+   "question": "What does the Naruto franchise consist of?",
+   "mode": "global",
+   "answer": "The Naruto franchise centers on the original Naruto TV series (2002)[1], its sequel Naruto Shippūden (2007)[1], the Boruto: Naruto Next Generations series (2017)[1], and also includes the film Boruto: Naruto the Movie (2015)[1].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 1,
+   "cited_titles": [
+    "Naruto Franchise Community"
+   ],
+   "seconds": 2.5
+  },
+  {
+   "id": "B2",
+   "question": "Who are the key people behind Detective Conan overall?",
+   "mode": "rag",
+   "answer": "Key people behind Detective Conan include original creator Gōshō Aoyama [1], director and chief director Kenji Kodama [2][3], chief producer Kana Sasaki [3], producer Hiroaki Kobayashi [2], music composer Katsuo Ōno [2], music producer Yuuki Horio [3], sound director Katsuyoshi Kobayashi [3], animation director Ai Nakatani [1], character designer Junko Yamanaka [3], and layout supervisor Hideyuki Motohashi [1].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 3,
+   "cited_titles": [
+    "Detective Conan (TV)",
+    "Detective Conan (TV)",
+    "Detective Conan (TV)"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "id": "B2",
+   "question": "Who are the key people behind Detective Conan overall?",
+   "mode": "graph",
+   "answer": "Detective Conan was created by Gōshō Aoyama [1]. Its chief director and director is Kenji Kodama [2][3]. The series’ music is composed by Katsuo Ōno [3]. The chief producer is Kana Sasaki, with other producers including Hiroaki Kobayashi and chief producers such as Keiichi Ishiyama [2][3]. Animation direction is handled by Ai Nakatani [1]. Key animators include Aika Kiyoshi, Akiko Nishio and Ayu Imoto [1][4][5]. Sound direction is by Katsuyoshi Kobayashi and music production by Yuuki Horio [2]. Art design is by Hiroshi Izumi [3].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 15,
+   "citations": 5,
+   "cited_titles": [
+    "Detective Conan (TV)",
+    "Detective Conan (TV)",
+    "Detective Conan (TV)",
+    "Detective Conan: Conan vs Kid vs YAIBA (OAV)",
+    "Detective Conan Magic File 3 (OAV)"
+   ],
+   "seconds": 4.1
+  },
+  {
+   "id": "B2",
+   "question": "Who are the key people behind Detective Conan overall?",
+   "mode": "global",
+   "answer": "The series was created by Gōshō Aoyama [1] and its music is largely composed by Katsuo Ōno, who has 93 music credits [1].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 1,
+   "citations": 1,
+   "cited_titles": [
+    "Detective Conan / Case Closed Community"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "id": "B3",
+   "question": "Besides the four main franchises, what other groups of anime does the collection cover, and which studios made them?",
+   "mode": "rag",
+   "answer": "The collection also includes several other anime groups:\n- \"Kore made mo Issho de, Kore kara mo Issho da\" (studio C‑Station Co., Ltd.) [1]\n- \"Korekara ga, Omoshiroi\" (studio Liberty Animation Studio) [1]\n- \"Korekarasaki, Nando Anata to\" (studio MAPPA Co., Ltd.) [1]\n- \"Koro Koro Kuririn in The Country Mouse and the Town Mouse\" (studio Group Tac Co., Ltd.) [1]\n- \"Koro no Dai Sanpo\" (studio Studio Ghibli Inc.) [1]\n- \"Koro Sensei Quest!\" (studio Lerche) [1]\n- \"Teinenpi Shoujo Haiji\" (studio Crocodile) [2]\n- \"PLAY THE LUPIN \\\"clips × parts collection\\\"\" (studio TMS Entertainment) [2]\n- \"Paboo & Mojies\" (studio Dongwoo Animation) [3]\n- \"Panda no Taputapu\" (studio Kachidoki Studio) [3]",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 3,
+   "cited_titles": [
+    "Anime Index",
+    "AniChart: Spring 2009 Seasonal Chart",
+    "AniChart: Spring 2012 Seasonal Chart"
+   ],
+   "seconds": 4.0
+  },
+  {
+   "id": "B3",
+   "question": "Besides the four main franchises, what other groups of anime does the collection cover, and which studios made them?",
+   "mode": "graph",
+   "answer": "The collection also includes several non‑franchise titles.  From AniChart’s Spring 2009 chart it lists the OVA \"Teinenpi Shoujo Haiji\" produced by Studio Crocodile and the special \"PLAY THE LUPIN \\\"clips × parts collection\\\"\" made by TMS Entertainment [1].  AniSearch’s index pages list a number of short works such as \"Kore Kaite Shine Dai 2 Ki\" (studio not specified), \"Kore made mo Issho de\" by C‑Station Co., Ltd., \"Korekarasaki\" by MAPPA Co., Ltd., \"Koro Koro Kuririn in The Country Mouse and the Town Mouse\" by Group Tac Co., Ltd., \"Koro no Dai Sanpo\" by Studio Ghibli Inc. and \"Koro Sensei Quest!\" by Lerche [2].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 2,
+   "cited_titles": [
+    "AniChart: Spring 2009 Seasonal Chart",
+    "Anime Index"
+   ],
+   "seconds": 3.9
+  },
+  {
+   "id": "B3",
+   "question": "Besides the four main franchises, what other groups of anime does the collection cover, and which studios made them?",
+   "mode": "global",
+   "answer": "The collection also includes the Pocket Monsters group, which is produced mainly by OLM (with occasional collaborators) [1]; the Dragon Ball group, produced primarily by Toei Animation [2]; the Natsume Yuujinchou group, produced by studios such as Brain's Base, Shuka and Geno Studio [3]; and the Slayers group, produced chiefly by J.C.STAFF [4].",
+   "refused": false,
+   "refusal_reason": null,
+   "sources": 8,
+   "citations": 4,
+   "cited_titles": [
+    "Pocket Monsters Community",
+    "Dragon Ball Franchise",
+    "Natsume Yuujinchou Franchise",
+    "Slayers Franchise"
+   ],
+   "seconds": 2.5
+  }
+ ]
+}

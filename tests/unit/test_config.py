@@ -26,3 +26,21 @@ def test_rejects_invalid_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("REQUESTS_PER_SECOND", "0")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)
+
+
+def test_chunk_settings_default_to_both_and_search_the_small_one() -> None:
+    settings = Settings(_env_file=None)
+    assert settings.chunk_settings == ["small", "large"]
+    assert settings.retrieval_setting == "small"
+
+
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [("CHUNK_SETTINGS", '["huge"]'), ("CHUNK_SETTINGS", "[]"), ("RETRIEVAL_SETTING", "huge")],
+)
+def test_rejects_unknown_chunk_settings(
+    monkeypatch: pytest.MonkeyPatch, variable: str, value: str
+) -> None:
+    monkeypatch.setenv(variable, value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)

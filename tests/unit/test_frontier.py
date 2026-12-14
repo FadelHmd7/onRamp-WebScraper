@@ -248,13 +248,83 @@ def test_crawl_of_saved_index_follows_pagination_only(redis: fakeredis.FakeRedis
     """One step of a real crawl: aniSearch index page 1 -> the next index pages, not its shows.
 
     The first real crawl followed every show and their related shows, and used its
-    whole budget after 3 index pages; the index is now walked to the end.
+    whole budget after 3 index pages; the index is now walked to the end. Show
+    pages are reached only through the franchises' "Relations" boxes.
     """
     site = SITES["anisearch"]
     frontier = Frontier(redis)
     frontier.seed("as", site)
-    links = extract_links(fixture("anisearch/index-page-1.html"), ANISEARCH_INDEX)
+    links = extract_links(fixture("anisearch/index-page-1.html"), ANISEARCH_INDEX, site.follow)
     next_urls = frontier.discover("as", site, links, depth=0)
     # Only rel="next": aniSearch marks its links to other page numbers nofollow,
     # so the index is walked page by page to the end, and no show page is queued.
     assert next_urls == ["https://www.anisearch.com/anime/index/page-2"]
+
+
+# ---------------------------------------------------------------- follow and depth_limits
+
+ANISEARCH_ONE_PIECE = "https://www.anisearch.com/anime/2227,one-piece"
+
+
+def test_anisearch_follows_only_a_shows_relations() -> None:
+    site = SITES["anisearch"]
+    links = extract_links(
+        fixture("anisearch/anime-one-piece.html"), ANISEARCH_ONE_PIECE, site.follow
+    )
+    candidates = Frontier.candidates(site, links, depth=0)
+    # The 81 related shows (sequels, movies, specials), not the 20
+    # "recommendations" or any other link on the page.
+    assert len(candidates) == 81
+    assert "https://www.anisearch.com/anime/21911,one-piece-film-god-valley" in candidates
+    followable = {link.url for link in links if link.followable}
+    assert all(url in followable for url in candidates)
+    # Every link is still returned, for the links table.
+    assert len(links) > 300
+
+
+def test_anisearch_index_follows_only_its_next_page() -> None:
+    site = SITES["anisearch"]
+    links = extract_links(fixture("anisearch/index-page-1.html"), ANISEARCH_INDEX, site.follow)
+    assert Frontier.candidates(site, links, depth=0) == [
+        "https://www.anisearch.com/anime/index/page-2"
+    ]
+    # Deep in the index chain, the next page is still in scope.
+    assert Frontier.candidates(site, links, depth=500) == [
+        "https://www.anisearch.com/anime/index/page-2"
+    ]
+
+
+def test_anisearch_show_pages_stop_two_relations_from_a_franchise() -> None:
+    site = SITES["anisearch"]
+    show = "https://www.anisearch.com/anime/21911,one-piece-film-god-valley"
+    assert in_scope(site, show, 2)
+    assert not in_scope(site, show, 3)
+    assert in_scope(site, "https://www.anisearch.com/anime/index/page-300", 299)
+
+
+def test_without_follow_rules_every_link_is_followable() -> None:
+    links = extract_links(fixture("anisearch/anime-one-piece.html"), ANISEARCH_ONE_PIECE)
+    assert all(link.followable for link in links)
+
+
+def test_a_follow_selector_may_match_the_anchor_itself_or_a_container() -> None:
+    html = (
+        '<div id="box"><a href="/a">A</a><p><a href="/b">B</a></p></div>'
+        '<a class="go" href="/c">C</a><a href="/d">D</a>'
+    )
+    links = extract_links(html, "https://demo.example/", ["#box", "a.go"])
+    assert {link.url.rsplit("/", 1)[1]: link.followable for link in links} == {
+        "a": True,
+        "b": True,
+        "c": True,
+        "d": False,
+    }
+
+
+def test_links_outside_the_follow_area_are_not_candidates() -> None:
+    site = SITES["testsite"]
+    links = [
+        Link("http://testsite:8000/items/1", "in", followable=True),
+        Link("http://testsite:8000/items/2", "out", followable=False),
+    ]
+    assert Frontier.candidates(site, links, depth=0) == ["http://testsite:8000/items/1"]
