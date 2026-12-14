@@ -123,4 +123,4 @@ Add to the Phase 1 report:
   - *Cost reported:* $0 spent, with tokens counted per call and what the same run would cost on a paid model.
 - **Video:** a mix of both phases, skipping the basics and showing only the interesting parts (the instructor's answer, 2026-12-08); the shot list is `docs/phase2/VIDEO.md`.
 - **Queued model work:** a separate Celery queue for indexing (chunk, embed, extract) so it never waits behind a crawl, and the answer path (`/ask`, the query embedding of `/search/hybrid`) also runs on a worker, with the API waiting for the result. Details in `docs/DECISIONS.md`.
-- Tasks, order and "done when" checks: `docs/phase2/TRACKER.md` (kept locally, not in the repository).
+- Tasks, order and "done when" checks: `trackers/phase2-TRACKER.md` (kept locally, not in the repository).

@@ -260,4 +260,4 @@ These follow from the rules above. The tracker covers each one.
 ## Where the plan lives
 
 - `docs/DECISIONS.md` — chosen stack, each with the rejected alternative.
-- `docs/phase1/TRACKER.md` — ordered tasks, each with a "done when" check.
+- `trackers/phase1-TRACKER.md` — ordered tasks, each with a "done when" check (kept locally, not in the repository).

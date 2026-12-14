@@ -30,5 +30,5 @@ eval/results/cache/
 !/video/onramp-demo-voiced.mp4
 !/video/onramp-demo-voiced.srt
 
-# The Phase 2 task tracker is kept locally
-docs/phase2/TRACKER.md
+# The task trackers of both phases are kept locally, out of the repository
+/trackers/

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1) with RAG question answering over its data (Phase 2, Track 1: RAG and GraphRAG). The graded requirements are in `docs/phase1/SPEC.md` and `docs/phase2/SPEC.md`; each phase's `TRACKER.md` lists every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
+A distributed, fault-tolerant web crawler (onRamp bootcamp, Phase 1) with RAG question answering over its data (Phase 2, Track 1: RAG and GraphRAG). The graded requirements are in `docs/phase1/SPEC.md` and `docs/phase2/SPEC.md`; `trackers/phase1-TRACKER.md` and `trackers/phase2-TRACKER.md` (git-ignored, local only) list every task with its "done when" check. The stack choices and the alternatives rejected are in `docs/DECISIONS.md`.
 
 ## Commands
 

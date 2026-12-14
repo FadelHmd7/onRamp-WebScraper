@@ -25,33 +25,103 @@ flowchart LR
 
 ## For the instructor
 
-Everything needed to check the project is in the repository: the demo video, the database with every crawled page, chunk, vector and graph fact, and the reports.
+A step-by-step guide to run and test the project on its own data. Everything needed is in the repository: the narrated demo video, the database (every crawled page, version, chunk, vector and graph fact) and the two reports ([Phase 1](docs/phase1/REPORT.pdf), [Phase 2](docs/phase2/REPORT.pdf)).
 
-**1. Watch the demo video.** [`video/onramp-demo-voiced.mp4`](video/onramp-demo-voiced.mp4) (9:57, 1920×1080, narrated, with subtitles burned in under the picture). GitHub does not play a file this size in the browser: open the link and click **Download** (or **View raw**), or play it from the cloned folder with any player (VLC, Windows Media Player, QuickTime, or drag it into a browser tab). The same subtitles are also in [`video/onramp-demo-voiced.srt`](video/onramp-demo-voiced.srt), which VLC loads automatically when it sits next to the video.
+### 1. Watch the demo video
 
-**2. Get the free model keys** (only needed to ask questions; crawling, search and the graph work without them).
+[`video/onramp-demo-voiced.mp4`](video/onramp-demo-voiced.mp4): 9:57, 1920×1080, narrated, with subtitles under the picture. GitHub does not play a file this size in the browser: open the link and click **Download** (or **View raw**), or play it from the cloned folder with any player (VLC, Windows Media Player, QuickTime, or drag it into a browser tab). The subtitles are also in [`video/onramp-demo-voiced.srt`](video/onramp-demo-voiced.srt), which VLC loads automatically.
 
-- **Groq (needed).** Every model role uses Groq by default. Go to [console.groq.com](https://console.groq.com) and sign in with Google, GitHub or an email address; no credit card is asked for. Open **API Keys**, click **Create API Key**, give it any name and copy the key, which starts with `gsk_`. It is shown only once: keep it until it is in `.env`.
-- **Gemini (optional).** Only used if a role is switched to Gemini (for example `ANSWER_MODEL=gemini:gemini-3.5-flash` in `.env`). Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key** and copy it (it starts with `AIza`). Its free tier allows far fewer requests a day than Groq's, which is why Groq is the default.
+### 2. What to install
 
-Then copy `.env.example` to `.env` in the project folder and fill in the keys:
+- **Docker Desktop** (Windows, macOS) or Docker Engine with Compose v2 (Linux). Give Docker at least **8 GB of memory** (Docker Desktop → Settings → Resources): the stack runs PostgreSQL, Redis, RabbitMQ, the API, a query worker and four crawl workers with a headless browser and a local embedding model.
+- **Git**, and **Python 3.12 or newer** for the helper scripts (they use only the standard library: no packages to install). On Windows the command may be `py` instead of `python`.
+
+Check: `docker compose version` prints v2.x, and `python --version` (or `py --version`) prints 3.12 or newer.
+
+### 3. Get the code
+
+```
+git clone https://github.com/FadelHmd7/onRamp-WebScraper.git
+cd onRamp-WebScraper
+git checkout phase-2        # or stay on main once phase-2 is merged into it
+```
+
+The clone is about 500 MB: it includes the database dump (`backups/`, four parts of up to 90 MB, because GitHub refuses files over 100 MB) and the video.
+
+### 4. Get the free model keys
+
+Only needed to **ask questions** (the Ask page and `/ask`). Crawling, search, the graph view and the dashboard work without any key.
+
+- **Groq (needed).** Every model role uses Groq by default. Go to [console.groq.com](https://console.groq.com) and sign in with Google, GitHub or an email address; no credit card is asked for. Open **API Keys**, click **Create API Key**, give it any name and copy the key, which starts with `gsk_`. It is shown only once.
+- **Gemini (optional).** Only used if a model role is switched to Gemini, for example `ANSWER_MODEL=gemini:gemini-3.5-flash` in `.env`. Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key** and copy it (it starts with `AIza`). Its free tier allows far fewer requests a day than Groq's, which is why Groq is the default.
+
+Copy `.env.example` to `.env` in the project folder (`copy .env.example .env` on Windows, `cp .env.example .env` elsewhere) and fill in:
 
 ```
 GROQ_API_KEY=gsk_...
-GEMINI_API_KEY=AIza...
+GEMINI_API_KEY=AIza...     # optional
 ```
 
-`.env` is git-ignored: the keys never reach the repository. The free tiers allow about 8,000 tokens a minute per model; a GraphRAG question uses about 5,000, so if an answer says *No answer this time … try again shortly*, wait a minute.
+`.env` is git-ignored: the keys never reach the repository. The free tier allows about 8,000 tokens a minute per model; a GraphRAG question uses about 5,000. If an answer says *No answer this time … try again shortly*, wait a minute and click **Try again**.
 
-**3. Start the stack on the project's own data.** From a fresh clone, on an empty database:
+### 5. Load the database and start the stack
+
+Run these in the project folder, in this order (the database must be restored while it is still empty):
 
 ```
-docker compose up -d postgres                 # the database alone, still empty
-python scripts/dump_db.py restore             # joins backups/onramp-scraper-20261214.dump.part01-04 and loads it
-docker compose up -d --build --scale worker=4 # everything else
+docker compose up -d postgres                  # 1. the database alone, still empty
+python scripts/dump_db.py restore              # 2. joins the four parts, checks the hash, loads the dump (about 4 minutes)
+docker compose up -d --build --scale worker=4  # 3. everything else (the first build takes 5 to 15 minutes)
 ```
 
-`restore` checks the dump's hash after joining the parts (GitHub refuses files over 100 MB, so the 282 MB dump is stored in four parts) and prints the rows loaded: 1,736 pages, their versions, the chunks with their vectors and the knowledge graph. It needs only Python 3.12 and Docker. Then open http://localhost:9070 (logins below) and ask anything about Dragon Ball, One Piece, Naruto or Detective Conan; the Phase 2 report is [docs/phase2/REPORT.pdf](docs/phase2/REPORT.pdf).
+Step 2 ends with the rows it loaded: **1,736 pages, 3,848 versions, 34,509 chunks, 17,982 graph nodes, 72,236 edges, 207 communities**. Nothing has to be crawled or indexed again. If step 2 says the database already has tables, it was not empty: `docker compose down -v` (this deletes the database volume), then start again from step 1.
+
+Check that it is up: http://localhost:9060/health answers `"status": "ok"`, and the web UI at http://localhost:9070 shows **All systems up** in the navbar after signing in.
+
+| | Where | Login |
+| --- | --- | --- |
+| Web UI | http://localhost:9070 | `admin` / `admin-dev-password` (all actions) or `viewer` / `viewer-dev-password` (read only) |
+| API and Swagger | http://localhost:9060/docs | **Authorize** with the same users |
+| RabbitMQ console | http://localhost:15672 | `scraper` / `scraper` |
+
+### 6. Test it
+
+**a. Ask questions (needs the Groq key).** On the **Ask** page, each of these shows one part of the system; the page shows every step as it runs, and each `[n]` in an answer links to its source page:
+
+| Question | What it shows | Expected |
+| --- | --- | --- |
+| Who directed Dragon Ball Super: Broly? | RAG, one fact | Tatsuya Nagamine, cited to ANN |
+| Compare One Piece's rating on ANN and aniSearch. | RAG, one value per site | two ratings, one citation each |
+| Who was the series director of the series Dragon Ball GT is a sequel to? | GraphRAG, two hops | Daisuke Nishio (the walk is drawn ring by ring) |
+| Besides the four main franchises, what other groups of anime does the collection cover? | GraphRAG global search | groups and their studios, one community report each |
+| When did Dragon Ball Z first air? then: Who directed it? | follow-up rewriting | the second is read as "Who directed Dragon Ball Z?" |
+| When was Akira Toriyama born? | not in the pages | refused: "Not in the sources" |
+| What is the capital of France? | distance threshold | refused at once, without calling the model |
+
+**b. The graph.** Under a GraphRAG answer click **Open … in the graph**, or use the **Graph** page: click a link between two nodes to see the page and the exact text it was read from.
+
+**c. Crawling and failures.** In the UI as `admin`, pick **Local test site** and **Start crawl**: the dashboard shows the workers crawling its 630 pages. Then, in a terminal (each script prints its steps and ends with **PASS** or **FAIL**):
+
+```
+python scripts/demo/kill_worker.py      # a worker killed mid-page; another finishes it, stored once
+python scripts/demo/run_all.py          # all the failure demos: kill, timeout, 429, dead-letter queue (about 3 minutes)
+python scripts/demo/answer_update.py    # a changed page changes the answer: $10, then $19 (needs the Groq key)
+docker compose up -d --scale worker=6 --no-deps worker   # scale the workers while a crawl runs
+```
+
+**d. The automated tests (optional).** They need [uv](https://docs.astral.sh/uv/), and for the integration tests two throwaway containers so the compose data is never touched:
+
+```
+uv sync --all-extras
+uv run pytest                                   # unit tests (about 940)
+docker run -d --rm --name test-pg -p 127.0.0.1:55432:5432 -e POSTGRES_USER=scraper -e POSTGRES_PASSWORD=scraper -e POSTGRES_DB=scraper pgvector/pgvector:0.8.7-pg16
+docker run -d --rm --name test-redis -p 127.0.0.1:56379:6379 redis:7-alpine
+DATABASE_URL=postgresql://scraper:scraper@127.0.0.1:55432/scraper REDIS_URL=redis://127.0.0.1:56379/0 uv run pytest -m "integration and not browser"
+```
+
+On Windows PowerShell, set the two variables first: `$env:DATABASE_URL="postgresql://scraper:scraper@127.0.0.1:55432/scraper"; $env:REDIS_URL="redis://127.0.0.1:56379/0"`, then `uv run pytest -m "integration and not browser"`.
+
+**Stopping.** `docker compose down` stops everything and keeps the data; `docker compose down -v` also deletes it (restore the dump again to get it back).
 
 ## Quick start
 
@@ -309,7 +379,6 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push: Py
 - [docs/phase2/VIDEO.md](docs/phase2/VIDEO.md) — the video's shot list
 - [src/onramp_scraper/prompts/](src/onramp_scraper/prompts/) — the prompt templates (answer, graph extraction, judge)
 - [docs/phase1/SPEC.md](docs/phase1/SPEC.md) — the Phase 1 requirements
-- [docs/phase1/TRACKER.md](docs/phase1/TRACKER.md) — tasks, what "done" meant for each, and how it was verified
 - [docs/DECISIONS.md](docs/DECISIONS.md) — the stack, each choice with the alternative rejected and why
 - [docs/phase1/SITES.md](docs/phase1/SITES.md) — the theme, the three sites and the candidates rejected
 - [docs/phase1/COMPLIANCE.md](docs/phase1/COMPLIANCE.md) — robots.txt, terms and rate limits per site
