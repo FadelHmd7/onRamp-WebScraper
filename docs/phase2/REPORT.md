@@ -14,7 +14,7 @@ Phase 2 answers questions about the pages the Phase 1 crawler collected from thr
 | Distance threshold | 0.60 cosine: all 10 off-topic questions refused without calling the answer model; none of the 30 evaluation questions refused; hybrid search's Recall@5 unchanged (88.5%) |
 | TOON | graph facts written as TOON tables take 26% fewer tokens, so 19% more facts fit in a prompt |
 | Cost | $0: about 4.2 hours of local embedding on 4 workers; 0.6 M Groq tokens for answers and graph extraction |
-| Tests | 941 unit, 190 integration (real PostgreSQL with pgvector, and Redis), 9 browser and 77 UI tests, all in CI |
+| Tests | 944 unit, 192 integration (real PostgreSQL with pgvector, and Redis), 9 browser and 77 UI tests, all in CI |
 
 ## 1. Architecture
 
@@ -207,7 +207,7 @@ The gap is narrow, so 0.60 sits between the two groups rather than at a round nu
 
 **Temperature.** Each role has its own temperature, sent with every request (`MODEL_TEMPERATURE`). It is 0 for answers, extraction, routing and judging, which all want the most likely reading, the same each time. It is 0.2 for community reports, which only word their summaries.
 
-## 5. Data preparation
+## 5. Data preparation and Phase 1 fixes
 
 Indexing needs clean, complete documents, so Phase 2 began with an audit of what Phase 1 stored:
 
@@ -215,6 +215,14 @@ Indexing needs clean, complete documents, so Phase 2 began with an audit of what
 - **Structure for chunking.** AniChart cards now have their title as a heading, and ANN's "Related anime" is a list, one relation per line.
 - **Noise removed.** aniSearch's 300-genre filter panel and site-wide boxes are gone; an index page went from 7,700 to 3,057 characters.
 - **Re-processing without re-crawling.** `storage/reprocess.py` cleans the saved HTML again: 1,099 new versions, 0 invalid.
+
+Running Phase 2 on a busy laptop also exposed a Phase 1 fault. Two test-site crawls never finished: a few URLs stayed `queued` with no job left in RabbitMQ. The worker logs showed why. Under load, jobs hit Celery's soft time limit in a database query, outside the fetch, which was the only step that handled it. Celery then *acknowledges* the job (`task_acks_on_failure_or_timeout`), even with `acks_late`, so it is never redelivered. Three changes close it:
+
+- **No exception escapes a job.** Any exception in a crawl job, such as a time limit, a bug or a failed send, now counts as a failed attempt, with the usual retry and dead-letter queue.
+- **Retries resend lost children.** A retried job, like a redelivered one, sends again the child pages an earlier run accepted but never recorded.
+- **A once-a-minute check resends stalled URLs.** It runs on one worker, only while the crawl queue is empty, and resends the URLs queued for more than 5 minutes (`worker/reconcile.py`). This covers jobs lost any other way.
+
+Both new tests failed before the fix. On the real stack, a crawl left stuck on purpose was resent and finished within a minute.
 
 ## 6. Chunking: two settings compared
 
