@@ -1,0 +1,467 @@
+1
+00:00:00,915 --> 00:00:03,246
+Hello, Fadel speaking.
+
+2
+00:00:03,246 --> 00:00:06,861
+So this is a distributed web crawler with an anime theme.
+
+3
+00:00:06,861 --> 00:00:10,573
+It crawls across three sites, keeps every version of every page,
+
+4
+00:00:10,573 --> 00:00:13,557
+and answers questions about them with citations.
+
+5
+00:00:13,557 --> 00:00:19,667
+We are using Python, which runs the crawl as Celery workers, one container each,
+
+6
+00:00:19,667 --> 00:00:23,450
+taking jobs from the RabbitMQ queue.
+
+7
+00:00:23,450 --> 00:00:26,969
+Redis holds the shared state, like the rate limit per site.
+
+8
+00:00:26,969 --> 00:00:33,442
+PostgreSQL with pgvector stores pages, versions, chunks, vectors and the knowledge graph.
+
+9
+00:00:33,442 --> 00:00:37,815
+So RabbitMQ, for example, gives a killed worker's job to another worker at once,
+
+10
+00:00:37,815 --> 00:00:44,814
+and Redis runs the rate limit as one atomic script, so many workers never overrun a site.
+
+11
+00:00:44,814 --> 00:00:50,948
+PostgreSQL keeps a page, its chunks and its graph facts in one transaction: one database for both phases,
+
+12
+00:00:50,948 --> 00:00:54,837
+and no extra services to keep in step.
+
+13
+00:00:54,837 --> 00:00:59,004
+I'll be sharing two failure cases: workers added in the middle of a crawl,
+
+14
+00:00:59,004 --> 00:01:01,797
+and a worker killed in the middle of a page.
+
+15
+00:01:01,797 --> 00:01:03,143
+That's for phase one.
+
+16
+00:01:03,143 --> 00:01:05,232
+So, scaling mid-crawl.
+
+17
+00:01:05,232 --> 00:01:09,524
+Each robot is a worker container, walking to the page it's fetching.
+
+18
+00:01:09,524 --> 00:01:14,142
+Now I'm adding two more workers to the crawl that is already running.
+
+19
+00:01:14,142 --> 00:01:18,800
+They take jobs from the same queue and share one rate limit per site,
+
+20
+00:01:18,800 --> 00:01:23,430
+so any number of workers together never go faster than the site allows.
+
+21
+00:01:23,430 --> 00:01:30,457
+On this site, 396 pages a minute with one worker, and over a thousand with four workers or more.
+
+22
+00:01:30,457 --> 00:01:35,066
+So we are using the rate limit as a token bucket in Redis.
+
+23
+00:01:35,066 --> 00:01:41,070
+It runs as one Lua script, so two workers can never both take the last token.
+
+24
+00:01:41,070 --> 00:01:44,424
+As for the second failure, a worker killed mid-page.
+
+25
+00:01:44,424 --> 00:01:49,624
+So this kills the container that is fetching a slow page, in the middle of the fetch.
+
+26
+00:01:49,624 --> 00:01:51,638
+Docker restarts it on its own.
+
+27
+00:01:51,638 --> 00:01:58,658
+A job is acknowledged only after it finishes, so RabbitMQ gives it to another worker.
+
+28
+00:01:58,658 --> 00:02:06,081
+And because a job can run twice, every write is idempotent: it's keyed on a natural unique key.
+
+29
+00:02:06,081 --> 00:02:09,373
+This way, the page is stored exactly once.
+
+30
+00:02:09,373 --> 00:02:11,035
+So I've shared just two cases.
+
+31
+00:02:11,035 --> 00:02:16,297
+You can try, of course, the other cases, such as a page that times out and is retried,
+
+32
+00:02:17,981 --> 00:02:23,627
+a 429 that is waited out, and a page sent to the dead-letter queue.
+
+33
+00:02:23,985 --> 00:02:28,952
+Everything you need to know about them is in the README, under failure demos.
+
+34
+00:02:30,082 --> 00:02:34,697
+So for phase two, we are using RAG and GraphRAG.
+
+35
+00:02:34,697 --> 00:02:37,778
+I'll walk you step by step through the RAG implementation.
+
+36
+00:02:37,778 --> 00:02:42,378
+First, we are using a small model, gpt-oss-20b, on Groq's free tier.
+
+37
+00:02:42,378 --> 00:02:47,713
+It reads the question and answers, for a single fact like this one.
+
+38
+00:02:47,713 --> 00:02:53,290
+RAG means the model answers only from passages retrieved from our own pages, numbered, with the rule:
+
+39
+00:02:53,290 --> 00:02:55,879
+use only these, and cite them.
+
+40
+00:02:55,956 --> 00:03:01,417
+An embedding turns text into 384 numbers that capture its meaning.
+
+41
+00:03:01,417 --> 00:03:06,898
+Ours is BAAI's bge-small, version 1.
+
+42
+00:03:06,898 --> 00:03:07,436
+5.
+
+43
+00:03:07,436 --> 00:03:11,185
+It runs locally with fastembed, and it's also free.
+
+44
+00:03:11,185 --> 00:03:18,505
+Each page was cut into chunks of about 200 tokens, and they overlap by 30 tokens.
+
+45
+00:03:18,697 --> 00:03:28,102
+Two searches run: keywords find exact names, and vectors find the same meaning in other words.
+
+46
+00:03:28,102 --> 00:03:37,163
+Reciprocal Rank Fusion merges the two lists by rank, so a chunk found by both rises to the top.
+
+47
+00:03:37,163 --> 00:03:48,276
+And then gpt-oss-120b, also served free by Groq, answers in JSON at temperature zero, citing each source.
+
+48
+00:03:48,276 --> 00:03:51,992
+The server then drops any citation of a chunk it was not given.
+
+49
+00:03:51,992 --> 00:03:57,967
+We are using hybrid search here, with RRF, one embedding model for pages and questions,
+
+50
+00:03:57,967 --> 00:04:00,025
+and overlapping chunks.
+
+51
+00:04:00,025 --> 00:04:07,837
+And of course, it says "I don't know" if it really doesn't have the answer.
+
+52
+00:04:07,837 --> 00:04:11,402
+Here in this example, the sites disagree and use different scales,
+
+53
+00:04:11,402 --> 00:04:16,263
+so the answer gives each site's value with its own citation.
+
+54
+00:04:16,263 --> 00:04:22,178
+Retrieval keeps at most half of the sources from one site, so that a comparison is possible.
+
+55
+00:04:22,958 --> 00:04:25,842
+So here plain RAG gets stuck.
+
+56
+00:04:25,842 --> 00:04:31,823
+The answer is on Dragon Ball Z's staff list, and that page shares no word with my question,
+
+57
+00:04:31,823 --> 00:04:34,619
+so no chunk size can fix it.
+
+58
+00:04:34,619 --> 00:04:38,061
+That's where the knowledge graph comes in.
+
+59
+00:04:38,061 --> 00:04:46,292
+It's just two tables: nodes, the things like shows, people and studios, and edges, how they're connected.
+
+60
+00:04:46,292 --> 00:04:53,748
+Dragon Ball GT is a sequel of Dragon Ball Z, and Daisuke Nishio directed Dragon Ball Z.
+
+61
+00:04:53,748 --> 00:04:57,267
+We built the graph while indexing.
+
+62
+00:04:57,267 --> 00:05:05,729
+Most facts come from fields we already extract with CSS selectors, so with no model at all.
+
+63
+00:05:05,729 --> 00:05:11,625
+Only the lists of related works go to gpt-oss-120b,
+
+64
+00:05:12,383 --> 00:05:18,204
+which must return each fact with a quote that's really in the text.
+
+65
+00:05:18,204 --> 00:05:27,723
+This time the router model, gpt-oss-20b, sees a chain of relations and picks GraphRAG.
+
+66
+00:05:27,723 --> 00:05:33,204
+It finds the question's entity, Dragon Ball GT, by its names,
+
+67
+00:05:33,204 --> 00:05:38,525
+and also with the bge-small embeddings of the node names.
+
+68
+00:05:38,525 --> 00:05:40,813
+Now the walk.
+
+69
+00:05:40,813 --> 00:05:43,063
+A hop is one step along an edge.
+
+70
+00:05:43,063 --> 00:05:48,160
+One hop from Dragon Ball GT reaches Dragon Ball Z and its staff, the inner ring.
+
+71
+00:05:48,160 --> 00:05:55,594
+The second hop reaches their neighbours, the outer ring, and there's Daisuke Nishio.
+
+72
+00:05:56,602 --> 00:06:04,313
+Each hop multiplies the facts, here from 9 to 59, so two is the default.
+
+73
+00:06:04,313 --> 00:06:12,460
+And the walk never passes through a hub, like a studio, that thousands of shows share.
+
+74
+00:06:13,750 --> 00:06:18,885
+The facts go to the model as a compact table, about a quarter fewer tokens than sentences,
+
+75
+00:06:18,885 --> 00:06:22,365
+so more of them fit in the free budget.
+
+76
+00:06:22,365 --> 00:06:31,681
+Then the same gpt-oss-120b answers, with the same citation check as RAG.
+
+77
+00:06:31,681 --> 00:06:41,065
+This follows the GraphRAG session closely: a nodes table and an edges table in an ordinary database,
+
+78
+00:06:41,065 --> 00:06:42,488
+and a router in front.
+
+79
+00:06:42,488 --> 00:06:51,642
+And on our 30 test questions, multi-hop answers went from 38 to 62 percent.
+
+80
+00:06:51,642 --> 00:06:54,944
+So here's the graph view.
+
+81
+00:06:54,944 --> 00:07:00,329
+The six node types and seven relations were defined before any extraction.
+
+82
+00:07:00,329 --> 00:07:05,617
+If I open this edge, Dragon Ball GT is a sequel of Dragon Ball Z,
+
+83
+00:07:05,617 --> 00:07:13,252
+you can see it was read from an AniChart page field, so no model was needed.
+
+84
+00:07:13,252 --> 00:07:21,688
+So what it does: it keeps the source on every edge, so every answer can be traced back to its page,
+
+85
+00:07:21,688 --> 00:07:26,911
+and merges names carefully, like DBZ and Dragon Ball Z are one node,
+
+86
+00:07:27,188 --> 00:07:31,315
+but a film and a series with the same name stay apart.
+
+87
+00:07:31,315 --> 00:07:36,508
+We'll be checking some examples, about refusals, global search, follow-ups and a changed page,
+
+88
+00:07:36,508 --> 00:07:40,142
+and how GraphRAG deals with them.
+
+89
+00:07:40,142 --> 00:07:48,065
+So for example, here, Akira Toriyama's birthday isn't on any crawled page, so the assistant says so,
+
+90
+00:07:48,065 --> 00:07:50,566
+instead of answering from the model's memory.
+
+91
+00:07:50,566 --> 00:07:54,470
+And if I ask about something completely different, like the capital of France,
+
+92
+00:07:54,470 --> 00:07:59,501
+it never reaches the model at all: the closest passage scores about 0.
+
+93
+00:08:00,508 --> 00:08:02,935
+58, under our threshold of 0.
+
+94
+00:08:02,935 --> 00:08:05,667
+60, so no tokens are spent.
+
+95
+00:08:05,667 --> 00:08:09,821
+For a big-picture question, the router picks global search.
+
+96
+00:08:09,821 --> 00:08:15,659
+The graph is grouped into communities, each with a short report written once by gpt-oss-20b,
+
+97
+00:08:16,998 --> 00:08:21,078
+and the answer cites one report per group.
+
+98
+00:08:21,078 --> 00:08:26,244
+And follow-ups work too: if we ask "Who directed it?"
+
+99
+00:08:26,244 --> 00:08:29,975
+, it's read as "Who directed Dragon Ball Z?"
+
+100
+00:08:29,975 --> 00:08:35,239
+Both the threshold and this rewriting come from the RAG session.
+
+101
+00:08:35,239 --> 00:08:36,950
+Finally, pages change.
+
+102
+00:08:36,950 --> 00:08:44,646
+This script edits a page on our test site from 10 to 19 dollars a month, crawls it again,
+
+103
+00:08:44,646 --> 00:08:47,526
+and asks the same question before and after.
+
+104
+00:08:47,526 --> 00:08:51,122
+Before, the answer was 10 dollars, citing the Pricing page.
+
+105
+00:08:51,122 --> 00:08:57,353
+The crawl stored a new version, the index job replaced that page's chunks, and now the answer is 19 dollars,
+
+106
+00:08:57,353 --> 00:09:00,922
+with nothing left from the old version.
+
+107
+00:09:00,922 --> 00:09:09,068
+All of this was measured: 30 questions, checked against the pages and graded by a model from another family.
+
+108
+00:09:09,095 --> 00:09:15,038
+GraphRAG wins multi-hop and loses on comparing sites, so the router sends most questions to plain RAG,
+
+109
+00:09:15,038 --> 00:09:17,261
+and still scores as well as GraphRAG.
+
+110
+00:09:17,449 --> 00:09:27,315
+I also tried Neo4j with the whole graph: same facts, about eight times slower here,
+
+111
+00:09:27,315 --> 00:09:29,480
+so the graph stays in PostgreSQL.
+
+112
+00:09:29,507 --> 00:09:35,258
+And everything runs on free models, so our total cost is zero.
+
+113
+00:09:35,258 --> 00:09:39,546
+Retrieval is tested like unit tests, integration tests run on a real database,
+
+114
+00:09:39,546 --> 00:09:45,865
+and every new test is first broken on purpose, to prove it can fail.
+
+115
+00:09:46,323 --> 00:09:50,065
+One docker compose up starts everything.
+
+116
+00:09:50,804 --> 00:09:54,131
+Restore the dump, and ask it anything about these four franchises.
+
+117
+00:09:54,131 --> 00:09:57,219
+And thank you.

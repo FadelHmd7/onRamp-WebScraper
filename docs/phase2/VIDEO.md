@@ -205,6 +205,17 @@ uv run --no-project --with imageio-ffmpeg python scripts/video/assemble.py
 
 Output, in `video/` (not committed): `onramp-demo.mp4` (1920×1080, 30 fps), `onramp-demo.srt` and `TRANSCRIPT.md`, which lists each line of the narration with the second it starts and ends, for the voice-over. Everything shown is real: the answers come from the model while recording, and the terminal panel shows the real output of the commands. Waits for the model are cut, the re-crawl of scene 9 plays 8× faster, and stretches without narration (typing, scrolling) play 1.75× faster. Captions are timed at 2.7 words a second.
 
+### Adding the voice
+
+The voice-over is recorded separately, as five voice notes (any audio format) in `video/voices/`, then put on the video:
+
+```
+uv run --no-project --with faster-whisper --with imageio-ffmpeg python scripts/video/transcribe.py
+.venv\Scripts\python.exe scripts/video/dub.py
+```
+
+`transcribe.py` finds the time of every spoken word with Whisper, locally. `dub.py` matches each recording to its part of the video by its words, whatever its file name, and places every sentence on the picture it describes. Where the voice is longer than the picture, the picture holds its last frame; where it is shorter, the picture plays up to twice as fast. Listed stumbles are cut, long pauses are shortened, the voice plays 4% faster so the video stays under 10 minutes, and it is normalised to -16 LUFS. The subtitles come from `video/voices/spoken.md`, the words as said with names spelled right. The result is `video/onramp-demo-voiced.mp4`, 9:57.
+
 ## If something goes wrong
 
 - **"No answer this time … try again shortly"** under a question: the free tier's per-minute limit. Pause, wait 30–60 s, click **Try again**.
