@@ -1,6 +1,6 @@
 """Write video/VOICEOVER.md: the narration in five parts, one voice note each.
 
-    uv run python scripts/video/voiceover.py
+    uv run python scripts/video/voiceover.py [--force]
 
 Reads the subtitles ``assemble.py`` wrote (``video/onramp-demo.srt``, which
 has each caption's start and end) and the transcript (for each line's scene),
@@ -9,6 +9,7 @@ second it starts, and a gap of three seconds or more is marked as silence.
 """
 
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,6 +22,7 @@ PARTS = [
     ("Refusals, global search, follow-ups, a changed page", ("8 ", "9 ")),
     ("Evaluation, and try it yourself", ("10 ", "11 ")),
 ]
+SPOKEN = "Written to be spoken"  # marks parts rewritten by hand (kept unless --force)
 SESSIONS = {"graphrag": "GraphRAG", "rag engineering": "RAG Engineering"}
 
 
@@ -113,7 +115,16 @@ def main() -> int:
             doc += [f"> *(silence until {mmss(end)})*", ""]
     words = sum(len(x.text.split()) for x in every)
     doc += ["", f"In all: {len(every)} sentences, {words} words, in a {mmss(end_of_video)} video."]
-    (OUT / "VOICEOVER.md").write_text("\n".join(doc) + "\n", encoding="utf-8")
+    target = OUT / "VOICEOVER.md"
+    if (
+        target.exists()
+        and SPOKEN in target.read_text(encoding="utf-8")
+        and "--force" not in sys.argv
+    ):
+        # Parts rewritten by hand to be spoken naturally would be lost.
+        print(f"{target} has parts rewritten to be spoken; not overwritten (use --force)")
+        return 1
+    target.write_text("\n".join(doc) + "\n", encoding="utf-8")
     print(f"wrote {OUT / 'VOICEOVER.md'}: {len(every)} sentences in {len(PARTS)} parts")
     return 0
 

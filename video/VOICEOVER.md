@@ -97,113 +97,58 @@ About 1:29 of speaking.
 
 ## Part 3 · 4:31 to 7:21 (2:49 long): GraphRAG and hops, and the graph view
 
-About 2:31 of speaking.
+Written to be spoken, as one story. The times in brackets are rough landmarks for where each paragraph starts, not word-by-word timing; *(pause)* marks where the screen does something on its own.
 
-**6 · GraphRAG and hops**
+**[4:32]** So here plain RAG gets stuck, and this is exactly the problem the GraphRAG session talked about. The answer is on Dragon Ball Z's staff list, and that page shares no word with my question, so no chunk size can fix it.
 
-> **[4:32]** Plain RAG fails: the answer is on Dragon Ball Z's staff list, which shares no word with the question, so no chunk size fixes it.
+**[4:45]** That's where the knowledge graph comes in. It's just two tables: nodes, the things like shows, people and studios, and edges, how they're connected. Dragon Ball GT is a sequel of Dragon Ball Z, and Daisuke Nishio directed Dragon Ball Z.
 
-> **[4:45]** A knowledge graph is two tables: nodes, the things (shows, people, studios), and edges, how they are related:
+**[5:00]** We built the graph while indexing. Most facts come from fields we already extract with CSS selectors, with no model at all. Only the lists of related works go to gpt-oss-120b, which must return each fact with a quote that's really in the text.
 
-> **[4:52]** Dragon Ball GT is a sequel of Dragon Ball Z; Daisuke Nishio was series director of Dragon Ball Z.
+**[5:16]** This time the router, gpt-oss-20b, sees a chain of relations and picks GraphRAG. It finds the question's entity, Dragon Ball GT, by its names, and also with the bge-small embeddings of the node names.
 
-> **[5:00]** The graph was built at indexing: most facts come from selector fields, with no model; only lists of related works go to gpt-oss-120b,
+**[5:31]** Now the walk. A hop is one step along an edge. One hop from Dragon Ball GT reaches Dragon Ball Z and its staff, the inner ring. The second hop reaches their neighbours, the outer ring, and there's Daisuke Nishio. Each hop multiplies the facts, here from 9 to 59, so two is the default. And the walk never passes through a hub, like a studio, that thousands of shows share.
 
-> **[5:09]** which returns each fact as JSON with a quote that must really be in the chunk.
+**[6:03]** The facts go to the model as a compact table, about a quarter fewer tokens than sentences, so more of them fit in the free budget. Then the same gpt-oss-120b answers, with the same citation check as RAG.
 
-> **[5:16]** The same router, gpt-oss-20b, sees a chain of relations and chooses GraphRAG.
+**[6:21]** This follows the GraphRAG session closely: a nodes table and an edges table in an ordinary database, and a router in front. And on our thirty test questions, multi-hop answers went from 38 to 62 percent.
 
-> **[5:21]** It finds the question's entity, Dragon Ball GT, by its names, and by the bge-small embeddings of the node names.
+*(pause while the graph opens)*
 
-> **[5:31]** A hop is one step along an edge. One hop from Dragon Ball GT reaches Dragon Ball Z and its own staff, the inner ring.
+**[6:41]** Here's the graph view. The six node types and seven relations were defined before any extraction. If I open this edge, Dragon Ball GT is a sequel of Dragon Ball Z, you can see it was read from an AniChart page field, so no model was needed.
 
-> **[5:41]** Two hops reach their neighbours, the outer ring: among them Daisuke Nishio, the series director of the show it continues.
-
-> **[5:49]** Each hop multiplies the facts, here 9 then 59, so two is the default and three the maximum.
-
-> **[5:56]** The walk never goes through a hub like a studio or a genre, which thousands of shows share.
-
-> **[6:03]** The facts go to the model as a compact table, a quarter fewer tokens than sentences, so more facts fit in the free tier's budget.
-
-> **[6:14]** The same gpt-oss-120b then answers from those facts and their pages, with the same citation check as RAG.
-
-> **[6:21]** *Lesson (GraphRAG):* The session said: a nodes table and an edges table in an ordinary database, and either both retrievals or a router first.
-
-> **[6:31]** *Lesson (GraphRAG):* I did both, and on our 30 test questions multi-hop answers went from 38% to 62%.
-
-**7 · The graph view**
-
-> *(silence, 4 s)*
-
-> **[6:41]** Six node types and seven relations, written down before any extraction, so every fact has one fixed shape.
-
-> **[6:49]** This edge, Dragon Ball GT is a sequel of Dragon Ball Z, was read from an AniChart page: a selector fact, so no model was needed.
-
-> **[6:59]** *Lesson (GraphRAG):* Store the source on every edge, so an answer can be traced back: here is the page, the version and the exact text.
-
-> **[7:08]** *Lesson (GraphRAG):* And merge names carefully: 'DBZ' and 'Dragon Ball Z' are one node, but a film and a series of the same name stay two.
-
-> *(silence until 7:21)*
+**[6:59]** That's the other lesson: keep the source on every edge, so every answer can be traced back to its page. And merge names carefully: DBZ and Dragon Ball Z are one node, but a film and a series with the same name stay apart.
 
 
 ## Part 4 · 7:21 to 8:55 (1:33 long): Refusals, global search, follow-ups, a changed page
 
-About 1:06 of speaking.
+**[7:22]** Akira Toriyama's birth date isn't on any crawled page, so the assistant says so, instead of answering from the model's memory.
 
-**8 · Not in the pages**
+*(pause)*
 
-> **[7:22]** No crawled page gives his birth date, so it says so instead of answering from the model's memory.
+**[7:37]** And if I ask about something completely different, like the capital of France, it never reaches the model at all: the closest passage scores 0.58, under our threshold of 0.60, so no tokens are spent.
 
-**8 · Off topic, big picture, follow-up**
+*(pause)*
 
-> *(silence, 8 s)*
+**[7:51]** For a big-picture question, the router picks global search. The graph is grouped into communities, each with a short report written once by gpt-oss-20b, and the answer cites one report per group.
 
-> **[7:37]** A question about something else is stopped before the model: the closest passage scores 0.58, under the threshold of 0.60, so no tokens are spent.
+*(pause)*
 
-> *(silence, 5 s)*
+**[8:12]** Follow-ups work too: "Who directed it?" is read as "Who directed Dragon Ball Z?". Both the threshold and this rewriting come from the RAG session.
 
-> **[7:51]** For a big-picture question the router picks global search: the graph is grouped into communities, each with a short report written once by gpt-oss-20b,
+**[8:28]** Finally, pages change. This script edits a page on our test site from 10 to 19 dollars a month, crawls it again, and asks the same question before and after.
 
-> **[8:01]** and the answer cites one report per group.
+*(pause)*
 
-> *(silence, 7 s)*
-
-> **[8:12]** And a follow-up is read with the conversation: 'Who directed it?' is searched as 'Who directed Dragon Ball Z?'
-
-> **[8:20]** *Lesson (RAG Engineering):* Always apply a distance threshold, and rewrite a follow-up with a small model before retrieval.
-
-**9 · A changed page changes the answer**
-
-> **[8:28]** This edits a page on our test site, from $10 to $19 a month, re-crawls it and asks the same question before and after.
-
-> *(silence, 4 s)*
-
-> **[8:41]** Before: $10, citing the Pricing page. The crawl stored a new version, the index job replaced that page's chunks in one transaction,
-
-> **[8:49]** and now the answer is $19, with no chunk of the old version left.
+**[8:41]** Before, the answer was 10 dollars, citing the Pricing page. The crawl stored a new version, the index job replaced that page's chunks, and now the answer is 19 dollars, with nothing left from the old version.
 
 
 ## Part 5 · 8:55 to 9:50 (0:55 long): Evaluation, and try it yourself
 
-About 0:52 of speaking.
+**[8:56]** All of this was measured. Thirty questions, checked against the pages and graded by a model from another family. GraphRAG wins multi-hop and loses on comparing sites, so the router sends most questions to plain RAG and still scores as well as GraphRAG.
 
-**10 · Evaluation, and what was measured**
+**[9:13]** I also tried Neo4j with the whole graph: same facts, about eight times slower here, so the graph stays in PostgreSQL. And everything runs on free models: total cost, zero.
 
-> **[8:56]** Thirty questions checked against the pages, graded by a model from another family. Every claim here was measured, not assumed:
+**[9:27]** Retrieval is tested like unit tests, integration tests run on a real database, and every new test is first broken on purpose, to prove it can fail.
 
-> **[9:04]** GraphRAG wins multi-hop and loses comparisons between sites, so the router sends three questions in four to plain RAG and scores as well as GraphRAG.
-
-> **[9:13]** I also ran Neo4j in Docker with the whole graph: the same facts, about eight times slower at this size, so the graph stays in PostgreSQL.
-
-> **[9:23]** Everything runs on free models, total cost zero.
-
-> **[9:27]** *Lesson (Quality Engineering):* Retrieval is tested like unit tests, integration tests run on a real PostgreSQL,
-
-> **[9:32]** *Lesson (Quality Engineering):* and every new test is first broken on purpose, to prove it can fail.
-
-**11 · Try it yourself**
-
-> **[9:39]** Everything is in one docker compose up. Restore the database dump and you have every page, chunk and graph fact; then ask it anything about these four franchises.
-
-
-In all: 63 sentences, 1294 words, in a 9:49 video.
+**[9:39]** One docker compose up starts everything. Restore the dump, and ask it anything about these four franchises.
