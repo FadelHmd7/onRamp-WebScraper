@@ -13,20 +13,22 @@ build/
 # Course handout, kept out of the repository
 *.pdf
 !docs/**/*.pdf
-backups/
+
+# Database dumps: only the latest, as parts under GitHub's 100 MB file limit and
+# its hash (scripts/dump_db.py dump). Whole .dump files and older dumps stay local.
+/backups/*
+!/backups/onramp-scraper-20261214.dump.part*
+!/backups/onramp-scraper-20261214.dump.sha256
 
 # Evaluation cache (answers and judge verdicts); results themselves are committed
 eval/results/cache/
 
-# The demo video's working files (scripts/video/): only the video, its
-# subtitles and its transcript are kept.
+# The demo video: only the voiced video and its subtitles are kept. The working
+# files of scripts/video/ (recorded segments, scripts for the voice-over, the
+# voice notes) stay local.
 /video/*
-!/video/onramp-demo.mp4
-!/video/onramp-demo.srt
-!/video/TRANSCRIPT.md
-!/video/VOICEOVER.md
 !/video/onramp-demo-voiced.mp4
 !/video/onramp-demo-voiced.srt
-!/video/voices/
-/video/voices/*
-!/video/voices/spoken.md
+
+# The Phase 2 task tracker is kept locally
+docs/phase2/TRACKER.md

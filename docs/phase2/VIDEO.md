@@ -203,7 +203,7 @@ The video can be shot without a person at the keyboard: `scripts/video/record.py
 uv run --no-project --with imageio-ffmpeg python scripts/video/assemble.py
 ```
 
-Output, in `video/` (not committed): `onramp-demo.mp4` (1920×1080, 30 fps), `onramp-demo.srt` and `TRANSCRIPT.md`, which lists each line of the narration with the second it starts and ends, for the voice-over. Everything shown is real: the answers come from the model while recording, and the terminal panel shows the real output of the commands. Waits for the model are cut, the re-crawl of scene 9 plays 8× faster, and stretches without narration (typing, scrolling) play 1.75× faster. Captions are timed at 2.7 words a second.
+Output, in `video/` (working files, not committed): `onramp-demo.mp4` (1920×1080, 30 fps, silent), `onramp-demo.srt` and `TRANSCRIPT.md`, which lists each line of the narration with the second it starts and ends, for the voice-over. Everything shown is real: the answers come from the model while recording, and the terminal panel shows the real output of the commands. Waits for the model are cut, the re-crawl of scene 9 plays 8× faster, and stretches without narration (typing, scrolling) play 1.75× faster. Captions are timed at 2.7 words a second.
 
 ### Adding the voice
 

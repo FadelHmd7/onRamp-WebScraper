@@ -12,3 +12,5 @@
 *.pdf binary
 *.ico binary
 *.mp4 binary
+*.dump binary
+*.dump.part* binary

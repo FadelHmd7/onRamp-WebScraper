@@ -23,6 +23,36 @@ flowchart LR
     W1 & W2 & WN -->|new links| MQ
 ```
 
+## For the instructor
+
+Everything needed to check the project is in the repository: the demo video, the database with every crawled page, chunk, vector and graph fact, and the reports.
+
+**1. Watch the demo video.** [`video/onramp-demo-voiced.mp4`](video/onramp-demo-voiced.mp4) (9:57, 1920×1080, narrated, with subtitles burned in under the picture). GitHub does not play a file this size in the browser: open the link and click **Download** (or **View raw**), or play it from the cloned folder with any player (VLC, Windows Media Player, QuickTime, or drag it into a browser tab). The same subtitles are also in [`video/onramp-demo-voiced.srt`](video/onramp-demo-voiced.srt), which VLC loads automatically when it sits next to the video.
+
+**2. Get the free model keys** (only needed to ask questions; crawling, search and the graph work without them).
+
+- **Groq (needed).** Every model role uses Groq by default. Go to [console.groq.com](https://console.groq.com) and sign in with Google, GitHub or an email address; no credit card is asked for. Open **API Keys**, click **Create API Key**, give it any name and copy the key, which starts with `gsk_`. It is shown only once: keep it until it is in `.env`.
+- **Gemini (optional).** Only used if a role is switched to Gemini (for example `ANSWER_MODEL=gemini:gemini-3.5-flash` in `.env`). Go to [aistudio.google.com/apikey](https://aistudio.google.com/apikey), sign in with a Google account, click **Create API key** and copy it (it starts with `AIza`). Its free tier allows far fewer requests a day than Groq's, which is why Groq is the default.
+
+Then copy `.env.example` to `.env` in the project folder and fill in the keys:
+
+```
+GROQ_API_KEY=gsk_...
+GEMINI_API_KEY=AIza...
+```
+
+`.env` is git-ignored: the keys never reach the repository. The free tiers allow about 8,000 tokens a minute per model; a GraphRAG question uses about 5,000, so if an answer says *No answer this time … try again shortly*, wait a minute.
+
+**3. Start the stack on the project's own data.** From a fresh clone, on an empty database:
+
+```
+docker compose up -d postgres                 # the database alone, still empty
+python scripts/dump_db.py restore             # joins backups/onramp-scraper-20261214.dump.part01-04 and loads it
+docker compose up -d --build --scale worker=4 # everything else
+```
+
+`restore` checks the dump's hash after joining the parts (GitHub refuses files over 100 MB, so the 282 MB dump is stored in four parts) and prints the rows loaded: 1,736 pages, their versions, the chunks with their vectors and the knowledge graph. It needs only Python 3.12 and Docker. Then open http://localhost:9070 (logins below) and ask anything about Dragon Ball, One Piece, Naruto or Detective Conan; the Phase 2 report is [docs/phase2/REPORT.pdf](docs/phase2/REPORT.pdf).
+
 ## Quick start
 
 Needs Docker with Compose v2. From a clean clone:
@@ -150,22 +180,16 @@ uv run python scripts/eval/run.py --mode graph     # GraphRAG
 
 **A changed page changes the answer:** `uv run python scripts/demo/answer_update.py` edits a test-site page, re-crawls it and asks the same question before and after ($10, then $19, with the old chunks gone).
 
-**Database dump.** The whole database (pages, versions, chunks with their vectors, the graph) as one file, and a check that it restores:
+**Database dump.** The whole database (pages, versions, chunks with their vectors, the graph) is in the repository as `backups/onramp-scraper-20261214.dump.part01`–`04` and its `.sha256`: GitHub refuses files over 100 MB, so the dump is stored in 90 MB parts.
 
 ```
-uv run python scripts/dump_db.py dump                                    # backups/onramp-scraper-<date>.dump
-uv run python scripts/dump_db.py check backups/onramp-scraper-<date>.dump  # restores into a throwaway database, queries the API
+python scripts/dump_db.py dump      # a new dump of the compose database, and its parts
+python scripts/dump_db.py restore   # the latest dump into an empty compose database (joins the parts)
+python scripts/dump_db.py join      # only rebuild the .dump from its parts
+python scripts/dump_db.py check     # restore it into a throwaway database and query a second API on it
 ```
 
-To restore it into the compose database, start from an empty one (`docker compose down -v`, then `docker compose up -d postgres`), then:
-
-```
-docker compose cp backups/onramp-scraper-<date>.dump postgres:/tmp/restore.dump
-docker compose exec postgres pg_restore -U scraper -d scraper --no-owner /tmp/restore.dump
-docker compose up -d --scale worker=4
-```
-
-The `migrate` service then finds the schema up to date. Plan and progress: [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md).
+`restore` needs an empty database: from a fresh volume, `docker compose up -d postgres` before anything else (or `docker compose down -v` first, which deletes the current data); `--replace` drops an existing schema instead. Then `docker compose up -d --build --scale worker=4`: the `migrate` service finds the schema up to date. The requirements: [docs/phase2/SPEC.md](docs/phase2/SPEC.md).
 
 ## Failure demos
 
@@ -279,7 +303,7 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push: Py
 
 - **[docs/phase1/REPORT.pdf](docs/phase1/REPORT.pdf)** — the Phase 1 report: sites, architecture and diagrams, data model, fault tolerance and benchmark, compliance ([Markdown source](docs/phase1/REPORT.md))
 - **[docs/phase2/REPORT.pdf](docs/phase2/REPORT.pdf)** — the Phase 2 report: architecture and the path to a cited answer, chunking, models and cost, the knowledge graph, the evaluation, RAG against GraphRAG, the web UI ([Markdown source](docs/phase2/REPORT.md)); rebuild both with `uv run python scripts/build_report.py`
-- [docs/phase2/SPEC.md](docs/phase2/SPEC.md) and [docs/phase2/TRACKER.md](docs/phase2/TRACKER.md) — the Phase 2 requirements, tasks and how each was verified
+- [docs/phase2/SPEC.md](docs/phase2/SPEC.md) — the Phase 2 requirements
 - [graph/ontology.md](graph/ontology.md) — the knowledge graph's node and edge types, identity rules and examples
 - [eval/results/rag-vs-graph.md](eval/results/rag-vs-graph.md) — RAG against GraphRAG per category, with three failures examined
 - [docs/phase2/VIDEO.md](docs/phase2/VIDEO.md) — the video's shot list
