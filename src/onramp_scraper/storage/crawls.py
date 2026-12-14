@@ -107,6 +107,31 @@ def set_url_status(
     )
 
 
+def stalled(session: Session, before: datetime, limit: int = 500) -> list[tuple[CrawlUrl, str]]:
+    """URLs still queued in a running crawl and untouched since ``before``, with the site key.
+
+    Only meaningful while no job is in the queue (``worker/reconcile.py``):
+    then a queued URL has no job on its way, so its job was lost.
+    """
+    query = (
+        select(CrawlUrl, Crawl.site_key)
+        .join(Crawl, Crawl.id == CrawlUrl.crawl_id)
+        .where(Crawl.status == "running", CrawlUrl.status == "queued", CrawlUrl.updated_at < before)
+        .order_by(CrawlUrl.updated_at)
+        .limit(limit)
+    )
+    return [(row, site_key) for row, site_key in session.execute(query)]
+
+
+def touch(session: Session, crawl_id: uuid.UUID, urls: list[str], when: datetime) -> None:
+    """Mark URLs as just handled, so a resent job is not resent again before it can run."""
+    session.execute(
+        update(CrawlUrl)
+        .where(CrawlUrl.crawl_id == crawl_id, CrawlUrl.url.in_(urls), CrawlUrl.status == "queued")
+        .values(updated_at=when)
+    )
+
+
 STATUSES = ("queued", "fetched", "unchanged", "skipped", "failed", "dead")
 
 

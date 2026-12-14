@@ -22,6 +22,8 @@ x-app-env: &app-env
   TASK_SOFT_TIME_LIMIT: ${TASK_SOFT_TIME_LIMIT:-120}
   HEARTBEAT_TTL: ${HEARTBEAT_TTL:-15}
   HEARTBEAT_INTERVAL: ${HEARTBEAT_INTERVAL:-5}
+  STALLED_JOB_AFTER: ${STALLED_JOB_AFTER:-300}
+  RECONCILE_INTERVAL: ${RECONCILE_INTERVAL:-60}
   RABBITMQ_API_URL: http://rabbitmq:15672
   # API logins. The defaults are for local development; set real values in
   # .env (with APP_ENV other than development the API refuses the defaults).

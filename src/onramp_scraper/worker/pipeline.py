@@ -15,6 +15,15 @@ A crash before step 3 leaves this URL ``queued``, so the crawl cannot finish
 and RabbitMQ redelivers the job. The redelivered run finds the children the
 first run accepted in Redis but never recorded, and sends them again. A
 crash after step 3 loses nothing: the job is already complete.
+
+An exception that escapes a run is handled here too, never left to Celery:
+Celery acknowledges a task that raises, even with ``acks_late``, so the URL
+would stay ``queued`` with no job left for it and the crawl would never
+finish. That happened when an overloaded machine made jobs hit Celery's soft
+time limit in a database query, outside the fetch. Such a run counts as a
+failed attempt: the job is sent again with a backoff, or buried, and the
+retry (like a redelivery) sends any children the failed run accepted. Jobs
+lost outside the pipeline are resent by ``worker/reconcile.py``.
 """
 
 import logging
@@ -113,6 +122,24 @@ class Handled:
 
 
 def process(job: Job, ctx: CrawlContext, redelivered: bool = False) -> JobResult:
+    try:
+        return _run(job, ctx, redelivered)
+    except Exception as exc:  # a time limit, a bug, a failed send: never drop the URL
+        log.exception("job for %s failed", job.url)
+        return _recover(job, exc, ctx)
+
+
+def _recover(job: Job, exc: Exception, ctx: CrawlContext) -> JobResult:
+    """A run that raised: a failed attempt, unless the URL was already done."""
+    with ctx.sessions() as session:
+        state = crawls.url_state(session, uuid.UUID(job.crawl_id), job.url)
+    if state is not None and state.status in crawls.FINAL_STATUSES:
+        # It failed after recording its result (finishing the crawl, say).
+        return JobResult(state.status, f"done before {type(exc).__name__}")
+    return _retry_or_bury(job, Handled("retry", f"{type(exc).__name__}: {exc}"), ctx)
+
+
+def _run(job: Job, ctx: CrawlContext, redelivered: bool) -> JobResult:
     crawl_id = uuid.UUID(job.crawl_id)
     site = ctx.sites[job.site_key]
     with ctx.sessions() as session:
@@ -145,7 +172,9 @@ def process(job: Job, ctx: CrawlContext, redelivered: bool = False) -> JobResult
     if handled.status == "retry":
         return _retry_or_bury(job, handled, ctx)
 
-    sent = _send_children(job, handled, ctx, redelivered)
+    # A redelivery or a retry may follow a run that sent children and died
+    # before recording them: those are sent again (``_orphans``).
+    sent = _send_children(job, handled, ctx, recovering=redelivered or job.attempt > 1)
     with ctx.sessions.begin() as session:
         crawls.record_queued(session, crawl_id, sent, handled.child_depth)
         crawls.set_url_status(
@@ -309,11 +338,11 @@ def _store(job: Job, site: SiteConfig, fetch: FetchResult, ctx: CrawlContext) ->
     return Handled(status, saved.decision.reason, candidates, job.depth + 1)
 
 
-def _send_children(job: Job, handled: Handled, ctx: CrawlContext, redelivered: bool) -> list[str]:
+def _send_children(job: Job, handled: Handled, ctx: CrawlContext, recovering: bool) -> list[str]:
     """Accept new URLs in the frontier and send their jobs. Returns the URLs sent."""
     site = ctx.sites[job.site_key]
     accepted = ctx.frontier.offer(job.crawl_id, site, handled.candidates)
-    if redelivered:
+    if recovering:
         accepted += _orphans(job, handled.candidates, accepted, ctx)
     if accepted:
         ctx.enqueue([job.child(url, handled.child_depth) for url in accepted], 0.0)

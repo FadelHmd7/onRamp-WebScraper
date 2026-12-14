@@ -130,3 +130,62 @@ def test_redelivered_job_resends_links_its_crashed_run_accepted(
     assert len(result.children) == accepted - 1
     crawl.run(workers=4)
     assert scalar(sessions, "SELECT count(*) FROM crawl_urls WHERE status = 'fetched'") == accepted
+
+
+def test_a_job_that_times_out_after_sending_its_links_loses_none(
+    sessions: sessionmaker[Session], pg_engine: Engine, redis_client: Redis, live_testsite: str
+) -> None:
+    """Celery's soft time limit fires outside the fetch: the job must be retried, not dropped.
+
+    Celery acknowledges a task that raises, even with acks_late, so an exception
+    escaping ``process`` would leave the URL queued with no job left for it.
+    """
+    from billiard.exceptions import SoftTimeLimitExceeded
+
+    site = local_site(live_testsite, max_pages=1000, max_depth=1)
+    crawl = LocalCrawl(pg_engine, redis_client, site)
+    ctx = crawl.context()
+    crawl_id = start_crawl(ctx, site.key)
+    seed = crawl.queue.get_nowait()
+    crawl.outstanding -= 1
+    calls = []
+
+    def slow_send(jobs: list[Job], delay: float) -> None:
+        calls.append(len(jobs))
+        if len(calls) == 1:  # the children were accepted in Redis, then time ran out
+            raise SoftTimeLimitExceeded()
+        crawl.enqueue(jobs, 0.0)  # the retry, sent without its delay
+
+    result = process(seed, replace(ctx, enqueue=slow_send))
+    assert result.status == "retrying"
+    assert scalar(sessions, "SELECT count(*) FROM crawl_urls WHERE depth = 1") == 0
+    accepted = int(redis_client.get(f"crawl:{crawl_id}:accepted") or 0)
+    crawl.run(workers=4)  # the retry (attempt 2) sends the children the first run accepted
+    assert scalar(sessions, "SELECT count(*) FROM crawl_urls WHERE status = 'queued'") == 0
+    assert scalar(sessions, "SELECT count(*) FROM crawl_urls WHERE status = 'fetched'") == accepted
+    assert scalar(sessions, "SELECT status FROM crawls WHERE id = :c", c=crawl_id) == "finished"
+
+
+def test_a_lost_job_is_sent_again_when_its_crawl_stalls(
+    sessions: sessionmaker[Session], pg_engine: Engine, redis_client: Redis, live_testsite: str
+) -> None:
+    """A message lost outside the pipeline (hard time limit, dropped connection) is resent."""
+    from onramp_scraper.worker.reconcile import resend_stalled
+
+    site = local_site(live_testsite, max_pages=1000, max_depth=0)
+    crawl = LocalCrawl(pg_engine, redis_client, site)
+    crawl_id = start_crawl(crawl.context(), site.key)
+    crawl.queue.get_nowait()  # the seed's message is lost
+    crawl.outstanding -= 1
+    assert resend_stalled(crawl.sessions, crawl.enqueue, older_than=60) == []  # not stale yet
+    with sessions.begin() as session:
+        session.execute(text("UPDATE crawl_urls SET updated_at = now() - interval '10 minutes'"))
+
+    [job] = resend_stalled(crawl.sessions, crawl.enqueue, older_than=60)
+    assert (job.url, job.attempt) == (f"{live_testsite}/catalog?page=1", 2)
+    assert resend_stalled(crawl.sessions, crawl.enqueue, older_than=60) == []  # touched: once
+    crawl.run(workers=1)
+    assert scalar(sessions, "SELECT status FROM crawls WHERE id = :c", c=crawl_id) == "finished"
+    with sessions.begin() as session:  # a finished crawl's rows are never resent
+        session.execute(text("UPDATE crawl_urls SET status = 'queued', updated_at = '2000-01-01'"))
+    assert resend_stalled(crawl.sessions, crawl.enqueue, older_than=60) == []

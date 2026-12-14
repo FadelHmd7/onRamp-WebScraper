@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     # expires after the TTL, so "active workers" drops within the TTL.
     heartbeat_ttl: float = Field(default=15.0, gt=0)
     heartbeat_interval: float = Field(default=5.0, gt=0)
+    # Lost jobs (worker/reconcile.py): every interval, one worker resends the
+    # jobs of URLs queued for longer than STALLED_JOB_AFTER while the crawl
+    # queue is empty. Longer than a job can run, so a running job is never resent.
+    stalled_job_after: float = Field(default=300.0, gt=0)
+    reconcile_interval: float = Field(default=60.0, ge=5)
 
     # API authentication. The defaults work for local development only: with any
     # APP_ENV other than "development", the API refuses to start on them.
@@ -140,6 +145,15 @@ class Settings(BaseSettings):
     graph_llm_sites: list[str] = Field(default_factory=lambda: ["ann", "anisearch"])
     # How long the API waits for a worker to embed a query or write an answer.
     query_timeout: float = Field(default=180.0, gt=0)
+
+    @model_validator(mode="after")
+    def stalled_after_outlasts_a_job(self) -> "Settings":
+        hard_limit = self.task_soft_time_limit + 30  # worker/app.py: task_time_limit
+        if self.stalled_job_after <= hard_limit:
+            raise ValueError(
+                f"STALLED_JOB_AFTER must be longer than a job can run ({hard_limit} s)"
+            )
+        return self
 
     @model_validator(mode="after")
     def chunk_settings_exist(self) -> "Settings":

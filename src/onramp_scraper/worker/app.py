@@ -14,6 +14,11 @@ The settings below are what make a killed worker safe:
   death. Celery's default of 120 s would leave the job stuck for minutes; at
   5 s it is back in the queue within about 10-15 s.
 
+Celery still acknowledges a job that raises or hits its time limit. The
+pipeline turns every exception into a retry of its own, and a job lost even
+so (the hard time limit, a publish on a dropped connection) is resent by the
+stalled-job check each worker runs (``worker/reconcile.py``).
+
 The crawl work itself is in ``worker/pipeline.py``; this module only adapts
 it to Celery. Phase 2 adds two queues:
 
@@ -43,6 +48,7 @@ from onramp_scraper.sites import load_sites
 from onramp_scraper.storage.db import get_engine
 from onramp_scraper.worker.heartbeat import Heartbeat
 from onramp_scraper.worker.pipeline import CrawlContext, Job, process
+from onramp_scraper.worker.reconcile import Reconciler, resend_stalled
 from onramp_scraper.worker.runtime import build_context
 
 if TYPE_CHECKING:
@@ -208,23 +214,39 @@ def ask(request: dict[str, Any]) -> dict[str, Any]:
 # worker_process_init runs in the process that executes jobs, after the fork.
 
 _heartbeat: Heartbeat | None = None
+_reconciler: Reconciler | None = None
 
 
 @worker_process_init.connect
 def start_heartbeat(**_: Any) -> None:
-    global _heartbeat
+    global _heartbeat, _reconciler
     from redis import Redis
+    from sqlalchemy.orm import sessionmaker
 
-    _heartbeat = Heartbeat(
-        Redis.from_url(settings.redis_url),
-        ttl=settings.heartbeat_ttl,
-        interval=settings.heartbeat_interval,
-    )
+    redis = Redis.from_url(settings.redis_url)
+    _heartbeat = Heartbeat(redis, ttl=settings.heartbeat_ttl, interval=settings.heartbeat_interval)
     _heartbeat.start()
+    sessions = sessionmaker(bind=get_engine())
+    _reconciler = Reconciler(
+        redis,
+        check=lambda: resend_stalled(sessions, send_jobs, older_than=settings.stalled_job_after),
+        queue_is_idle=crawl_queue_is_idle,
+        interval=settings.reconcile_interval,
+    )
+    _reconciler.start()
+
+
+def crawl_queue_is_idle() -> bool:
+    """Nothing waiting, nothing running, no retry waiting for its time."""
+    from onramp_scraper.queue_stats import queue_depth
+
+    return queue_depth(settings, CRAWL_QUEUE).backlog == 0
 
 
 @worker_process_shutdown.connect
 def stop_heartbeat(**_: Any) -> None:
+    if _reconciler is not None:
+        _reconciler.stop()
     if _heartbeat is not None:
         _heartbeat.stop(clean=True)  # a clean stop leaves at once; a kill expires
 
