@@ -109,7 +109,12 @@ services:
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Ready when the AMQP port accepts connections: RabbitMQ opens it last.
+      # Not rabbitmq-diagnostics: it starts an Erlang VM per check (timeouts on a
+      # busy machine), and on a fresh volume it runs as root before the broker
+      # starts and creates the Erlang cookie as root, which the broker (its own
+      # user) then cannot read: it crashed with ".erlang.cookie: eacces".
+      test: ["CMD", "nc", "-z", "127.0.0.1", "5672"]
       interval: 10s
       timeout: 5s
       retries: 10

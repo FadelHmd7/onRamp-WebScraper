@@ -47,11 +47,10 @@ def docker(*args: str) -> str:
 
 
 def cli(*args: str) -> str:
-    """Run the crawl CLI inside a running worker container (any one: a demo may kill some)."""
-    running = compose("ps", "-q", "worker").splitlines()
-    if not running:
-        sys.exit("no worker container is running: start the stack with docker compose up")
-    return docker("exec", running[0], *CLI, *args)
+    """Run the crawl CLI in the API container: it has the same code and queue settings,
+    and no demo kills it. (Run in a worker, the CLI died with that worker when the
+    kill demo picked it: about one run in four failed.)"""
+    return compose("exec", "-T", "api", *CLI, *args)
 
 
 def sql(query: str, **params: str) -> list[list[str]]:
@@ -91,7 +90,9 @@ def ensure_workers(minimum: int) -> int:
         compose("up", "-d", "--scale", f"worker={minimum}", "--no-recreate", "worker")
     # Every container must be beating before a demo counts workers: one that a
     # previous demo just restarted needs a few seconds to send its first beat.
-    wait_for(lambda: len(workers()) >= max(running, minimum), 60, "every worker's heartbeat")
+    # The query worker beats too, so it is counted with the crawl workers.
+    beating = len(compose("ps", "-q", "worker", "query-worker").splitlines())
+    wait_for(lambda: len(workers()) >= beating, 60, "every worker's heartbeat")
     return running
 
 

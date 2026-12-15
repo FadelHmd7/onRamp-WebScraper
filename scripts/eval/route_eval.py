@@ -67,8 +67,11 @@ def main() -> None:
             "rag": scores["rag"], "graph": scores["graph"],
             "model_mode": route.mode, "model_by": route.by, "model_reason": route.reason,
             "rule_mode": rule.mode,
-            "model_right": scores[route.mode] == best, "rule_right": scores[rule.mode] == best,
-            "model_score": scores[route.mode], "rule_score": scores[rule.mode],
+            # A global choice has no full run to score against (the 30 questions are
+            # all about specific works): it counts as a miss, scored 0.
+            "model_right": scores.get(route.mode, -1) == best,
+            "rule_right": scores.get(rule.mode, -1) == best,
+            "model_score": scores.get(route.mode, 0.0), "rule_score": scores.get(rule.mode, 0.0),
             "best": best,
         })  # fmt: skip
         print(f"{q['id']}\t{route.mode:5} ({route.by})\trule {rule.mode:5}\t"
