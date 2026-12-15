@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from onramp_scraper.api.deps import CurrentUser, SessionDep
-from onramp_scraper.api.schemas import Page
+from onramp_scraper.api.schemas import Page, RowId, VersionNumber
 from onramp_scraper.storage import documents as store
 from onramp_scraper.storage.models import DocumentVersion
 
@@ -96,7 +96,7 @@ def list_documents(
 
 
 @router.get("/{document_id}", response_model=Document)
-def get_document(document_id: int, _: CurrentUser, session: SessionDep) -> Document:
+def get_document(document_id: RowId, _: CurrentUser, session: SessionDep) -> Document:
     """One document: its current version's blocks, fields and links."""
     row = store.get_document(session, document_id)
     if row is None:
@@ -151,7 +151,7 @@ def _version_summary(row: DocumentVersion, current: int) -> VersionSummary:
 
 
 @router.get("/{document_id}/versions", response_model=VersionHistory)
-def list_versions(document_id: int, _: CurrentUser, session: SessionDep) -> VersionHistory:
+def list_versions(document_id: RowId, _: CurrentUser, session: SessionDep) -> VersionHistory:
     """Every stored version of a document, newest first. Old versions are never changed."""
     row = store.get_document(session, document_id)
     if row is None:
@@ -167,7 +167,9 @@ def list_versions(document_id: int, _: CurrentUser, session: SessionDep) -> Vers
 
 
 @router.get("/{document_id}/versions/{version}", response_model=Version)
-def get_version(document_id: int, version: int, _: CurrentUser, session: SessionDep) -> Version:
+def get_version(
+    document_id: RowId, version: VersionNumber, _: CurrentUser, session: SessionDep
+) -> Version:
     """One version in full, for example to compare it with the current one."""
     row = store.get_document(session, document_id)
     found = store.get_version(session, document_id, version) if row else None

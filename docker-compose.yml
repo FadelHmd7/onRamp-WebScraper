@@ -101,11 +101,16 @@ services:
 
   rabbitmq:
     image: rabbitmq:4.1-management-alpine
+    # RabbitMQ names its node and data folder after the host name. Without a
+    # fixed one, every recreated container is a new, empty node: queued jobs
+    # are left behind in the old node's folder and the first boot is slow.
+    hostname: rabbitmq
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-scraper}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-scraper}
     ports:
-      - "${RABBITMQ_UI_PORT:-15672}:15672"  # management console
+      # Management console, on this machine only: its login is the default one.
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
@@ -119,8 +124,9 @@ services:
       timeout: 5s
       retries: 10
       # A cold first start (new volume, slow machine) can take longer than the
-      # retries allow; failures during this grace period do not count.
-      start_period: 120s
+      # retries allow (405 s once, on a busy laptop); failures during this
+      # grace period do not count, and a fast start is healthy at once.
+      start_period: 600s
       start_interval: 5s
     restart: unless-stopped
 

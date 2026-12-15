@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 
 from onramp_scraper.api.deps import CurrentUser, SessionDep
+from onramp_scraper.api.schemas import RowId
 from onramp_scraper.graph.identity import normalize
 from onramp_scraper.graph.retrieval import MAX_DEPTH, load_nodes, traverse
 from onramp_scraper.storage.models import KG_EDGE_TYPES, KG_NODE_TYPES
@@ -109,7 +110,7 @@ FROM kg_evidence WHERE edge_id = ANY(:edges) GROUP BY edge_id
 def neighbours(
     _: CurrentUser,
     session: SessionDep,
-    node_id: int,
+    node_id: RowId,
     depth: Annotated[int, Query(ge=1, le=MAX_DEPTH)] = 1,
     types: Annotated[
         list[str] | None, Query(description=f"Edge types to follow: {', '.join(KG_EDGE_TYPES)}")
@@ -191,7 +192,7 @@ LIMIT 50
 
 
 @router.get("/edges/{edge_id}", response_model=EdgeDetail)
-def edge(_: CurrentUser, session: SessionDep, edge_id: int) -> EdgeDetail:
+def edge(_: CurrentUser, session: SessionDep, edge_id: RowId) -> EdgeDetail:
     """An edge with every piece of evidence for it (at most 50): page, span and chunk."""
     row = session.execute(
         text("SELECT type, qualifier, source_id, target_id FROM kg_edge WHERE id = :i"),

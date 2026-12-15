@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from onramp_scraper.api.deps import AdminUser, SessionDep, crawl_context
-from onramp_scraper.api.schemas import Page
+from onramp_scraper.api.schemas import Page, SmallRowId
 from onramp_scraper.storage import crawls as crawl_store
 from onramp_scraper.storage import dead_letters as store
 from onramp_scraper.storage.models import Crawl
@@ -95,7 +95,7 @@ def list_dead_letters(
     "/{dead_letter_id}/retry", status_code=status.HTTP_202_ACCEPTED, response_model=DeadLetter
 )
 def retry(
-    dead_letter_id: int,
+    dead_letter_id: SmallRowId,
     _: AdminUser,
     session: SessionDep,
     ctx: Annotated[CrawlContext, Depends(crawl_context)],

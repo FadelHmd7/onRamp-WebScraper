@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from onramp_scraper.api.deps import CurrentUser, SessionDep
+from onramp_scraper.api.schemas import BIGINT_MAX, RowId
 from onramp_scraper.storage import documents as store
 
 router = APIRouter(prefix="/pages", tags=["pages"])
@@ -39,12 +40,16 @@ class RawPage(BaseModel):
 
 @router.get("/{page_id}/raw", response_model=RawPage)
 def raw_page(
-    page_id: int,
+    page_id: RowId,
     _: CurrentUser,
     session: SessionDep,
     fetch_id: Annotated[
         int | None,
-        Query(description="A fetch from `history`. Default: the latest one with HTML."),
+        Query(
+            ge=1,
+            le=BIGINT_MAX,
+            description="A fetch from `history`. Default: the latest one with HTML.",
+        ),
     ] = None,
 ) -> RawPage:
     """The raw HTML of a page and how it was fetched (status, headers, time, crawl)."""
