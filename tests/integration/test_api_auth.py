@@ -9,6 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 from onramp_scraper.api.deps import current_user, require_admin
+from onramp_scraper.api.routes.auth import FAILED_LOGINS_ALLOWED, LOCKOUT_SECONDS
 from onramp_scraper.api.security import create_token
 from onramp_scraper.config import get_settings
 from onramp_scraper.storage.users import SeedUser, seed_users
@@ -38,6 +39,32 @@ def test_bad_credentials_get_401_with_the_same_message(
     assert response.status_code in (401, 422)
     if response.status_code == 401:
         assert response.json() == {"detail": "Wrong username or password"}  # no hint which
+
+
+@pytest.mark.parametrize("username", [ADMIN[0], "nobody"], ids=["real user", "unknown user"])
+def test_too_many_wrong_passwords_lock_the_username_for_a_while(
+    api: TestClient, username: str
+) -> None:
+    def attempt(user: str, password: str) -> int:
+        return api.post("/auth/token", data={"username": user, "password": password}).status_code
+
+    assert [attempt(username, f"guess-{i}") for i in range(FAILED_LOGINS_ALLOWED)] == [401] * 10
+    locked = api.post("/auth/token", data={"username": username, "password": "guess"})
+    assert locked.status_code == 429
+    assert 0 < int(locked.headers["Retry-After"]) <= LOCKOUT_SECONDS
+    # Even the right password waits: the lock is on guessing, not on the outcome.
+    assert attempt(username, ADMIN[1] if username == ADMIN[0] else "x") == 429
+    # Another username is not affected.
+    assert attempt(VIEWER[0], VIEWER[1]) == 200
+
+
+def test_a_successful_login_clears_the_failed_count(api: TestClient) -> None:
+    for _ in range(FAILED_LOGINS_ALLOWED - 1):
+        api.post("/auth/token", data={"username": ADMIN[0], "password": "wrong"})
+    login(api, ADMIN)  # succeeds, and starts the count again
+    for _ in range(FAILED_LOGINS_ALLOWED - 1):
+        api.post("/auth/token", data={"username": ADMIN[0], "password": "wrong"})
+    assert login(api, ADMIN)  # still allowed: never 10 failures in a row
 
 
 @pytest.mark.parametrize(

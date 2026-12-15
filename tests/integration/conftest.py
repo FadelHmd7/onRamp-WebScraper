@@ -110,6 +110,23 @@ def redis_client() -> Iterator[Redis]:
 
 # ---------------------------------------------------------------- the API
 
+
+def _clear_login_failures() -> None:
+    """Each test starts with no failed logins counted (the login lockout)."""
+    url = os.environ.get("REDIS_URL")
+    if not url:
+        return
+    client = Redis.from_url(url)
+    try:
+        keys = list(client.scan_iter("login:failed:*"))
+        if keys:
+            client.delete(*keys)
+    except RedisError:
+        pass
+    finally:
+        client.close()
+
+
 ADMIN = ("ada", "admin-test-password")
 VIEWER = ("vic", "viewer-test-password")
 
@@ -123,6 +140,7 @@ def api(sessions: sessionmaker[Session]) -> Iterator[TestClient]:
             session,
             [SeedUser(*ADMIN, role="admin"), SeedUser(*VIEWER, role="viewer")],
         )
+    _clear_login_failures()
     app = create_app()
     app.dependency_overrides[get_sessions] = lambda: sessions
     # No RabbitMQ management API in tests: an empty queue (test_api_health swaps it).

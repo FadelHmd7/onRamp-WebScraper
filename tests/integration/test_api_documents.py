@@ -13,7 +13,7 @@ from onramp_scraper.storage.versions import mark_removed
 from onramp_scraper.worker.runs import start_crawl
 from onramp_testsite import app as testsite
 from onramp_testsite import content
-from tests.integration.conftest import VIEWER, login
+from tests.integration.conftest import ADMIN, VIEWER, login
 from tests.integration.harness import LocalCrawl, local_site
 
 pytestmark = pytest.mark.integration
@@ -144,3 +144,27 @@ def test_unknown_documents_and_pages_are_404(api: TestClient) -> None:
     viewer = login(api, VIEWER)
     assert api.get("/documents/999999", headers=viewer).status_code == 404
     assert api.get("/pages/999999/raw", headers=viewer).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/documents/99999999999999999999"),
+        ("GET", "/documents/9223372036854775808"),
+        ("GET", "/documents/1/versions"),
+        ("GET", "/documents/1/versions/2147483648"),
+        ("GET", "/pages/99999999999999999999/raw"),
+        ("GET", "/pages/1/raw?fetch_id=99999999999999999999"),
+        ("GET", "/graph/nodes/99999999999999999999/neighbors"),
+        ("GET", "/graph/edges/99999999999999999999"),
+        ("POST", "/dlq/2147483648/retry"),
+        ("GET", "/documents/0"),
+    ],
+)
+def test_ids_too_big_for_their_column_are_refused_not_a_500(
+    api: TestClient, method: str, path: str
+) -> None:
+    """A number PostgreSQL cannot hold must stop at validation (422), not fail in SQL."""
+    admin = login(api, ADMIN)
+    status = api.request(method, path, headers=admin).status_code
+    assert status in (404, 422)
