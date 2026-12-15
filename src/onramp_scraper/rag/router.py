@@ -189,11 +189,13 @@ def choose_route(
     if forced is not None:  # the model only rewrote the question
         return Route(forced.mode, forced.reason, forced.by, models.model_for("route"), standalone)
     reason = reply.reason.strip() or "No reason given."
-    if reply.mode == "rag" and _CHAIN.search(standalone) and not _COMPARE.search(standalone):
-        # The small model is not steady on chains: the same two-hop question came
-        # back "rag" on one call and "graph" on the next. When the words
-        # themselves chain a relation, the graph is used: it scored at least as
-        # well as RAG on single facts too, so a wrong override costs only time.
-        reason = "It follows a relation from one work to another (the route model said RAG)."
+    if reply.mode == "rag" and route_by_rule(standalone).mode == "graph":
+        # The small model is not steady on the graph's questions: the same two-hop
+        # question came back "rag" on one call and "graph" on the next. When the
+        # rule sees a chain of relations or a person's list of works, the graph is
+        # used: on the 30 evaluation questions this gave 28 right choices against
+        # 27 for the model alone (eval/results/route-auto.md).
+        rule = route_by_rule(standalone)
+        reason = f"{rule.reason} (the route model said RAG)"
         return Route("graph", reason, "rule", models.model_for("route"), standalone)
     return Route(reply.mode, reason, "model", models.model_for("route"), standalone)

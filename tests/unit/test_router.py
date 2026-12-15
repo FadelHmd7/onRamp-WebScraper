@@ -30,14 +30,22 @@ def test_the_route_model_chooses_and_gives_its_reason() -> None:
 
 
 def test_a_chain_of_relations_goes_to_the_graph_even_when_the_model_says_rag() -> None:
-    chat = FakeChat([json.dumps({"mode": "rag", "reason": "single fact about director"})] * 2)
+    chat = FakeChat([json.dumps({"mode": "rag", "reason": "single fact about director"})] * 4)
     models = _models(chat)
     chain = choose_route(
         models, "Who was the series director of the series Dragon Ball GT is a sequel to?"
     )
     assert (chain.mode, chain.by) == ("graph", "rule") and "route model said RAG" in chain.reason
-    plain = choose_route(models, "Who directed Dragon Ball Super: Broly?")
-    assert (plain.mode, plain.by) == ("rag", "model")
+    # A chain asked together with a rating still goes to the graph (H08), and so
+    # does a person's list of works (L01).
+    both = choose_route(
+        models, "Dragon Ball Z is a sequel to which series, and what is its rating?"
+    )
+    assert both.mode == "graph"
+    films = choose_route(models, "List the Detective Conan movies directed by Kenji Kodama.")
+    assert films.mode == "graph"
+    assert (plain := choose_route(models, "Who directed Dragon Ball Super: Broly?")).mode == "rag"
+    assert plain.by == "model"
 
 
 def test_a_failed_route_model_falls_back_to_the_rule() -> None:
